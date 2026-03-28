@@ -17,13 +17,13 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # 添加 source_type 字段，用于区分项目来源类型
-    # 'repository' - 远程仓库项目 (GitHub/GitLab)
-    # 'zip' - ZIP上传项目
+    # add source_type Field used to distinguish project source types
+    # 'repository' - Remote warehouse project (GitHub/GitLab)
+    # 'zip' - ZIPUpload project
     op.add_column('projects', sa.Column('source_type', sa.String(20), nullable=True, server_default='repository'))
     
-    # 根据现有数据更新 source_type
-    # 如果 repository_url 为空或为 null，则设置为 'zip'
+    # Update based on existing data source_type
+    # if repository_url is empty or is null, then set to 'zip'
     op.execute("""
         UPDATE projects 
         SET source_type = CASE 
