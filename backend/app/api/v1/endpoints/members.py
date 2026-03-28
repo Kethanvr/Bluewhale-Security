@@ -54,8 +54,8 @@ class UpdateMemberRequest(BaseModel):
 async def get_project_members(
     project_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get all members of a project.
     """
@@ -78,8 +78,8 @@ async def add_project_member(
     project_id: str,
     member_in: AddMemberRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Add a member to a project.
     """
@@ -134,8 +134,8 @@ async def update_project_member(
     member_id: str,
     member_update: UpdateMemberRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Update a project member's role or permissions.
     """
@@ -180,8 +180,8 @@ async def remove_project_member(
     project_id: str,
     member_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Remove a member from a project.
     """
