@@ -1,7 +1,7 @@
 """
-遥测模块
+telemetry module
 
-提供完整的审计追踪和数据持久化功能
+Provide complete audit trail and data persistence functions
 """
 
 from .tracer import Tracer, get_global_tracer, set_global_tracer
