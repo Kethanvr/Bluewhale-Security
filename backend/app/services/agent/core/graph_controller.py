@@ -1,11 +1,11 @@
 """
-Agent Graph 管理模块
+Agent Graph Management module
 
-提供全局Agent图管理功能，参考业界最佳实践设计：
-- 动态Agent树结构
-- Agent状态管理
-- Agent控制（停止、消息等）
-- 统计和监控
+provide the big pictureAgentThe graph management function is designed with reference to industry best practices:
+- DynamicAgenttree structure
+- AgentStatus management
+- AgentControl (stop, message, etc.)
+- Statistics and monitoring
 """
 
 import logging
@@ -21,25 +21,25 @@ logger = logging.getLogger(__name__)
 
 class AgentGraphController:
     """
-    Agent 图控制器
+    Agent graph controller
     
-    提供对Agent树的高级控制操作
+    Provide forAgentAdvanced tree control operations
     """
     
     def __init__(self):
         self._lock = threading.RLock()
     
-    # ============ Agent 控制 ============
+    # ============ Agent control ============
     
     def stop_agent(self, agent_id: str) -> Dict[str, Any]:
         """
-        停止指定Agent
+        Stop specifyingAgent
         
         Args:
             agent_id: Agent ID
             
         Returns:
-            操作结果
+            Operation result
         """
         with self._lock:
             node = agent_registry.get_agent_node(agent_id)
@@ -49,21 +49,21 @@ class AgentGraphController:
                     "error": f"Agent '{agent_id}' not found",
                 }
             
-            # 检查状态
+            # check status
             status = node.get("status", "")
             if status in ["completed", "failed", "stopped"]:
                 return {
                     "success": True,
-                    "message": f"Agent '{node['name']}' 已经是 {status} 状态",
+                    "message": f"Agent '{node['name']}' Already {status} Status",
                     "previous_status": status,
                 }
             
-            # 获取Agent状态对象
+            # getAgentstate object
             agent_state = agent_registry.get_agent_state(agent_id)
             if agent_state:
                 agent_state.request_stop()
             
-            # 获取Agent实例
+            # getAgentExample
             agent_instance = agent_registry.get_agent(agent_id)
             if agent_instance:
                 if hasattr(agent_instance, "cancel"):
@@ -71,28 +71,28 @@ class AgentGraphController:
                 if hasattr(agent_instance, "_cancelled"):
                     agent_instance._cancelled = True
             
-            # 更新状态
+            # update status
             agent_registry.update_agent_status(agent_id, "stopping")
             
             logger.info(f"Stop request sent to agent: {node['name']} ({agent_id})")
             
             return {
                 "success": True,
-                "message": f"已向 Agent '{node['name']}' 发送停止请求",
+                "message": f"Already sent to Agent '{node['name']}' Send a stop request",
                 "agent_id": agent_id,
                 "agent_name": node["name"],
-                "note": "Agent将在当前迭代完成后停止",
+                "note": "Agentwill stop after the current iteration completes",
             }
     
     def stop_all_agents(self, exclude_root: bool = True) -> Dict[str, Any]:
         """
-        停止所有Agent
+        stop allAgent
         
         Args:
-            exclude_root: 是否排除根Agent
+            exclude_root: Whether to exclude rootAgent
             
         Returns:
-            操作结果
+            Operation result
         """
         tree = agent_registry.get_agent_tree()
         root_id = tree.get("root_agent_id")
@@ -130,17 +130,17 @@ class AgentGraphController:
         priority: str = "normal",
     ) -> Dict[str, Any]:
         """
-        向指定Agent发送消息
+        to specifyAgentSend message
         
         Args:
-            from_agent: 发送者Agent ID（或 "user"）
-            target_agent_id: 目标Agent ID
-            message: 消息内容
-            message_type: 消息类型
-            priority: 优先级
+            from_agent: senderAgent ID(or "user")
+            target_agent_id: targetAgent ID
+            message: Message content
+            message_type: Message type
+            priority: priority
             
         Returns:
-            操作结果
+            Operation result
         """
         node = agent_registry.get_agent_node(target_agent_id)
         if not node:
@@ -149,7 +149,7 @@ class AgentGraphController:
                 "error": f"Target agent '{target_agent_id}' not found",
             }
         
-        # 转换类型
+        # conversion type
         try:
             msg_type = MessageType(message_type)
         except ValueError:
@@ -160,7 +160,7 @@ class AgentGraphController:
         except ValueError:
             msg_priority = MessagePriority.NORMAL
         
-        # 发送消息
+        # Send message
         sent_message = message_bus.send_message(
             from_agent=from_agent,
             to_agent=target_agent_id,
@@ -172,7 +172,7 @@ class AgentGraphController:
         return {
             "success": True,
             "message_id": sent_message.id,
-            "message": f"消息已发送到 '{node['name']}'",
+            "message": f"Message has been sent to '{node['name']}'",
             "target_agent": {
                 "id": target_agent_id,
                 "name": node["name"],
@@ -186,14 +186,14 @@ class AgentGraphController:
         message: str,
     ) -> Dict[str, Any]:
         """
-        发送用户消息到Agent
+        Send user messages toAgent
         
         Args:
-            target_agent_id: 目标Agent ID
-            message: 消息内容
+            target_agent_id: targetAgent ID
+            message: Message content
             
         Returns:
-            操作结果
+            Operation result
         """
         return self.send_message_to_agent(
             from_agent="user",
@@ -203,22 +203,22 @@ class AgentGraphController:
             priority="high",
         )
     
-    # ============ 状态查询 ============
+    # ============ Status query ============
     
     def get_agent_graph(self, current_agent_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        获取Agent图结构
+        getAgentgraph structure
         
         Args:
-            current_agent_id: 当前Agent ID（用于标识）
+            current_agent_id: currentAgent ID(for identification)
             
         Returns:
-            Agent图信息
+            Agentgraph information
         """
         tree = agent_registry.get_agent_tree()
         stats = agent_registry.get_statistics()
         
-        # 构建树形视图
+        # Build a tree view
         tree_view = self._build_tree_view(tree, current_agent_id)
         
         return {
@@ -234,7 +234,7 @@ class AgentGraphController:
         tree: Dict[str, Any],
         current_agent_id: Optional[str] = None,
     ) -> str:
-        """构建树形视图文本"""
+        """Build tree view text"""
         lines = ["=== AGENT GRAPH STRUCTURE ==="]
         
         root_id = tree.get("root_agent_id")
@@ -248,19 +248,19 @@ class AgentGraphController:
             
             indent = "  " * depth
             
-            # 状态标记
+            # status flag
             status_emoji = {
-                "running": "🔄",
-                "waiting": "⏳",
-                "completed": "✅",
-                "failed": "❌",
-                "stopped": "🛑",
-                "stopping": "⏹️",
-                "created": "🆕",
-            }.get(node.get("status", ""), "❓")
+                "running": "",
+                "waiting": "",
+                "completed": "",
+                "failed": "",
+                "stopped": "",
+                "stopping": "",
+                "created": "",
+            }.get(node.get("status", ""), "")
             
-            # 当前Agent标记
-            you_marker = " ← 当前" if agent_id == current_agent_id else ""
+            # currentAgentmark
+            you_marker = "  current" if agent_id == current_agent_id else ""
             
             lines.append(f"{indent}{status_emoji} {node['name']} ({agent_id}){you_marker}")
             lines.append(f"{indent}   Task: {node.get('task', 'N/A')[:60]}...")
@@ -269,7 +269,7 @@ class AgentGraphController:
             if node.get("knowledge_modules"):
                 lines.append(f"{indent}   Modules: {', '.join(node['knowledge_modules'])}")
             
-            # 递归处理子Agent
+            # recursive handlerAgent
             children = node.get("children", [])
             for child_id in children:
                 _build_node(child_id, depth + 1)
@@ -278,11 +278,11 @@ class AgentGraphController:
         return "\n".join(lines)
     
     def get_agent_status_summary(self) -> Dict[str, Any]:
-        """获取Agent状态摘要"""
+        """getAgentstatus summary"""
         stats = agent_registry.get_statistics()
         tree = agent_registry.get_agent_tree()
         
-        # 详细状态列表
+        # Detailed status list
         agents_by_status = {
             "running": [],
             "waiting": [],
@@ -308,13 +308,13 @@ class AgentGraphController:
     
     def check_active_agents(self, exclude_agent_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        检查是否有活跃的Agent
+        Check if there are activeAgent
         
         Args:
-            exclude_agent_id: 要排除的Agent ID
+            exclude_agent_id: to be excludedAgent ID
             
         Returns:
-            活跃Agent信息
+            activeAgentinformation
         """
         tree = agent_registry.get_agent_tree()
         
@@ -352,10 +352,10 @@ class AgentGraphController:
             "stopping": stopping,
         }
     
-    # ============ 结果收集 ============
+    # ============ Result collection ============
     
     def collect_all_findings(self) -> List[Dict[str, Any]]:
-        """收集所有Agent的发现"""
+        """collect allAgentdiscovery"""
         tree = agent_registry.get_agent_tree()
         all_findings = []
         
@@ -387,7 +387,7 @@ class AgentGraphController:
         return all_findings
     
     def get_findings_summary(self) -> Dict[str, Any]:
-        """获取发现摘要"""
+        """Get a summary of findings"""
         findings = self.collect_all_findings()
         
         severity_counts = {
@@ -401,12 +401,12 @@ class AgentGraphController:
         type_counts = {}
         
         for finding in findings:
-            # 统计严重性
+            # statistical severity
             severity = finding.get("severity", "medium").lower()
             if severity in severity_counts:
                 severity_counts[severity] += 1
             
-            # 统计类型
+            # Statistics type
             vuln_type = finding.get("vulnerability_type", finding.get("type", "other"))
             type_counts[vuln_type] = type_counts.get(vuln_type, 0) + 1
         
@@ -417,57 +417,57 @@ class AgentGraphController:
             "findings": findings,
         }
     
-    # ============ 清理 ============
+    # ============ clean up ============
     
     def cleanup(self) -> None:
-        """清理所有Agent和消息"""
+        """clean allAgentand news"""
         agent_registry.clear()
         message_bus.clear_all()
         logger.info("Agent graph cleaned up")
     
     def cleanup_finished_agents(self) -> int:
-        """清理已完成的Agent实例"""
+        """Clean up completedAgentExample"""
         return agent_registry.cleanup_finished_agents()
 
 
-# 全局控制器实例
+# Global controller instance
 agent_graph_controller = AgentGraphController()
 
 
-# ============ 便捷函数 ============
+# ============ Convenience function ============
 
 def stop_agent(agent_id: str) -> Dict[str, Any]:
-    """停止指定Agent"""
+    """Stop specifyingAgent"""
     return agent_graph_controller.stop_agent(agent_id)
 
 
 def stop_all_agents(exclude_root: bool = True) -> Dict[str, Any]:
-    """停止所有Agent"""
+    """stop allAgent"""
     return agent_graph_controller.stop_all_agents(exclude_root)
 
 
 def send_user_message(target_agent_id: str, message: str) -> Dict[str, Any]:
-    """发送用户消息"""
+    """Send user message"""
     return agent_graph_controller.send_user_message(target_agent_id, message)
 
 
 def get_agent_graph(current_agent_id: Optional[str] = None) -> Dict[str, Any]:
-    """获取Agent图"""
+    """getAgentFigure"""
     return agent_graph_controller.get_agent_graph(current_agent_id)
 
 
 def check_active_agents(exclude_agent_id: Optional[str] = None) -> Dict[str, Any]:
-    """检查活跃Agent"""
+    """Check activeAgent"""
     return agent_graph_controller.check_active_agents(exclude_agent_id)
 
 
 def collect_all_findings() -> List[Dict[str, Any]]:
-    """收集所有发现"""
+    """Collect all findings"""
     return agent_graph_controller.collect_all_findings()
 
 
 def cleanup_graph() -> None:
-    """清理Agent图"""
+    """clean upAgentFigure"""
     agent_graph_controller.cleanup()
 
 
