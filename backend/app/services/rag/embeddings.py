@@ -1,6 +1,6 @@
 """
-嵌入模型服务
-支持多种嵌入模型提供商: OpenAI, Azure, Ollama, Cohere, HuggingFace, Jina
+Embed model service
+Supports multiple embedding model providers: OpenAI, Azure, Ollama, Cohere, HuggingFace, Jina
 """
 
 import asyncio
@@ -19,34 +19,34 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class EmbeddingResult:
-    """嵌入结果"""
+    """Embed results"""
     embedding: List[float]
     tokens_used: int
     model: str
 
 
 class EmbeddingProvider(ABC):
-    """嵌入提供商基类"""
+    """Embed provider base class"""
     
     @abstractmethod
     async def embed_text(self, text: str) -> EmbeddingResult:
-        """嵌入单个文本"""
+        """Embed single text"""
         pass
     
     @abstractmethod
     async def embed_texts(self, texts: List[str]) -> List[EmbeddingResult]:
-        """批量嵌入文本"""
+        """Embed text in batches"""
         pass
     
     @property
     @abstractmethod
     def dimension(self) -> int:
-        """嵌入向量维度"""
+        """embedding vector dimensions"""
         pass
 
 
 class OpenAIEmbedding(EmbeddingProvider):
-    """OpenAI 嵌入服务"""
+    """OpenAI Embed services"""
     
     MODELS = {
         "text-embedding-3-small": 1536,
@@ -110,10 +110,10 @@ class OpenAIEmbedding(EmbeddingProvider):
 
 class AzureOpenAIEmbedding(EmbeddingProvider):
     """
-    Azure OpenAI 嵌入服务
+    Azure OpenAI Embed services
     
-    使用最新 API 版本 2024-10-21 (GA)
-    端点格式: https://<resource>.openai.azure.com/openai/deployments/<deployment>/embeddings?api-version=2024-10-21
+    Use the latest API Version 2024-10-21 (GA)
+    endpoint format: https://<resource>.openai.azure.com/openai/deployments/<deployment>/embeddings?api-version=2024-10-21
     """
     
     MODELS = {
@@ -122,7 +122,7 @@ class AzureOpenAIEmbedding(EmbeddingProvider):
         "text-embedding-ada-002": 1536,
     }
     
-    # 最新的 GA API 版本
+    # latest GA API Version
     API_VERSION = "2024-10-21"
     
     def __init__(
@@ -160,7 +160,7 @@ class AzureOpenAIEmbedding(EmbeddingProvider):
             "input": truncated_texts,
         }
         
-        # Azure URL 格式 - 使用最新 API 版本
+        # Azure URL Try a smaller scope of operations - Use the latest API Version
         url = f"{self.base_url.rstrip('/')}/openai/deployments/{self.model}/embeddings?api-version={self.API_VERSION}"
         
         async with httpx.AsyncClient(timeout=60) as client:
@@ -181,24 +181,24 @@ class AzureOpenAIEmbedding(EmbeddingProvider):
 
 class OllamaEmbedding(EmbeddingProvider):
     """
-    Ollama 本地嵌入服务
+    Ollama Local embedded service
 
-    使用新的 /api/embed 端点 (2024年起):
-    - 支持批量嵌入
-    - 使用 'input' 参数（支持字符串或字符串数组）
+    use new /api/embed endpoint (2024Since):
+    - Support batch embedding
+    - Use 'input' Parameters (supports string or string array)
     """
 
-    # 默认维度映射（基础模型版本）
-    # 注意：同一模型不同参数规模可能有不同维度
-    # 例如 qwen3-embedding:0.6b=1024, qwen3-embedding:8b=4096
-    # 用户可通过 dimension 参数覆盖
+    # Default dimension mapping (base model version)
+    # Note: Different parameter scales of the same model may have different dimensions.
+    # For example qwen3-embedding:0.6b=1024, qwen3-embedding:8b=4096
+    # Users can dimension Parameter override
     MODELS = {
         "nomic-embed-text": 768,
         "mxbai-embed-large": 1024,
         "all-minilm": 384,
         "snowflake-arctic-embed": 1024,
         "bge-m3": 1024,
-        "qwen3-embedding": 1024,  # 默认值，8b版本为4096
+        "qwen3-embedding": 1024,  # default value,8bThe version is4096
     }
 
     def __init__(
@@ -209,7 +209,7 @@ class OllamaEmbedding(EmbeddingProvider):
     ):
         self.base_url = base_url or "http://localhost:11434"
         self.model = model
-        # 用户指定的维度优先，否则使用默认映射
+        # User-specified dimensions take precedence, otherwise the default mapping is used
         self._dimension = dimension if dimension else self.MODELS.get(model, 768)
     
     @property
@@ -224,12 +224,12 @@ class OllamaEmbedding(EmbeddingProvider):
         if not texts:
             return []
         
-        # 新的 Ollama /api/embed 端点
+        # new Ollama /api/embed endpoint
         url = f"{self.base_url.rstrip('/')}/api/embed"
         
         payload = {
             "model": self.model,
-            "input": texts,  # 新 API 使用 'input' 参数，支持批量
+            "input": texts,  # new API Use 'input' Parameters, support batch
         }
         
         async with httpx.AsyncClient(timeout=120) as client:
@@ -237,7 +237,7 @@ class OllamaEmbedding(EmbeddingProvider):
             response.raise_for_status()
             data = response.json()
             
-            # 新 API 返回格式: {"embeddings": [[...], [...], ...]}
+            # new API Return format: {"embeddings": [[...], [...], ...]}
             embeddings = data.get("embeddings", [])
             
             results = []
@@ -253,12 +253,12 @@ class OllamaEmbedding(EmbeddingProvider):
 
 class CohereEmbedding(EmbeddingProvider):
     """
-    Cohere 嵌入服务
+    Cohere Embed services
     
-    使用新的 v2 API (2024年起):
-    - 端点: https://api.cohere.com/v2/embed
-    - 使用 'inputs' 参数替代 'texts'
-    - 需要指定 'embedding_types'
+    use new v2 API (2024Since):
+    - endpoint: https://api.cohere.com/v2/embed
+    - Use 'inputs' parameter substitution 'texts'
+    - Need to specify 'embedding_types'
     """
     
     MODELS = {
@@ -266,7 +266,7 @@ class CohereEmbedding(EmbeddingProvider):
         "embed-multilingual-v3.0": 1024,
         "embed-english-light-v3.0": 384,
         "embed-multilingual-light-v3.0": 384,
-        "embed-v4.0": 1024,  # 最新模型
+        "embed-v4.0": 1024,  # latest model
     }
     
     def __init__(
@@ -276,7 +276,7 @@ class CohereEmbedding(EmbeddingProvider):
         model: str = "embed-multilingual-v3.0",
     ):
         self.api_key = api_key
-        # 新的 v2 API 端点
+        # new v2 API endpoint
         self.base_url = base_url or "https://api.cohere.com/v2"
         self.model = model
         self._dimension = self.MODELS.get(model, 1024)
@@ -298,12 +298,12 @@ class CohereEmbedding(EmbeddingProvider):
             "Content-Type": "application/json",
         }
         
-        # v2 API 参数格式
+        # v2 API Parameter format
         payload = {
             "model": self.model,
-            "inputs": texts,  # v2 使用 'inputs' 而非 'texts'
+            "inputs": texts,  # v2 Use 'inputs' rather than 'texts'
             "input_type": "search_document",
-            "embedding_types": ["float"],  # v2 需要指定嵌入类型
+            "embedding_types": ["float"],  # v2 Need to specify embedding type
         }
         
         url = f"{self.base_url.rstrip('/')}/embed"
@@ -314,7 +314,7 @@ class CohereEmbedding(EmbeddingProvider):
             data = response.json()
             
             results = []
-            # v2 API 返回格式: {"embeddings": {"float": [[...], [...]]}, ...}
+            # v2 API Return format: {"embeddings": {"float": [[...], [...]]}, ...}
             embeddings_data = data.get("embeddings", {})
             embeddings = embeddings_data.get("float", []) if isinstance(embeddings_data, dict) else embeddings_data
             
@@ -330,9 +330,9 @@ class CohereEmbedding(EmbeddingProvider):
 
 class HuggingFaceEmbedding(EmbeddingProvider):
     """
-    HuggingFace Inference Providers 嵌入服务
+    HuggingFace Inference Providers Embed services
     
-    使用新的 Router 端点 (2025年起):
+    use new Router endpoint (2025Since):
     https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction
     """
     
@@ -352,7 +352,7 @@ class HuggingFaceEmbedding(EmbeddingProvider):
         model: str = "BAAI/bge-m3",
     ):
         self.api_key = api_key
-        # 新的 Router 端点
+        # new Router endpoint
         self.base_url = base_url or "https://router.huggingface.co"
         self.model = model
         self._dimension = self.MODELS.get(model, 1024)
@@ -374,7 +374,7 @@ class HuggingFaceEmbedding(EmbeddingProvider):
             "Content-Type": "application/json",
         }
         
-        # 新的 HuggingFace Router URL 格式
+        # new HuggingFace Router URL Try a smaller scope of operations
         # https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction
         url = f"{self.base_url.rstrip('/')}/hf-inference/models/{self.model}/pipeline/feature-extraction"
         
@@ -391,12 +391,12 @@ class HuggingFaceEmbedding(EmbeddingProvider):
             data = response.json()
             
             results = []
-            # HuggingFace 返回格式: [[embedding1], [embedding2], ...]
+            # HuggingFace Return format: [[embedding1], [embedding2], ...]
             for embedding in data:
-                # 有时候返回的是嵌套的列表
+                # Sometimes a nested list is returned
                 if isinstance(embedding, list) and len(embedding) > 0:
                     if isinstance(embedding[0], list):
-                        # 取平均或第一个
+                        # average or first
                         embedding = embedding[0]
                 
                 results.append(EmbeddingResult(
@@ -409,7 +409,7 @@ class HuggingFaceEmbedding(EmbeddingProvider):
 
 
 class JinaEmbedding(EmbeddingProvider):
-    """Jina AI 嵌入服务"""
+    """Jina AI Embed services"""
     
     MODELS = {
         "jina-embeddings-v2-base-code": 768,
@@ -470,13 +470,13 @@ class JinaEmbedding(EmbeddingProvider):
 
 
 class QwenEmbedding(EmbeddingProvider):
-    """Qwen 嵌入服务（基于阿里云 DashScope embeddings API）"""
+    """Qwen Embedded service (based on Alibaba Cloud DashScope embeddings API)"""
     
     MODELS = {
-        # DashScope Qwen 嵌入模型及其默认维度
-        "text-embedding-v4": 1024,  # 支持维度: 2048, 1536, 1024(默认), 768, 512, 256, 128, 64
-        "text-embedding-v3": 1024,  # 支持维度: 1024(默认), 768, 512, 256, 128, 64
-        "text-embedding-v2": 1536,  # 支持维度: 1536
+        # DashScope Qwen Embed model and its default dimensions
+        "text-embedding-v4": 1024,  # Support dimensions: 2048, 1536, 1024(Default), 768, 512, 256, 128, 64
+        "text-embedding-v3": 1024,  # Support dimensions: 1024(Default), 768, 512, 256, 128, 64
+        "text-embedding-v2": 1536,  # Support dimensions: 1536
     }
     
     def __init__(
@@ -485,20 +485,20 @@ class QwenEmbedding(EmbeddingProvider):
         base_url: Optional[str] = None,
         model: str = "text-embedding-v4",
     ):
-        # 优先使用显式传入的 api_key，其次使用 EMBEDDING_API_KEY/QWEN_API_KEY/LLM_API_KEY
+        # Priority is given to explicitly passed in api_key, followed by using EMBEDDING_API_KEY/QWEN_API_KEY/LLM_API_KEY
         self.api_key = (
             api_key
             or getattr(settings, "EMBEDDING_API_KEY", None)
             or getattr(settings, "QWEN_API_KEY", None)
             or settings.LLM_API_KEY
         )
-        # 🔥 API 密钥验证
+        #  API Key verification
         if not self.api_key:
             raise ValueError(
                 "Qwen embedding requires API key. "
                 "Set EMBEDDING_API_KEY, QWEN_API_KEY or LLM_API_KEY environment variable."
             )
-        # DashScope 兼容 OpenAI 的 embeddings 端点
+        # DashScope Compatible OpenAI of embeddings endpoint
         self.base_url = base_url or "https://dashscope.aliyuncs.com/compatible-mode/v1"
         self.model = model
         self._dimension = self.MODELS.get(model, 1024)
@@ -515,7 +515,7 @@ class QwenEmbedding(EmbeddingProvider):
         if not texts:
             return []
 
-        # 与 OpenAI 接口保持一致的截断策略
+        # with OpenAI Interfaces maintain consistent truncation policy
         max_length = 8191
         truncated_texts = [text[:max_length] for text in texts]
 
@@ -563,13 +563,13 @@ class QwenEmbedding(EmbeddingProvider):
 
 class EmbeddingService:
     """
-    嵌入服务
-    统一管理嵌入模型和缓存
+    Embed services
+    Unified management of embedded models and caches
 
-    支持的提供商:
-    - openai: OpenAI 官方
+    Supported providers:
+    - openai: OpenAI official
     - azure: Azure OpenAI
-    - ollama: Ollama 本地
+    - ollama: Ollama local
     - cohere: Cohere
     - huggingface: HuggingFace Inference API
     - jina: Jina AI
@@ -585,27 +585,27 @@ class EmbeddingService:
         cache_enabled: bool = True,
     ):
         """
-        初始化嵌入服务
+        Initialize the embedded service
 
         Args:
-            provider: 提供商 (openai, azure, ollama, cohere, huggingface, jina)
-            model: 模型名称
+            provider: provider (openai, azure, ollama, cohere, huggingface, jina)
+            model: Model name
             api_key: API Key
             base_url: API Base URL
-            dimension: 向量维度（可选，用于覆盖默认值）
-            cache_enabled: 是否启用缓存
+            dimension: Vector dimensions (optional, used to override the default)
+            cache_enabled: Whether to enable caching
         """
         self.cache_enabled = cache_enabled
         self._cache: Dict[str, List[float]] = {}
 
-        # 确定提供商（保存原始值用于属性访问）
+        # Determine provider (save original value for attribute access)
         self.provider = provider or getattr(settings, 'EMBEDDING_PROVIDER', 'openai')
         self.model = model or getattr(settings, 'EMBEDDING_MODEL', 'text-embedding-3-small')
         self.api_key = api_key
         self.base_url = base_url
         self.custom_dimension = dimension
 
-        # 创建提供商实例
+        # Create provider instance
         self._provider = self._create_provider(
             provider=self.provider,
             model=self.model,
@@ -624,7 +624,7 @@ class EmbeddingService:
         base_url: Optional[str],
         dimension: Optional[int] = None,
     ) -> EmbeddingProvider:
-        """创建嵌入提供商实例"""
+        """Create an embed provider instance"""
         provider = provider.lower()
 
         if provider == "ollama":
@@ -646,32 +646,32 @@ class EmbeddingService:
             return QwenEmbedding(api_key=api_key, base_url=base_url, model=model)
 
         else:
-            # 默认使用 OpenAI
+            # Used by default OpenAI
             return OpenAIEmbedding(api_key=api_key, base_url=base_url, model=model)
     
     @property
     def dimension(self) -> int:
-        """嵌入向量维度"""
+        """embedding vector dimensions"""
         return self._provider.dimension
     
     def _cache_key(self, text: str) -> str:
-        """生成缓存键"""
+        """Generate cache key"""
         return hashlib.sha256(text.encode()).hexdigest()[:32]
     
     async def embed(self, text: str) -> List[float]:
         """
-        嵌入单个文本
+        Embed single text
         
         Args:
-            text: 文本内容
+            text: text content
             
         Returns:
-            嵌入向量
+            embedding vector
         """
         if not text or not text.strip():
             return [0.0] * self.dimension
         
-        # 检查缓存
+        # Check cache
         if self.cache_enabled:
             cache_key = self._cache_key(text)
             if cache_key in self._cache:
@@ -679,7 +679,7 @@ class EmbeddingService:
         
         result = await self._provider.embed_text(text)
         
-        # 存入缓存
+        # cache
         if self.cache_enabled:
             self._cache[cache_key] = result.embedding
         
@@ -694,20 +694,20 @@ class EmbeddingService:
         cancel_check: Optional[callable] = None,
     ) -> List[List[float]]:
         """
-        批量嵌入文本
+        Embed text in batches
 
         Args:
-            texts: 文本列表
-            batch_size: 批次大小
-            show_progress: 是否显示进度
-            progress_callback: 进度回调函数，接收 (processed, total) 参数
-            cancel_check: 取消检查函数，返回 True 表示应该取消
+            texts: text list
+            batch_size: batch size
+            show_progress: Whether to show progress
+            progress_callback: Progress callback function, receiving (processed, total) parameters
+            cancel_check: Cancel the check function and return True Indicates that it should be canceled
 
         Returns:
-            嵌入向量列表
+            Embed vector list
 
         Raises:
-            asyncio.CancelledError: 当 cancel_check 返回 True 时
+            asyncio.CancelledError: When cancel_check Return True time
         """
         if not texts:
             return []
@@ -716,7 +716,7 @@ class EmbeddingService:
         uncached_indices = []
         uncached_texts = []
 
-        # 检查缓存
+        # Check cache
         for i, text in enumerate(texts):
             if not text or not text.strip():
                 embeddings.append([0.0] * self.dimension)
@@ -728,20 +728,20 @@ class EmbeddingService:
                     embeddings.append(self._cache[cache_key])
                     continue
 
-            embeddings.append(None)  # 占位
+            embeddings.append(None)  # Placeholder
             uncached_indices.append(i)
             uncached_texts.append(text)
 
-        # 批量处理未缓存的文本
+        # Batch processing of uncached text
         if uncached_texts:
             total_batches = (len(uncached_texts) + batch_size - 1) // batch_size
             processed_batches = 0
 
             for i in range(0, len(uncached_texts), batch_size):
-                # 🔥 检查是否应该取消
+                #  Check if it should be canceled
                 if cancel_check and cancel_check():
                     logger.info(f"[Embedding] Cancelled at batch {processed_batches + 1}/{total_batches}")
-                    raise asyncio.CancelledError("嵌入操作已取消")
+                    raise asyncio.CancelledError("Embedding operation canceled")
 
                 batch = uncached_texts[i:i + batch_size]
                 batch_indices = uncached_indices[i:i + batch_size]
@@ -752,24 +752,24 @@ class EmbeddingService:
                     for idx, result in zip(batch_indices, results):
                         embeddings[idx] = result.embedding
 
-                        # 存入缓存
+                        # cache
                         if self.cache_enabled:
                             cache_key = self._cache_key(texts[idx])
                             self._cache[cache_key] = result.embedding
 
                 except asyncio.CancelledError:
-                    # 🔥 重新抛出取消异常
+                    #  Rethrow the cancellation exception
                     raise
                 except Exception as e:
                     logger.error(f"Batch embedding error: {e}")
-                    # 对失败的使用零向量
+                    # Use zero vector for failures
                     for idx in batch_indices:
                         if embeddings[idx] is None:
                             embeddings[idx] = [0.0] * self.dimension
 
                 processed_batches += 1
 
-                # 🔥 调用进度回调
+                #  Call progress callback
                 if progress_callback:
                     processed_count = min(i + batch_size, len(uncached_texts))
                     try:
@@ -777,19 +777,19 @@ class EmbeddingService:
                     except Exception as e:
                         logger.warning(f"Progress callback error: {e}")
 
-                # 添加小延迟避免限流
+                # Add a small delay to avoid throttling
                 if self.provider not in ["ollama"]:    
-                    await asyncio.sleep(0.1)  # 本地不延时
+                    await asyncio.sleep(0.1)  # No local delay
 
-        # 确保没有 None
+        # Make sure there are no None
         return [e if e is not None else [0.0] * self.dimension for e in embeddings]
     
     def clear_cache(self):
-        """清空缓存"""
+        """Clear cache"""
         self._cache.clear()
     
     @property
     def cache_size(self) -> int:
-        """缓存大小"""
+        """cache size"""
         return len(self._cache)
 
