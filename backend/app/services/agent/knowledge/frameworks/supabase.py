@@ -1,5 +1,5 @@
 """
-Supabase 安全知识
+Supabase Safety knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -11,26 +11,26 @@ SUPABASE_SECURITY = KnowledgeDocument(
     category=KnowledgeCategory.FRAMEWORK,
     tags=["supabase", "postgresql", "rls", "auth", "baas"],
     content="""
-Supabase 是一个开源的Firebase替代品，安全性主要依赖于Row Level Security (RLS)。
+Supabase is an open sourceFirebasealternatives, security mainly relies onRow Level Security (RLS).
 
-## 核心安全机制
+## core security mechanism
 1. Row Level Security (RLS)
-2. JWT认证
-3. PostgreSQL权限系统
+2. JWTCertification
+3. PostgreSQLPermission system
 
-## 常见漏洞模式
+## Common vulnerability patterns
 
-### RLS未启用
+### RLSNot enabled
 ```sql
--- 危险 - 表没有启用RLS
+-- danger - Table is not enabledRLS
 CREATE TABLE posts (
     id SERIAL PRIMARY KEY,
     user_id UUID,
     content TEXT
 );
--- 任何人都可以访问所有数据！
+-- All data is accessible to anyone!
 
--- 安全 - 启用RLS
+-- safe - enableRLS
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Users can only see their own posts"
@@ -38,14 +38,14 @@ ON posts FOR SELECT
 USING (auth.uid() = user_id);
 ```
 
-### RLS策略不完整
+### RLSStrategy is incomplete
 ```sql
--- 危险 - 只有SELECT策略
+-- danger - onlySELECTStrategy
 CREATE POLICY "select_policy" ON posts FOR SELECT
 USING (auth.uid() = user_id);
--- INSERT/UPDATE/DELETE没有策略，可能被绕过
+-- INSERT/UPDATE/DELETEWithout a strategy, it can be bypassed
 
--- 安全 - 完整的CRUD策略
+-- safe - completeCRUDStrategy
 CREATE POLICY "insert_policy" ON posts FOR INSERT
 WITH CHECK (auth.uid() = user_id);
 
@@ -56,28 +56,28 @@ CREATE POLICY "delete_policy" ON posts FOR DELETE
 USING (auth.uid() = user_id);
 ```
 
-### 服务端密钥泄露
+### Server key leaked
 ```javascript
-// 危险 - 在前端使用service_role密钥
+// danger - Used in front-endservice_rolekey
 const supabase = createClient(url, 'service_role_key');
-// service_role绕过RLS！
+// service_rolebypassRLS!
 
-// 安全 - 前端只使用anon key
+// safe - The front end only usesanon key
 const supabase = createClient(url, 'anon_key');
 ```
 
-### 不安全的函数
+### unsafe function
 ```sql
--- 危险 - SECURITY DEFINER函数
+-- danger - SECURITY DEFINERfunction
 CREATE FUNCTION get_all_users()
 RETURNS SETOF users
 LANGUAGE sql
-SECURITY DEFINER  -- 以函数所有者权限执行
+SECURITY DEFINER  -- Execute with function owner permissions
 AS $$
     SELECT * FROM users;
 $$;
 
--- 安全 - 使用SECURITY INVOKER或添加检查
+-- safe - UseSECURITY INVOKERor add check
 CREATE FUNCTION get_user_data(target_user_id UUID)
 RETURNS SETOF users
 LANGUAGE sql
@@ -87,14 +87,14 @@ AS $$
 $$;
 ```
 
-### 存储桶权限
+### Bucket permissions
 ```sql
--- 危险 - 公开存储桶
+-- danger - Public bucket
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('uploads', 'uploads', true);
--- 任何人都可以访问所有文件
+-- Anyone can access all files
 
--- 安全 - 私有存储桶 + RLS
+-- safe - private bucket + RLS
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('uploads', 'uploads', false);
 
@@ -103,27 +103,27 @@ ON storage.objects FOR SELECT
 USING (auth.uid()::text = (storage.foldername(name))[1]);
 ```
 
-### JWT验证绕过
+### JWTAuthentication bypass
 ```javascript
-// 危险 - 不验证JWT
+// danger - No verificationJWT
 const { data } = await supabase
     .from('posts')
     .select('*')
-    .eq('user_id', userIdFromRequest);  // 用户可以伪造
+    .eq('user_id', userIdFromRequest);  // Users can forge
 
-// 安全 - 使用auth.uid()
-// RLS策略中使用auth.uid()自动从JWT获取用户ID
+// safe - Useauth.uid()
+// RLSused in strategyauth.uid()automatically fromJWTGet userID
 ```
 
-### Edge Functions安全
+### Edge Functionssafe
 ```typescript
-// 危险 - 不验证请求来源
+// danger - Does not verify request source
 Deno.serve(async (req) => {
     const { userId } = await req.json();
-    // 直接使用用户提供的userId
+    // Use directly the user-provideduserId
 });
 
-// 安全 - 从JWT获取用户
+// safe - fromJWTGet user
 import { createClient } from '@supabase/supabase-js';
 
 Deno.serve(async (req) => {
@@ -132,17 +132,17 @@ Deno.serve(async (req) => {
         global: { headers: { Authorization: authHeader } }
     });
     const { data: { user } } = await supabase.auth.getUser();
-    // 使用验证过的user.id
+    // Use verifieduser.id
 });
 ```
 
-## 安全检查清单
-1. 所有表都启用了RLS
-2. 每个表都有完整的CRUD策略
-3. 前端只使用anon key
-4. service_role key只在服务端使用
-5. 存储桶有适当的访问策略
-6. 函数使用SECURITY INVOKER
-7. Edge Functions验证JWT
+## Safety Checklist
+1. All tables are enabledRLS
+2. Each table has a completeCRUDStrategy
+3. The front end only usesanon key
+4. service_role keyOnly used on the server side
+5. The bucket has an appropriate access policy
+6. Function usageSECURITY INVOKER
+7. Edge FunctionsVerifyJWT
 """,
 )
