@@ -233,8 +233,8 @@ async def scan_zip(
     file: UploadFile = File(...),
     scan_config: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Upload and scan a ZIP file.
     上传ZIP文件并启动扫描，同时将ZIP文件保存到持久化存储
@@ -320,8 +320,8 @@ async def scan_stored_zip(
     background_tasks: BackgroundTasks,
     scan_request: Optional[ScanRequest] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     使用已存储的ZIP文件启动扫描（无需重新上传）
     """
@@ -434,8 +434,8 @@ async def get_user_config_dict(db: AsyncSession, user_id: str) -> dict:
 async def instant_analysis(
     req: InstantAnalysisRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user), 
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Perform instant code analysis.
     """
@@ -493,9 +493,9 @@ async def instant_analysis(
 @router.get("/instant/history", response_model=List[InstantAnalysisResponse])
 async def get_instant_analysis_history(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
     limit: int = 20,
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get user's instant analysis history.
     """
@@ -512,8 +512,8 @@ async def get_instant_analysis_history(
 async def delete_instant_analysis(
     analysis_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Delete a specific instant analysis record.
     """
@@ -536,8 +536,8 @@ async def delete_instant_analysis(
 @router.delete("/instant/history")
 async def delete_all_instant_analyses(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Delete all instant analysis records for current user.
     """
@@ -555,8 +555,8 @@ async def delete_all_instant_analyses(
 async def export_instant_report_pdf(
     analysis_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Export instant analysis report as PDF by analysis ID.
     """
