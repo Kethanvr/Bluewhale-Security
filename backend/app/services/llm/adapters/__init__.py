@@ -1,15 +1,15 @@
 """
-LLM适配器模块
+LLMadapter module
 
-适配器分为两类:
-1. LiteLLM 统一适配器 - 支持 OpenAI, Claude, Gemini, DeepSeek, Qwen, Zhipu, Moonshot, Ollama
-2. 原生适配器 - 用于 API 格式特殊的提供商: Baidu, MiniMax, Doubao
+Adapters are divided into two categories:
+1. LiteLLM unified adapter - support OpenAI, Claude, Gemini, DeepSeek, Qwen, Zhipu, Moonshot, Ollama
+2. native adapter - used for API format-specific providers: Baidu, MiniMax, Doubao
 """
 
-# LiteLLM 统一适配器
+# LiteLLM unified adapter
 from .litellm_adapter import LiteLLMAdapter
 
-# 原生适配器 (用于 API 格式特殊的提供商)
+# native adapter (used for API format-specific providers)
 from .baidu_adapter import BaiduAdapter
 from .minimax_adapter import MinimaxAdapter
 from .doubao_adapter import DoubaoAdapter
