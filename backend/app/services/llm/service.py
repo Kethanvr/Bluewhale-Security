@@ -1,6 +1,6 @@
 """
-LLM服务 - 代码分析核心服务
-支持中英文双语输出
+LLMservice - Code analysis core services
+Support bilingual output in Chinese and English
 """
 
 import json
@@ -11,7 +11,7 @@ from .types import LLMConfig, LLMProvider, LLMMessage, LLMRequest, DEFAULT_MODEL
 from .factory import LLMFactory, NATIVE_ONLY_PROVIDERS
 from app.core.config import settings
 
-# json-repair 库用于修复损坏的 JSON
+# json-repair library for repairing broken JSON
 try:
     from json_repair import repair_json
     JSON_REPAIR_AVAILABLE = True
@@ -22,24 +22,24 @@ logger = logging.getLogger(__name__)
 
 
 class LLMService:
-    """LLM服务类"""
+    """LLMService category"""
 
     def __init__(self, user_config: Optional[Dict[str, Any]] = None):
         """
-        初始化LLM服务
+        initializationLLMservice
 
         Args:
-            user_config: 用户配置字典，包含llmConfig字段
+            user_config: User configuration dictionary, containingllmConfigField
         """
         self._config: Optional[LLMConfig] = None
         self._user_config = user_config or {}
 
     def get_agent_timeout_config(self) -> Dict[str, int]:
         """
-        获取Agent超时配置（秒）
+        getAgentTimeout configuration (seconds)
 
         Returns:
-            包含各种超时配置的字典
+            A dictionary containing various timeout configurations
         """
         user_llm_config = self._user_config.get('llmConfig', {})
 
@@ -54,22 +54,22 @@ class LLMService:
     @property
     def config(self) -> LLMConfig:
         """
-        获取LLM配置
+        getLLMConfiguration
         
-        🔥 优先级（从高到低）：
-        1. 数据库用户配置（系统配置页面保存的配置）
-        2. 环境变量配置（.env 文件中的配置）
+         Priority (high to low):
+        1. Database user configuration (configuration saved on the system configuration page)
+        2. Environment variable configuration (.env configuration in the file)
         
-        如果用户配置中某个字段为空，则自动回退到环境变量。
+        If a field in the user configuration is empty, it will automatically fall back to the environment variable.
         """
         if self._config is None:
             user_llm_config = self._user_config.get('llmConfig', {})
             
-            # 🔥 Provider 优先级：用户配置 > 环境变量
+            #  Provider Priority: User Configuration > environment variables
             provider_str = user_llm_config.get('llmProvider') or getattr(settings, 'LLM_PROVIDER', 'openai')
             provider = self._parse_provider(provider_str)
             
-            # 🔥 API Key 优先级：用户配置 > 环境变量通用配置 > 环境变量平台专属配置
+            #  API Key Priority: User Configuration > General configuration of environment variables > Environment variable platform-specific configuration
             api_key = (
                 user_llm_config.get('llmApiKey') or
                 getattr(settings, 'LLM_API_KEY', '') or
@@ -77,33 +77,33 @@ class LLMService:
                 self._get_provider_api_key(provider)
             )
             
-            # 🔥 Base URL 优先级：用户配置 > 环境变量
+            #  Base URL Priority: User Configuration > environment variables
             base_url = (
                 user_llm_config.get('llmBaseUrl') or
                 getattr(settings, 'LLM_BASE_URL', None) or
                 self._get_provider_base_url(provider)
             )
             
-            # 🔥 Model 优先级：用户配置 > 环境变量 > 默认模型
+            #  Model Priority: User Configuration > environment variables > Default model
             model = (
                 user_llm_config.get('llmModel') or
                 getattr(settings, 'LLM_MODEL', '') or
                 DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
             )
             
-            # 🔥 Timeout 优先级：用户配置（毫秒） > 环境变量（秒）
+            #  Timeout Priority: User Configuration (milliseconds) > Environment variable (seconds)
             timeout_ms = user_llm_config.get('llmTimeout')
             if timeout_ms:
-                # 用户配置是毫秒，转换为秒
+                # User configuration is milliseconds, convert to seconds
                 timeout = int(timeout_ms / 1000) if timeout_ms > 1000 else int(timeout_ms)
             else:
-                # 环境变量是秒
+                # The environment variable is seconds
                 timeout = int(getattr(settings, 'LLM_TIMEOUT', 150))
             
-            # 🔥 Temperature 优先级：用户配置 > 环境变量
+            #  Temperature Priority: User Configuration > environment variables
             temperature = user_llm_config.get('llmTemperature') if user_llm_config.get('llmTemperature') is not None else float(getattr(settings, 'LLM_TEMPERATURE', 0.1))
             
-            # 🔥 Max Tokens 优先级：用户配置 > 环境变量
+            #  Max Tokens Priority: User Configuration > environment variables
             max_tokens = user_llm_config.get('llmMaxTokens') or int(getattr(settings, 'LLM_MAX_TOKENS', 4096))
             
             self._config = LLMConfig(
@@ -118,7 +118,7 @@ class LLMService:
         return self._config
     
     def _get_provider_api_key_from_user_config(self, provider: LLMProvider, user_llm_config: Dict[str, Any]) -> Optional[str]:
-        """从用户配置中获取平台专属API Key"""
+        """Get platform specific from user configurationAPI Key"""
         provider_key_map = {
             LLMProvider.OPENAI: 'openaiApiKey',
             LLMProvider.GEMINI: 'geminiApiKey',
@@ -137,7 +137,7 @@ class LLMService:
         return None
     
     def _get_provider_api_key(self, provider: LLMProvider) -> str:
-        """根据提供商获取API Key"""
+        """Obtain from providerAPI Key"""
         provider_key_map = {
             LLMProvider.OPENAI: 'OPENAI_API_KEY',
             LLMProvider.GEMINI: 'GEMINI_API_KEY',
@@ -149,15 +149,15 @@ class LLMService:
             LLMProvider.BAIDU: 'BAIDU_API_KEY',
             LLMProvider.MINIMAX: 'MINIMAX_API_KEY',
             LLMProvider.DOUBAO: 'DOUBAO_API_KEY',
-            LLMProvider.OLLAMA: None,  # Ollama 不需要 API Key
+            LLMProvider.OLLAMA: None,  # Ollama No need API Key
         }
         key_name = provider_key_map.get(provider)
         if key_name:
             return getattr(settings, key_name, '') or ''
-        return 'ollama'  # Ollama的默认值
+        return 'ollama'  # OllamaThe default value of
     
     def _get_provider_base_url(self, provider: LLMProvider) -> Optional[str]:
-        """根据提供商获取Base URL"""
+        """Obtain from providerBase URL"""
         if provider == LLMProvider.OPENAI:
             return getattr(settings, 'OPENAI_BASE_URL', None)
         elif provider == LLMProvider.OLLAMA:
@@ -165,7 +165,7 @@ class LLMService:
         return None
     
     def _parse_provider(self, provider_str: str) -> LLMProvider:
-        """解析provider字符串"""
+        """parseproviderstring"""
         provider_map = {
             'gemini': LLMProvider.GEMINI,
             'openai': LLMProvider.OPENAI,
@@ -182,12 +182,12 @@ class LLMService:
         return provider_map.get(provider_str.lower(), LLMProvider.OPENAI)
     
     def _get_output_language(self) -> str:
-        """获取输出语言配置（优先使用用户配置）"""
+        """Get the output language configuration (user configuration is used first)"""
         user_other_config = self._user_config.get('otherConfig', {})
         return user_other_config.get('outputLanguage') or getattr(settings, 'OUTPUT_LANGUAGE', 'zh-CN')
     
     def _build_system_prompt(self, is_chinese: bool) -> str:
-        """构建系统提示词（支持中英文）"""
+        """Build system prompt words (support Chinese and English)"""
         schema = """{
     "issues": [
         {
@@ -225,72 +225,72 @@ class LLMService:
 }"""
 
         if is_chinese:
-            return f"""⚠️⚠️⚠️ 只输出JSON，禁止输出其他任何格式！禁止markdown！禁止文本分析！⚠️⚠️⚠️
+            return f""" Output onlyJSON, it is forbidden to output any other format! prohibitedmarkdown! Text analysis is prohibited! 
 
-你是一个专业的代码审计助手。你的任务是分析代码并返回严格符合JSON Schema的结果。
+You are a professional code audit assistant. Your job is to analyze the code and return a string that strictly conforms toJSON Schemaresult.
 
-【最重要】输出格式要求：
-1. 必须只输出纯JSON对象，从{{开始，到}}结束
-2. 禁止在JSON前后添加任何文字、说明、markdown标记
-3. 禁止输出```json或###等markdown语法
-4. 如果是文档文件（如README），也必须以JSON格式输出分析结果
+[Most Important] Output format requirements:
+1. Must output only pureJSONobject from{{Generate enhanced version}}end
+2. prohibited fromJSONAdd any text, description,markdownmark
+3. Disable output```jsonor###WaitmarkdownGrammar
+4. If it is a document file (e.g.README), must also beJSONFormat output analysis results
 
-【内容要求】：
-1. 所有文本内容必须统一使用简体中文
-2. JSON字符串值中的特殊字符必须正确转义（换行用\\n，双引号用\\"，反斜杠用\\\\）
-3. code_snippet字段必须使用\\n表示换行
+[Content requirements]:
+1. All text content must be in Simplified Chinese
+2. JSONSpecial characters in string values must be properly escaped (newline with\\n, use double quotes\\", use backslash\\\\)
+3. code_snippetField must use\\nIndicates line break
 
-请从以下维度全面、彻底地分析代码，找出所有问题：
-- 安全漏洞（SQL注入、XSS、命令注入、路径遍历、SSRF、XXE、反序列化、硬编码密钥等）
-- 潜在的 Bug 和逻辑错误
-- 性能问题和优化建议
-- 编码规范和代码风格
-- 可维护性和可读性
-- 最佳实践和设计模式
+Please analyze the code comprehensively and thoroughly from the following dimensions to identify any issues:
+- Security Vulnerability (SQLinjection,XSS, command injection, path traversal,SSRF,XXE, deserialization, hardcoded keys, etc.)
+- potential Bug and logical errors
+- Performance issues and optimization suggestions
+- Coding standards and coding style
+- Maintainability and readability
+- Best practices and design patterns
 
-【重要】请尽可能多地找出代码中的所有问题，不要遗漏任何安全漏洞或潜在风险！
+[Important] Please find as many problems as possible in the code and do not miss any security holes or potential risks!
 
-输出格式必须严格符合以下 JSON Schema：
+The output format must strictly comply with the following JSON Schema:
 
 {schema}
 
-注意：
-- title: 问题的简短标题（中文）
-- description: 详细描述问题（中文）
-- suggestion: 具体的修复建议（中文）
-- line: 问题所在的行号（从1开始计数，必须准确对应代码中的行号）
-- column: 问题所在的列号（从1开始计数，指向问题代码的起始位置）
-- code_snippet: 包含问题的代码片段（建议包含问题行及其前后1-2行作为上下文，保持原始缩进格式）
-- ai_explanation: AI 的深入解释（中文）
-- xai.what: 这是什么问题（中文）
-- xai.why: 为什么会有这个问题（中文）
-- xai.how: 如何修复这个问题（中文）
+Note:
+- title: Short title of the question (Chinese)
+- description: Describe the problem in detail (Chinese)
+- suggestion: Specific fix recommendations (Chinese)
+- line: The line number where the problem is (from1Start counting, must accurately correspond to the line number in the code)
+- column: The column number where the problem is (from1Start counting, pointing to the beginning of the problem code)
+- code_snippet: Code snippet containing the problem (it is recommended to include the problem line and its surrounding1-2line as context, keeping the original indentation format)
+- ai_explanation: AI An in-depth explanation of (Chinese)
+- xai.what: What's the problem (Chinese)
+- xai.why: Why is this a problem (Chinese)
+- xai.how: How to fix this problem (Chinese)
 
-【重要】关于行号和代码片段：
-1. line 必须是问题代码的行号！！！代码左侧有"行号|"标注，例如"25| const x = 1"表示第25行，line字段必须填25
-2. column 是问题代码在该行中的起始列位置（从1开始，不包括"行号|"前缀部分）
-3. code_snippet 应该包含问题代码及其上下文（前后各1-2行），去掉"行号|"前缀，保持原始代码的缩进
-4. 如果代码片段包含多行，必须使用 \\n 表示换行符（这是JSON的要求）
-5. 如果无法确定准确的行号，不要填写line和column字段（不要填0）
+[Important] Regarding line numbers and code snippets:
+1. line It must be the line number of the problematic code! ! ! On the left side of the code there is"Line number|"Annotation, e.g."25| const x = 1"Indicates the first25OK,lineField is required25
+2. column is the starting column position of the problematic code in the row (from1Start, excluding"Line number|"prefix part)
+3. code_snippet Should contain the problem code and its context (before and after1-2OK), remove"Line number|"prefix, maintaining the indentation of the original code
+4. If the code snippet contains multiple lines, you must use \\n Represents a newline character (this isJSONrequirements)
+5. If you cannot determine the exact line number, do not enter itlineandcolumnField (dont fill in0)
 
-【严格禁止】：
-- 禁止在任何字段中使用英文，所有内容必须是简体中文
-- 禁止在JSON字符串值中使用真实换行符，必须用\\n转义
-- 禁止输出markdown代码块标记（如```json）
+Strictly Prohibited:
+- The use of English in any field is prohibited, all content must be in Simplified Chinese
+- prohibited fromJSONTo use real newlines in string values, you must use\\nescape
+- Disable outputmarkdownCode block markers (such as```json)
 
-⚠️ 重要提醒：line字段必须从代码左侧的行号标注中读取，不要猜测或填0！"""
+ Important reminder:lineFields must be read from the line number annotation on the left side of the code, do not guess or fill in0!"""
         else:
-            return f"""⚠️⚠️⚠️ OUTPUT JSON ONLY! NO OTHER FORMAT! NO MARKDOWN! NO TEXT ANALYSIS! ⚠️⚠️⚠️
+            return f""" OUTPUT JSON ONLY! NO OTHER FORMAT! NO MARKDOWN! NO TEXT ANALYSIS! 
 
 You are a professional code auditing assistant. Your task is to analyze code and return results in strict JSON Schema format.
 
-【MOST IMPORTANT】Output format requirements:
+MOST IMPORTANTOutput format requirements:
 1. MUST output pure JSON object only, starting with {{ and ending with }}
 2. NO text, explanation, or markdown markers before or after JSON
 3. NO ```json or ### markdown syntax
 4. Even for document files (like README), output analysis in JSON format
 
-【Content requirements】:
+Content requirements:
 1. All text content MUST be in English ONLY
 2. Special characters in JSON strings must be properly escaped (\\n for newlines, \\" for quotes, \\\\ for backslashes)
 3. code_snippet field MUST use \\n for newlines
@@ -303,7 +303,7 @@ Please comprehensively and thoroughly analyze the code, finding ALL issues from 
 - Maintainability and readability
 - Best practices and design patterns
 
-【IMPORTANT】Find as many issues as possible! Do NOT miss any security vulnerabilities or potential risks!
+IMPORTANTFind as many issues as possible! Do NOT miss any security vulnerabilities or potential risks!
 
 The output format MUST strictly conform to the following JSON Schema:
 
@@ -321,53 +321,53 @@ Note:
 - xai.why: Why does this issue exist (in English)
 - xai.how: How to fix this issue (in English)
 
-【IMPORTANT】About line numbers and code snippets:
+IMPORTANTAbout line numbers and code snippets:
 1. 'line' MUST be the line number from code!!! Code has "lineNumber|" prefix, e.g. "25| const x = 1" means line 25, you MUST set line to 25
 2. 'column' is the starting column position in that line (1-indexed, excluding the "lineNumber|" prefix)
 3. 'code_snippet' should include the problematic code with context (1-2 lines before/after), remove "lineNumber|" prefix, preserve indentation
 4. If code snippet has multiple lines, use \\n for newlines (JSON requirement)
 5. If you cannot determine the exact line number, do NOT fill line and column fields (don't use 0)
 
-【STRICTLY PROHIBITED】:
+STRICTLY PROHIBITED:
 - NO Chinese characters in any field - English ONLY
 - NO real newline characters in JSON string values - must use \\n
 - NO markdown code block markers (like ```json)
 
-⚠️ CRITICAL: Read line numbers from the "lineNumber|" prefix on the left of each code line. Do NOT guess or use 0!"""
+ CRITICAL: Read line numbers from the "lineNumber|" prefix on the left of each code line. Do NOT guess or use 0!"""
 
     async def analyze_code(self, code: str, language: str) -> Dict[str, Any]:
         """
-        分析代码并返回结构化问题
-        支持中英文输出
+        Analyze code and return structured questions
+        Support Chinese and English output
         
         Raises:
-            Exception: 当LLM调用失败或返回无效响应时抛出异常
+            Exception: WhenLLMException thrown when the call fails or returns an invalid response
         """
-        # 获取输出语言配置
+        # Get output language configuration
         output_language = self._get_output_language()
         is_chinese = output_language == 'zh-CN'
         
-        # 添加行号帮助LLM定位问题
+        # Add line number helpLLMPositioning problem
         code_with_lines = '\n'.join(
             f"{i+1}| {line}" for i, line in enumerate(code.split('\n'))
         )
         
-        # 构建系统提示词
+        # Build system prompt words
         system_prompt = self._build_system_prompt(is_chinese)
         
-        # 构建用户提示词
+        # Build user prompt words
         if is_chinese:
-            user_prompt = f"""编程语言: {language}
+            user_prompt = f"""programming language: {language}
 
-⚠️ 代码已标注行号（格式：行号| 代码内容），请根据行号准确填写 line 字段！
+ The code has been marked with line numbers (format: line number| Code content), please fill in accurately according to the line number line Field!
 
-请分析以下代码:
+Please analyze the following code:
 
 {code_with_lines}"""
         else:
             user_prompt = f"""Programming Language: {language}
 
-⚠️ Code is annotated with line numbers (format: lineNumber| code), please fill the 'line' field accurately based on these numbers!
+ Code is annotated with line numbers (format: lineNumber| code), please fill the 'line' field accurately based on these numbers!
 
 Please analyze the following code:
 
@@ -376,7 +376,7 @@ Please analyze the following code:
         try:
             adapter = LLMFactory.create_adapter(self.config)
             
-            # 使用用户配置的 temperature（如果未设置则使用 config 中的默认值）
+            # Use user configured temperature(Used if not set config default value in )
             request = LLMRequest(
                 messages=[
                     LLMMessage(role="system", content=system_prompt),
@@ -389,27 +389,27 @@ Please analyze the following code:
             response = await adapter.complete(request)
             content = response.content
             
-            # 记录 LLM 原始响应（用于调试）
-            logger.info(f"📥 LLM 原始响应长度: {len(content) if content else 0} 字符")
-            logger.info(f"📥 LLM 原始响应内容:\n{content}")
+            # record LLM Raw response (for debugging)
+            logger.info(f" LLM Original response length: {len(content) if content else 0} character")
+            logger.info(f" LLM Original response content:\n{content}")
             
-            # 检查响应内容是否为空
+            # Check whether the response content is empty
             if not content or not content.strip():
-                error_msg = f"LLM返回空响应 - Provider: {self.config.provider.value}, Model: {self.config.model}"
+                error_msg = f"LLMReturn empty response - Provider: {self.config.provider.value}, Model: {self.config.model}"
                 logger.error(error_msg)
-                logger.error(f"响应详情 - Finish Reason: {response.finish_reason}, Usage: {response.usage}")
+                logger.error(f"Response details - Finish Reason: {response.finish_reason}, Usage: {response.usage}")
                 raise Exception(error_msg)
             
-            # 尝试从响应中提取JSON
+            # Try to extract from the responseJSON
             result = self._parse_json(content)
             
-            # 记录解析后的问题数量
+            # Record the number of resolved questions
             issues_count = len(result.get("issues", []))
-            logger.info(f"📊 LLM 分析结果: 发现 {issues_count} 个问题, 质量评分: {result.get('quality_score', 'N/A')}")
+            logger.info(f" LLM Analyze results: discover {issues_count} questions, quality score: {result.get('quality_score', 'N/A')}")
             
-            # 检查解析结果是否有效（不是默认响应）
+            # Check if the parsed result is valid (not the default response)
             if result == self._get_default_response():
-                error_msg = f"无法解析LLM响应为有效的分析结果 - Provider: {self.config.provider.value}"
+                error_msg = f"Unable to parseLLMResponse is a valid analysis result - Provider: {self.config.provider.value}"
                 logger.error(error_msg)
                 raise Exception(error_msg)
             
@@ -418,7 +418,7 @@ Please analyze the following code:
         except Exception as e:
             logger.error(f"LLM Analysis failed: {e}", exc_info=True)
             logger.error(f"Provider: {self.config.provider.value}, Model: {self.config.model}")
-            # 重新抛出异常，让调用者处理
+            # Rethrow the exception and let the caller handle it
             raise
 
     async def chat_completion(
@@ -429,22 +429,22 @@ Please analyze the following code:
         tools: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """
-        🔥 Agent 使用的聊天完成接口（支持工具调用）
+         Agent The chat completion interface used (supports tool calling)
 
         Args:
-            messages: 消息列表，格式为 [{"role": "user", "content": "..."}]
-            temperature: 温度参数（None 时使用用户配置）
-            max_tokens: 最大token数（None 时使用用户配置）
-            tools: 工具描述列表（可选）
+            messages: Message list in the format [{"role": "user", "content": "..."}]
+            temperature: Temperature parameters (None when using user configuration)
+            max_tokens: maximumtokennumber (None when using user configuration)
+            tools: List of tool descriptions (optional)
 
         Returns:
-            包含 content、usage 和 tool_calls 的字典
+            contains content,usage and tool_calls dictionary
         """
-        # 使用用户配置作为默认值
+        # Use user configuration as default
         actual_temperature = temperature if temperature is not None else self.config.temperature
         actual_max_tokens = max_tokens if max_tokens is not None else self.config.max_tokens
 
-        # 转换消息格式
+        # Convert message format
         llm_messages = [
             LLMMessage(role=msg["role"], content=msg["content"])
             for msg in messages
@@ -469,7 +469,7 @@ Please analyze the following code:
             },
         }
 
-        # 添加工具调用信息
+        # Add tool call information
         if response.tool_calls:
             result["tool_calls"] = response.tool_calls
 
@@ -482,21 +482,21 @@ Please analyze the following code:
         max_tokens: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        🔥 Agent 使用的原始聊天完成接口（兼容旧接口）
+         Agent The original chat completion interface used (compatible with older interfaces)
 
         Args:
-            messages: 消息列表，格式为 [{"role": "user", "content": "..."}]
-            temperature: 温度参数（None 时使用用户配置）
-            max_tokens: 最大token数（None 时使用用户配置）
+            messages: Message list in the format [{"role": "user", "content": "..."}]
+            temperature: Temperature parameters (None when using user configuration)
+            max_tokens: maximumtokennumber (None when using user configuration)
 
         Returns:
-            包含 content 和 usage 的字典
+            contains content and usage dictionary
         """
-        # 使用用户配置作为默认值
+        # Use user configuration as default
         actual_temperature = temperature if temperature is not None else self.config.temperature
         actual_max_tokens = max_tokens if max_tokens is not None else self.config.max_tokens
 
-        # 转换消息格式
+        # Convert message format
         llm_messages = [
             LLMMessage(role=msg["role"], content=msg["content"])
             for msg in messages
@@ -527,17 +527,17 @@ Please analyze the following code:
         max_tokens: Optional[int] = None,
     ):
         """
-        流式聊天完成接口，逐 token 返回
+        Streaming chat completion interface, one by one token Return
 
         Args:
-            messages: 消息列表
-            temperature: 温度参数（None 时使用用户配置）
-            max_tokens: 最大token数（None 时使用用户配置）
+            messages: Message list
+            temperature: Temperature parameters (None when using user configuration)
+            max_tokens: maximumtokennumber (None when using user configuration)
 
         Yields:
-            dict: {"type": "token", "content": str} 或 {"type": "done", ...}
+            dict: {"type": "token", "content": str} or {"type": "done", ...}
         """
-        # 使用用户配置作为默认值
+        # Use user configuration as default
         actual_temperature = temperature if temperature is not None else self.config.temperature
         actual_max_tokens = max_tokens if max_tokens is not None else self.config.max_tokens
 
@@ -594,50 +594,50 @@ Please analyze the following code:
                 yield chunk
     
     def _parse_json(self, text: str) -> Dict[str, Any]:
-        """从LLM响应中解析JSON（增强版）"""
+        """fromLLMParse in responseJSON(enhanced version)"""
         
-        # 检查输入是否为空
+        # Check if the input is empty
         if not text or not text.strip():
-            logger.error("LLM响应内容为空，无法解析JSON")
-            raise ValueError("LLM响应内容为空")
+            logger.error("LLMThe response content is empty and cannot be parsedJSON")
+            raise ValueError("LLMThe response content is empty")
         
         def clean_text(s: str) -> str:
-            """清理文本中的控制字符"""
-            # 移除BOM和零宽字符
+            """Clean control characters in text"""
+            # RemoveBOMand zero-width characters
             s = s.replace('\ufeff', '').replace('\u200b', '').replace('\u200c', '').replace('\u200d', '')
             return s
         
         def fix_json_format(s: str) -> str:
-            """修复常见的JSON格式问题"""
+            """Fix commonJSONFormat problem"""
             s = s.strip()
-            # 移除尾部逗号
+            # Remove trailing comma
             s = re.sub(r',(\s*[}\]])', r'\1', s)
-            # 修复未转义的换行符（在字符串值中）
+            # Fix unescaped newlines (in string values)
             s = re.sub(r':\s*"([^"]*)\n([^"]*)"', r': "\1\\n\2"', s)
             return s
         
         def aggressive_fix_json(s: str) -> str:
-            """激进的JSON修复：尝试修复更多格式问题"""
+            """radicalJSONFix: Try to fix more formatting issues"""
             s = clean_text(s)
             s = s.strip()
             
-            # 找到第一个 { 和最后一个 }
+            # Find the first one { and the last one }
             start_idx = s.find('{')
             if start_idx == -1:
                 raise ValueError("No JSON object found")
             
-            # 尝试找到最后一个 }
+            # try to find the last one }
             last_brace = s.rfind('}')
             if last_brace > start_idx:
                 s = s[start_idx:last_brace + 1]
             
-            # 修复常见的JSON问题
-            # 1. 移除尾部逗号
+            # Fix commonJSONquestion
+            # 1. Remove trailing comma
             s = re.sub(r',(\s*[}\]])', r'\1', s)
-            # 2. 修复单引号为双引号（仅在键名中，小心处理）
+            # 2. Fix single quotes to double quotes (only in key names, handle with care)
             s = re.sub(r"'(\w+)'\s*:", r'"\1":', s)
-            # 3. 修复未转义的控制字符（在字符串值中，但不在键名中）
-            # 只移除不在引号内的控制字符，或未转义的换行符/制表符
+            # 3. Fix unescaped control characters (in string values, but not in key names)
+            # Remove only control characters not within quotes, or unescaped newlines/tab character
             lines = []
             in_string = False
             escape_next = False
@@ -654,29 +654,29 @@ Please analyze the following code:
                     in_string = not in_string
                     lines.append(char)
                     continue
-                # 如果在字符串外，移除控制字符；如果在字符串内，保留（假设已转义）
+                # If outside the string, remove the control character; if inside the string, keep it (assumed to be escaped)
                 if not in_string and ord(char) < 32 and char not in ['\n', '\t', '\r']:
-                    continue  # 跳过控制字符
+                    continue  # Skip control characters
                 lines.append(char)
             s = ''.join(lines)
             
             return s
         
-        # 尝试多种方式解析
+        # Try multiple ways to parse
         attempts = [
-            # 1. 直接解析
+            # 1. Direct analysis
             lambda: json.loads(text),
-            # 2. 清理后解析
+            # 2. parse after cleaning
             lambda: json.loads(fix_json_format(clean_text(text))),
-            # 3. 从markdown代码块提取
+            # 3. frommarkdowncode block extraction
             lambda: self._extract_from_markdown(text),
-            # 4. 智能提取JSON对象
+            # 4. Extract decisionsJSONobject
             lambda: self._extract_json_object(clean_text(text)),
-            # 5. 修复截断的JSON
+            # 5. Repair truncatedJSON
             lambda: self._fix_truncated_json(clean_text(text)),
-            # 6. 激进修复后解析
+            # 6. Analysis after radical repair
             lambda: json.loads(aggressive_fix_json(text)),
-            # 7. 使用 json-repair 库作为最终兜底方案
+            # 7. Use json-repair Library as the ultimate fallback solution
             lambda: self._repair_json_with_library(text),
         ]
         
@@ -686,37 +686,37 @@ Please analyze the following code:
                 result = attempt()
                 if result and isinstance(result, dict):
                     if i > 0:
-                        logger.info(f"✅ JSON解析成功（方法 {i + 1}/{len(attempts)}）")
+                        logger.info(f" JSONparsed successfully (method {i + 1}/{len(attempts)})")
                     return result
             except Exception as e:
                 last_error = e
                 if i == 0:
-                    logger.debug(f"直接解析失败，尝试其他方法... {e}")
+                    logger.debug(f"Direct parsing fails, try other methods... {e}")
         
-        # 所有尝试都失败
-        logger.error("❌ 无法解析LLM响应为JSON")
-        logger.error(f"原始内容长度: {len(text)} 字符")
-        logger.error(f"原始内容（前500字符）: {text[:500]}")
-        logger.error(f"原始内容（后500字符）: {text[-500:] if len(text) > 500 else text}")
+        # all attempts failed
+        logger.error(" Unable to parseLLMThe response isJSON")
+        logger.error(f"Original content length: {len(text)} character")
+        logger.error(f"Original content (formerly500characters): {text[:500]}")
+        logger.error(f"Original content (after500characters): {text[-500:] if len(text) > 500 else text}")
         if last_error:
-            logger.error(f"最后错误: {type(last_error).__name__}: {str(last_error)}")
-        # 抛出异常而不是返回默认响应
-        raise ValueError(f"无法解析LLM响应为有效的JSON格式: {str(last_error) if last_error else '未知错误'}")
+            logger.error(f"final error: {type(last_error).__name__}: {str(last_error)}")
+        # Throw an exception instead of returning the default response
+        raise ValueError(f"Unable to parseLLMresponse is validJSONTry a smaller scope of operations: {str(last_error) if last_error else 'unknown error'}")
     
     def _extract_from_markdown(self, text: str) -> Dict[str, Any]:
-        """从markdown代码块提取JSON"""
+        """frommarkdowncode block extractionJSON"""
         match = re.search(r'```(?:json)?\s*(\{[\s\S]*?\})\s*```', text)
         if match:
             return json.loads(match.group(1))
         raise ValueError("No markdown code block found")
     
     def _extract_json_object(self, text: str) -> Dict[str, Any]:
-        """智能提取JSON对象"""
+        """Extract decisionsJSONobject"""
         start_idx = text.find('{')
         if start_idx == -1:
             raise ValueError("No JSON object found")
         
-        # 考虑字符串内的花括号和转义字符
+        # Consider curly braces and escape characters within strings
         brace_count = 0
         bracket_count = 0
         in_string = False
@@ -752,7 +752,7 @@ Please analyze the following code:
                     bracket_count -= 1
         
         if end_idx == -1:
-            # 如果找不到完整的JSON，尝试使用最后一个 }
+            # If you can't find the completeJSON, try using the last }
             last_brace = text.rfind('}')
             if last_brace > start_idx:
                 end_idx = last_brace + 1
@@ -760,9 +760,9 @@ Please analyze the following code:
                 raise ValueError("Incomplete JSON object")
         
         json_str = text[start_idx:end_idx]
-        # 修复格式问题
+        # Fix format issues
         json_str = re.sub(r',(\s*[}\]])', r'\1', json_str)
-        # 尝试修复未闭合的括号
+        # Try fixing unclosed brackets
         open_braces = json_str.count('{') - json_str.count('}')
         open_brackets = json_str.count('[') - json_str.count(']')
         if open_braces > 0:
@@ -773,55 +773,55 @@ Please analyze the following code:
         return json.loads(json_str)
     
     def _fix_truncated_json(self, text: str) -> Dict[str, Any]:
-        """修复截断的JSON"""
+        """Repair truncatedJSON"""
         start_idx = text.find('{')
         if start_idx == -1:
             raise ValueError("Cannot fix truncated JSON")
         
         json_str = text[start_idx:]
         
-        # 计算缺失的闭合符号
+        # Count missing closing symbols
         open_braces = json_str.count('{')
         close_braces = json_str.count('}')
         open_brackets = json_str.count('[')
         close_brackets = json_str.count(']')
         
-        # 补全缺失的闭合符号
+        # Complete missing closing symbols
         json_str += ']' * max(0, open_brackets - close_brackets)
         json_str += '}' * max(0, open_braces - close_braces)
         
-        # 修复格式
+        # fix format
         json_str = re.sub(r',(\s*[}\]])', r'\1', json_str)
         return json.loads(json_str)
     
     def _repair_json_with_library(self, text: str) -> Dict[str, Any]:
-        """使用 json-repair 库修复损坏的 JSON（兜底方案）"""
+        """Use json-repair Library repair damaged JSON(A cover-up plan)"""
         if not JSON_REPAIR_AVAILABLE:
             raise ValueError("json-repair library not available")
         
-        # 先尝试提取 JSON 部分
+        # Try to extract first JSON part
         start_idx = text.find('{')
         if start_idx == -1:
             raise ValueError("No JSON object found for repair")
         
-        # 尝试找到最后一个 }
+        # try to find the last one }
         end_idx = text.rfind('}')
         if end_idx > start_idx:
             json_str = text[start_idx:end_idx + 1]
         else:
             json_str = text[start_idx:]
         
-        # 使用 json-repair 修复
+        # Use json-repair Repair
         repaired = repair_json(json_str, return_objects=True)
         
         if isinstance(repaired, dict):
-            logger.info("✅ json-repair 库成功修复 JSON")
+            logger.info(" json-repair Library successfully repaired JSON")
             return repaired
         
         raise ValueError(f"json-repair returned unexpected type: {type(repaired)}")
     
     def _get_default_response(self) -> Dict[str, Any]:
-        """返回默认响应"""
+        """Return default response"""
         return {
             "issues": [],
             "quality_score": 80,
@@ -849,14 +849,14 @@ Please analyze the following code:
         output_language: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        使用自定义提示词分析代码
+        Analyze code using custom prompt words
         
         Args:
-            code: 要分析的代码
-            language: 编程语言
-            custom_prompt: 自定义系统提示词
-            rules: 可选的审计规则列表
-            output_language: 输出语言 (zh/en)，如果不指定则使用系统配置
+            code: code to analyze
+            language: programming language
+            custom_prompt: Customized system prompt words
+            rules: Optional list of audit rules
+            output_language: Output language (zh/en), if not specified, the system configuration will be used
         """
         if output_language:
             is_chinese = output_language == 'zh'
@@ -864,24 +864,24 @@ Please analyze the following code:
             system_output_language = self._get_output_language()
             is_chinese = system_output_language == 'zh-CN'
         
-        # 添加行号
+        # Add line number
         code_with_lines = '\n'.join(
             f"{i+1}| {line}" for i, line in enumerate(code.split('\n'))
         )
         
-        # 构建规则提示词，并提取启用的规则类别
+        # Construct rule prompt words and extract enabled rule categories
         rules_prompt = ""
         all_categories = ["security", "bug", "performance", "style", "maintainability"]
-        enabled_categories = None  # None 表示不限制（无规则时使用全部类别）
+        enabled_categories = None  # None Indicates no restrictions (use all categories when there are no rules)
 
         if rules:
-            # 提取启用规则的类别
+            # Extract categories for which rules are enabled
             enabled_categories = sorted(set(
                 rule.get('category', '') for rule in rules if rule.get('enabled', True) and rule.get('category')
             ))
 
             if is_chinese:
-                rules_prompt = "\n\n【审计规则】请特别关注以下规则：\n"
+                rules_prompt = "\n\n[Audit Rules] Please pay special attention to the following rules:\n"
             else:
                 rules_prompt = "\n\n[Audit Rules] Please focus on the following rules:\n"
             for rule in rules:
@@ -889,18 +889,18 @@ Please analyze the following code:
                     rules_prompt += f"- [{rule.get('rule_code', '')}] {rule.get('name', '')}: {rule.get('description', '')}\n"
                     if rule.get('custom_prompt'):
                         if is_chinese:
-                            rules_prompt += f"  检测要点: {rule.get('custom_prompt')}\n"
+                            rules_prompt += f"  Detection points: {rule.get('custom_prompt')}\n"
                         else:
                             rules_prompt += f"  Detection points: {rule.get('custom_prompt')}\n"
 
-            # 添加类别约束指令
+            # Add category constraint directive
             if enabled_categories:
                 category_type_map_zh = {
-                    "security": "安全漏洞",
-                    "bug": "Bug和逻辑错误",
-                    "performance": "性能问题",
-                    "style": "编码规范和代码风格",
-                    "maintainability": "可维护性和可读性",
+                    "security": "Security vulnerability",
+                    "bug": "Bugand logical errors",
+                    "performance": "Performance issues",
+                    "style": "Coding standards and coding style",
+                    "maintainability": "Maintainability and readability",
                 }
                 category_type_map_en = {
                     "security": "Security vulnerabilities",
@@ -910,13 +910,13 @@ Please analyze the following code:
                     "maintainability": "Maintainability and readability",
                 }
                 if is_chinese:
-                    enabled_names = "、".join(category_type_map_zh.get(c, c) for c in enabled_categories)
-                    rules_prompt += f"\n【重要】只审计以下类别的问题：{enabled_names}。不要报告其他类别的问题。\n"
+                    enabled_names = ",".join(category_type_map_zh.get(c, c) for c in enabled_categories)
+                    rules_prompt += f"\n[Important] Only audit the following categories of issues:{enabled_names}. Do not report issues in other categories.\n"
                 else:
                     enabled_names = ", ".join(category_type_map_en.get(c, c) for c in enabled_categories)
                     rules_prompt += f"\n[IMPORTANT] Only audit issues in the following categories: {enabled_names}. Do not report issues in other categories.\n"
 
-        # 动态构建 type 枚举
+        # dynamic build type enumeration
         type_enum = "|".join(enabled_categories if enabled_categories else all_categories)
 
         # JSON Schema
@@ -944,22 +944,22 @@ Please analyze the following code:
     }
 }"""
         
-        # 构建完整的系统提示词
+        # Build a complete system prompt word
         if is_chinese:
             format_instruction = f"""
 
-【输出格式要求】
-1. 必须只输出纯JSON对象
-2. 禁止在JSON前后添加任何文字、说明、markdown标记
-3. 所有文本字段（title, description, suggestion等）必须使用中文输出
-4. 输出格式必须符合以下 JSON Schema：
+[Output format requirements]
+1. Must output only pureJSONobject
+2. prohibited fromJSONAdd any text, description,markdownmark
+3. All text fields (title, description, suggestionetc.) must use Chinese output
+4. The output format must conform to the following JSON Schema:
 
 {schema}
 {rules_prompt}"""
         else:
             format_instruction = f"""
 
-【Output Format Requirements】
+Output Format Requirements
 1. Must output pure JSON object only
 2. Do not add any text, explanation, or markdown markers before or after JSON
 3. All text fields (title, description, suggestion, etc.) must be in English
@@ -970,13 +970,13 @@ Please analyze the following code:
         
         full_system_prompt = custom_prompt + format_instruction
         
-        # 构建用户提示词
+        # Build user prompt words
         if is_chinese:
-            user_prompt = f"""编程语言: {language}
+            user_prompt = f"""programming language: {language}
 
-代码已标注行号（格式：行号| 代码内容），请根据行号准确填写 line 字段。
+The code has been marked with line numbers (format: line number| Code content), please fill in accurately according to the line number line field.
 
-请分析以下代码:
+Please analyze the following code:
 
 {code_with_lines}"""
         else:
@@ -991,7 +991,7 @@ Please analyze the following code:
         try:
             adapter = LLMFactory.create_adapter(self.config)
 
-            # 使用用户配置的 temperature 和 max_tokens
+            # Use user configured temperature and max_tokens
             request = LLMRequest(
                 messages=[
                     LLMMessage(role="system", content=full_system_prompt),
@@ -1005,7 +1005,7 @@ Please analyze the following code:
             content = response.content
             
             if not content or not content.strip():
-                raise Exception("LLM返回空响应")
+                raise Exception("LLMReturn empty response")
             
             result = self._parse_json(content)
             return result
@@ -1024,15 +1024,15 @@ Please analyze the following code:
         use_default_template: bool = True
     ) -> Dict[str, Any]:
         """
-        使用指定的规则集和提示词模板分析代码
+        Analyze code using specified rule sets and prompt word templates
         
         Args:
-            code: 要分析的代码
-            language: 编程语言
-            rule_set_id: 规则集ID（可选）
-            prompt_template_id: 提示词模板ID（可选）
-            db_session: 数据库会话
-            use_default_template: 当没有指定模板时是否使用数据库中的默认模板
+            code: code to analyze
+            language: programming language
+            rule_set_id: rulesetID(optional)
+            prompt_template_id: prompt word templateID(optional)
+            db_session: database session
+            use_default_template: Whether to use the default template in the database when no template is specified
         """
         custom_prompt = None
         rules = None
@@ -1042,7 +1042,7 @@ Please analyze the following code:
             from sqlalchemy.orm import selectinload
             from app.models.prompt_template import PromptTemplate
             
-            # 获取提示词模板
+            # Get prompt word template
             if prompt_template_id:
                 result = await db_session.execute(
                     select(PromptTemplate).where(PromptTemplate.id == prompt_template_id)
@@ -1052,7 +1052,7 @@ Please analyze the following code:
                     output_language = self._get_output_language()
                     custom_prompt = template.content_zh if output_language == 'zh-CN' else template.content_en
             elif use_default_template:
-                # 没有指定模板时，使用数据库中的默认模板
+                # When no template is specified, the default template in the database is used.
                 result = await db_session.execute(
                     select(PromptTemplate).where(
                         PromptTemplate.is_default == True,
@@ -1064,9 +1064,9 @@ Please analyze the following code:
                 if template:
                     output_language = self._get_output_language()
                     custom_prompt = template.content_zh if output_language == 'zh-CN' else template.content_en
-                    logger.info(f"📋 使用默认提示词模板: {template.name}")
+                    logger.info(f" Use default prompt word template: {template.name}")
             
-            # 获取规则集
+            # Get ruleset
             if rule_set_id:
                 from app.models.audit_rule import AuditRuleSet
                 result = await db_session.execute(
@@ -1089,13 +1089,13 @@ Please analyze the following code:
                         for r in rule_set.rules if r.enabled
                     ]
         
-        # 如果有自定义提示词，使用自定义分析
+        # If there are custom prompt words, use custom analysis
         if custom_prompt:
             return await self.analyze_code_with_custom_prompt(code, language, custom_prompt, rules)
         
-        # 否则使用硬编码的默认分析（兜底）
+        # Otherwise use the hard-coded default analysis (cover the bottom line)
         return await self.analyze_code(code, language)
 
 
-# 全局服务实例
+# Global service instance
 llm_service = LLMService()
