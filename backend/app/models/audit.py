@@ -48,13 +48,13 @@ class AuditIssue(Base):
     issue_type = Column(String, nullable=False)
     severity = Column(String, nullable=False)  # critical, high, medium, low
     
-    # 问题信息
-    title = Column(String, nullable=True)  # 问题标题
-    message = Column(Text, nullable=True)  # 兼容旧字段，同title
-    description = Column(Text, nullable=True)  # 详细描述
-    suggestion = Column(Text, nullable=True)  # 修复建议
-    code_snippet = Column(Text, nullable=True)  # 问题代码片段
-    ai_explanation = Column(Text, nullable=True)  # AI解释（JSON格式的xai字段）
+    # Problem information
+    title = Column(String, nullable=True)  # Question title
+    message = Column(Text, nullable=True)  # Compatible with old fields, same astitle
+    description = Column(Text, nullable=True)  # Detailed description
+    suggestion = Column(Text, nullable=True)  # Repair suggestions
+    code_snippet = Column(Text, nullable=True)  # Problem code snippet
+    ai_explanation = Column(Text, nullable=True)  # AIexplain(JSONFormattedxaifield)
     
     status = Column(String, default="open")  # open, resolved, false_positive
     resolved_by = Column(String, ForeignKey("users.id"), nullable=True)
