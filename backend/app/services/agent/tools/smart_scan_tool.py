@@ -1,11 +1,11 @@
 """
-智能批量扫描工具
-整合多种扫描能力，一次性完成多项安全检查
+Smart batch scanning tool
+Integrate multiple scanning capabilities to complete multiple security checks at once
 
-设计目的：
-1. 减少 LLM 需要做的工具调用次数
-2. 提供更完整的扫描概览
-3. 自动选择最适合的扫描策略
+Design purpose:
+1. reduce LLM The number of tool calls that need to be made
+2. Provides a more complete scan overview
+3. Automatically select the most suitable scanning strategy
 """
 
 import os
@@ -22,40 +22,40 @@ logger = logging.getLogger(__name__)
 
 
 class SmartScanInput(BaseModel):
-    """智能扫描输入"""
+    """Smart scan input"""
     target: str = Field(
         default=".",
-        description="扫描目标：可以是目录路径、文件路径或文件模式（如 '*.py'）"
+        description="Scan target: can be a directory path, file path or file pattern (such as '*.py')"
     )
     scan_types: Optional[List[str]] = Field(
         default=None,
-        description="扫描类型列表。可选: pattern, secret, dependency, all。默认为 all"
+        description="List of scan types. Optional: pattern, secret, dependency, all. Default is all"
     )
     focus_vulnerabilities: Optional[List[str]] = Field(
         default=None,
-        description="重点关注的漏洞类型，如 ['sql_injection', 'xss', 'command_injection']"
+        description="Types of vulnerabilities to focus on, such as ['sql_injection', 'xss', 'command_injection']"
     )
-    max_files: int = Field(default=50, description="最大扫描文件数")
-    quick_mode: bool = Field(default=False, description="快速模式：只扫描高风险文件")
+    max_files: int = Field(default=50, description="Maximum number of scanned files")
+    quick_mode: bool = Field(default=False, description="Quick mode: scan only high-risk files")
 
 
 class SmartScanTool(AgentTool):
     """
-    智能批量扫描工具
+    Smart batch scanning tool
     
-    自动整合多种扫描能力：
-    - 危险模式匹配 (pattern)
-    - 密钥泄露检测 (secret)
-    - 依赖漏洞检查 (dependency)
+    Automatically integrate multiple scanning capabilities:
+    - Dangerous pattern matching (pattern)
+    - Key leak detection (secret)
+    - Dependency vulnerability check (dependency)
     
-    特点：
-    1. 自动识别项目类型和技术栈
-    2. 智能选择最适合的扫描策略
-    3. 按风险级别汇总结果
-    4. 一次调用完成多项检查
+    Features:
+    1. Automatically identify project type and technology stack
+    2. Intelligent selection of the most suitable scanning strategy
+    3. Aggregate results by risk level
+    4. Complete multiple checks in one call
     """
     
-    # 高风险文件模式
+    # High-risk file patterns
     HIGH_RISK_PATTERNS = [
         r'.*auth.*\.(py|js|ts|tsx|jsx|java|php|swift|m|mm|kt|rs|go)$',
         r'.*login.*\.(py|js|ts|tsx|jsx|java|php|swift|m|mm|kt|rs|go)$',
@@ -79,13 +79,13 @@ class SmartScanTool(AgentTool):
         r'.*AndroidManifest\.xml$',
     ]
     
-    # 危险模式库（精简版，用于快速扫描）
+    # Dangerous Pattern Library (lite version for fast scanning)
     QUICK_PATTERNS = {
         "sql_injection": [
-            (r'execute\s*\([^)]*%', "SQL格式化"),
-            (r'execute\s*\([^)]*\+', "SQL拼接"),
+            (r'execute\s*\([^)]*%', "SQLFormat"),
+            (r'execute\s*\([^)]*\+', "SQLSplicing"),
             (r'execute\s*\(.*f["\']', "SQL f-string"),
-            (r'\.query\s*\([^)]*\+', "Query拼接"),
+            (r'\.query\s*\([^)]*\+', "QuerySplicing"),
             (r'raw\s*\([^)]*%', "Raw SQL"),
             (r'sqlite3_exec\s*\(', "SQLite3 Exec"),
             (r'NSPredicate\(format:', "NSPredicate Format"),
@@ -108,19 +108,19 @@ class SmartScanTool(AgentTool):
             (r'evaluateJavaScript', "WebView JS Exec"),
         ],
         "path_traversal": [
-            (r'open\s*\([^)]*\+', "open拼接"),
+            (r'open\s*\([^)]*\+', "openSplicing"),
             (r'send_file\s*\([^)]*request', "send_file"),
-            (r'include\s*\(\s*\$', "include变量"),
+            (r'include\s*\(\s*\$', "includevariable"),
         ],
         "hardcoded_secret": [
-            (r'password\s*=\s*["\'][^"\']{4,}["\']', "硬编码密码"),
-            (r'api_?key\s*=\s*["\'][^"\']{8,}["\']', "硬编码API Key"),
-            (r'secret\s*=\s*["\'][^"\']{8,}["\']', "硬编码Secret"),
-            (r'-----BEGIN.*PRIVATE KEY-----', "私钥"),
+            (r'password\s*=\s*["\'][^"\']{4,}["\']', "hardcoded password"),
+            (r'api_?key\s*=\s*["\'][^"\']{8,}["\']', "hardcodedAPI Key"),
+            (r'secret\s*=\s*["\'][^"\']{8,}["\']', "hardcodedSecret"),
+            (r'-----BEGIN.*PRIVATE KEY-----', "private key"),
         ],
         "ssrf": [
-            (r'requests\.(get|post)\s*\([^)]*request\.', "requests用户URL"),
-            (r'fetch\s*\([^)]*req\.', "fetch用户URL"),
+            (r'requests\.(get|post)\s*\([^)]*request\.', "requestsUserURL"),
+            (r'fetch\s*\([^)]*req\.', "fetchUserURL"),
         ],
     }
     
@@ -134,27 +134,27 @@ class SmartScanTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """🚀 智能批量安全扫描工具 - 一次调用完成多项检查
+        return """ Smart batch security scanning tool - Complete multiple checks in one call
 
-这是 Analysis Agent 的首选工具！在分析开始时优先使用此工具获取项目安全概览。
+This is Analysis Agent The tool of choice! Use this tool as a priority to get a project security overview at the beginning of your analysis.
 
-功能：
-- 自动识别高风险文件
-- 批量检测多种漏洞模式
-- 按严重程度汇总结果
-- 支持快速模式和完整模式
+Function:
+- Automatically identify high-risk files
+- Detect multiple vulnerability modes in batches
+- Summarize results by severity
+- Supports quick mode and full mode
 
-使用示例:
-- 快速全面扫描: {"target": ".", "quick_mode": true}
-- 扫描特定目录: {"target": "src/api", "scan_types": ["pattern"]}
-- 聚焦特定漏洞: {"target": ".", "focus_vulnerabilities": ["sql_injection", "xss"]}
+Usage example:
+- Quick full scan: {"target": ".", "quick_mode": true}
+- Scan specific directories: {"target": "src/api", "scan_types": ["pattern"]}
+- Focus on specific vulnerabilities: {"target": ".", "focus_vulnerabilities": ["sql_injection", "xss"]}
 
-扫描类型:
-- pattern: 危险代码模式匹配
-- secret: 密钥泄露检测
-- all: 所有类型（默认）
+Scan type:
+- pattern: Dangerous code pattern matching
+- secret: Key leak detection
+- all: All types (default)
 
-输出：按风险级别分类的发现汇总，可直接用于制定进一步分析策略。"""
+Output: A summary of findings categorized by risk level that can be used directly to develop strategies for further analysis."""
     
     @property
     def args_schema(self):
@@ -169,20 +169,20 @@ class SmartScanTool(AgentTool):
         quick_mode: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行智能扫描"""
+        """Perform a smart scan"""
         scan_types = scan_types or ["all"]
         
-        # 收集要扫描的文件
+        # Collect files to scan
         files_to_scan = await self._collect_files(target, max_files, quick_mode)
         
         if not files_to_scan:
             return ToolResult(
                 success=True,
-                data=f"在目标 '{target}' 中未找到可扫描的文件",
+                data=f"in target '{target}' No scannable files found in",
                 metadata={"files_scanned": 0}
             )
         
-        # 执行扫描
+        # perform scan
         all_findings = []
         files_with_issues = set()
         
@@ -192,7 +192,7 @@ class SmartScanTool(AgentTool):
                 all_findings.extend(file_findings)
                 files_with_issues.add(file_path)
         
-        # 生成报告
+        # Generate report
         return self._generate_report(
             files_to_scan, 
             files_with_issues, 
@@ -206,23 +206,23 @@ class SmartScanTool(AgentTool):
         max_files: int, 
         quick_mode: bool
     ) -> List[str]:
-        """收集要扫描的文件"""
+        """Collect files to scan"""
         full_path = os.path.normpath(os.path.join(self.project_root, target))
         
-        # 安全检查
+        # security check
         if not full_path.startswith(os.path.normpath(self.project_root)):
             return []
         
         files = []
         
-        # 排除目录
+        # exclude directory
         exclude_dirs = {
             'node_modules', '__pycache__', '.git', 'venv', '.venv',
             'build', 'dist', 'target', '.idea', '.vscode', 'vendor',
             'coverage', '.pytest_cache', '.mypy_cache',
         }
         
-        # 支持的代码文件扩展名
+        # Supported code file extensions
         code_extensions = {
             '.py', '.js', '.ts', '.jsx', '.tsx', '.java', '.php',
             '.go', '.rb', '.cs', '.c', '.cpp', '.h', '.hpp',
@@ -230,7 +230,7 @@ class SmartScanTool(AgentTool):
             '.vue', '.html', '.htm', '.xml', '.gradle', '.properties'
         }
         
-        # 配置文件扩展名
+        # Configuration file extension
         config_extensions = {'.json', '.yaml', '.yml', '.env', '.ini', '.cfg', '.plist', '.conf'}
         
         all_extensions = code_extensions | config_extensions
@@ -239,7 +239,7 @@ class SmartScanTool(AgentTool):
             return [os.path.relpath(full_path, self.project_root)]
         
         for root, dirs, filenames in os.walk(full_path):
-            # 过滤排除目录
+            # Filter to exclude directories
             dirs[:] = [d for d in dirs if d not in exclude_dirs]
             
             for filename in filenames:
@@ -250,7 +250,7 @@ class SmartScanTool(AgentTool):
                 file_path = os.path.join(root, filename)
                 rel_path = os.path.relpath(file_path, self.project_root)
                 
-                # 快速模式：只扫描高风险文件
+                # Quick mode: scan only high-risk files
                 if quick_mode:
                     is_high_risk = any(
                         re.search(pattern, rel_path, re.IGNORECASE)
@@ -274,20 +274,20 @@ class SmartScanTool(AgentTool):
         file_path: str,
         focus_vulnerabilities: Optional[List[str]] = None
     ) -> List[Dict[str, Any]]:
-        """扫描单个文件"""
+        """Scan a single file"""
         full_path = os.path.join(self.project_root, file_path)
         
         try:
             with open(full_path, 'r', encoding='utf-8', errors='ignore') as f:
                 content = f.read()
         except Exception as e:
-            logger.warning(f"无法读取文件 {file_path}: {e}")
+            logger.warning(f"Unable to read file {file_path}: {e}")
             return []
         
         lines = content.split('\n')
         findings = []
         
-        # 确定要检查的漏洞类型
+        # Determine the type of vulnerability to check for
         vuln_types = focus_vulnerabilities or list(self.QUICK_PATTERNS.keys())
         
         for vuln_type in vuln_types:
@@ -297,7 +297,7 @@ class SmartScanTool(AgentTool):
                 try:
                     for i, line in enumerate(lines):
                         if re.search(pattern, line, re.IGNORECASE):
-                            # 获取上下文
+                            # Get context
                             start = max(0, i - 1)
                             end = min(len(lines), i + 2)
                             context = '\n'.join(lines[start:end])
@@ -317,7 +317,7 @@ class SmartScanTool(AgentTool):
         return findings
     
     def _get_severity(self, vuln_type: str) -> str:
-        """获取漏洞严重程度"""
+        """Get vulnerability severity"""
         severity_map = {
             "sql_injection": "high",
             "command_injection": "critical",
@@ -335,15 +335,15 @@ class SmartScanTool(AgentTool):
         findings: List[Dict],
         quick_mode: bool
     ) -> ToolResult:
-        """生成扫描报告"""
+        """Generate scan report"""
         
-        # 按严重程度分组
+        # Group by severity
         by_severity = {"critical": [], "high": [], "medium": [], "low": []}
         for f in findings:
             sev = f.get("severity", "medium")
             by_severity[sev].append(f)
         
-        # 按漏洞类型分组
+        # Group by vulnerability type
         by_type = {}
         for f in findings:
             vtype = f.get("vulnerability_type", "unknown")
@@ -351,21 +351,21 @@ class SmartScanTool(AgentTool):
                 by_type[vtype] = []
             by_type[vtype].append(f)
         
-        # 构建报告
+        # Build report
         output_parts = [
-            f"🔍 智能安全扫描报告",
-            f"{'(快速模式)' if quick_mode else '(完整模式)'}",
+            f" Intelligent security scan reporting",
+            f"{'(Quick mode)' if quick_mode else '(full mode)'}",
             "",
-            f"📊 扫描概览:",
-            f"- 扫描文件数: {len(files_scanned)}",
-            f"- 有问题文件: {len(files_with_issues)}",
-            f"- 总发现数: {len(findings)}",
+            f" Scan overview:",
+            f"- Number of scanned files: {len(files_scanned)}",
+            f"- There is a problem file: {len(files_with_issues)}",
+            f"- Total discoveries: {len(findings)}",
             "",
         ]
         
-        # 严重程度统计
-        severity_icons = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🟢"}
-        output_parts.append("📈 按严重程度分布:")
+        # Severity Statistics
+        severity_icons = {"critical": "", "high": "", "medium": "", "low": ""}
+        output_parts.append(" Distribution by severity:")
         for sev in ["critical", "high", "medium", "low"]:
             count = len(by_severity[sev])
             if count > 0:
@@ -373,45 +373,45 @@ class SmartScanTool(AgentTool):
         
         output_parts.append("")
         
-        # 漏洞类型统计
+        # Vulnerability type statistics
         if by_type:
-            output_parts.append("📋 按漏洞类型分布:")
+            output_parts.append(" Distribution by vulnerability type:")
             for vtype, vfindings in sorted(by_type.items(), key=lambda x: -len(x[1])):
                 output_parts.append(f"  - {vtype}: {len(vfindings)}")
         
         output_parts.append("")
         
-        # 详细发现（按严重程度排序，最多显示15个）
+        # Detailed findings (sorted by severity, showing most15)
         if findings:
-            output_parts.append("⚠️ 重点发现 (按严重程度排序):")
+            output_parts.append(" Key findings (Sort by severity):")
             shown = 0
             for sev in ["critical", "high", "medium", "low"]:
-                for f in by_severity[sev][:5]:  # 每个级别最多5个
+                for f in by_severity[sev][:5]:  # Maximum per level5a
                     if shown >= 15:
                         break
                     icon = severity_icons[f["severity"]]
                     output_parts.append(f"\n{icon} [{f['severity'].upper()}] {f['vulnerability_type']}")
-                    output_parts.append(f"   📍 {f['file_path']}:{f['line_number']}")
-                    output_parts.append(f"   🔍 模式: {f['pattern_name']}")
-                    output_parts.append(f"   📝 代码: {f['matched_line'][:80]}")
+                    output_parts.append(f"    {f['file_path']}:{f['line_number']}")
+                    output_parts.append(f"    mode: {f['pattern_name']}")
+                    output_parts.append(f"    code: {f['matched_line'][:80]}")
                     shown += 1
                 if shown >= 15:
                     break
             
             if len(findings) > 15:
-                output_parts.append(f"\n... 还有 {len(findings) - 15} 个发现")
+                output_parts.append(f"\n... Also {len(findings) - 15} discovery")
         
-        # 建议的下一步
+        # Suggested next steps
         output_parts.append("")
-        output_parts.append("💡 建议的下一步:")
+        output_parts.append(" Suggested next steps:")
         
         if by_severity["critical"]:
-            output_parts.append("  1. ⚠️ 优先处理 CRITICAL 级别问题 - 使用 read_file 深入分析")
+            output_parts.append("  1.  Prioritize processing CRITICAL Level issue - Use read_file in-depth analysis")
         if by_severity["high"]:
-            output_parts.append("  2. 🔍 分析 HIGH 级别问题的上下文和数据流")
+            output_parts.append("  2.  analysis HIGH Context and data flow for level issues")
         if files_with_issues:
             top_files = list(files_with_issues)[:3]
-            output_parts.append(f"  3. 📁 重点审查这些文件: {', '.join(top_files)}")
+            output_parts.append(f"  3.  Focus on reviewing these documents: {', '.join(top_files)}")
         
         return ToolResult(
             success=True,
@@ -429,23 +429,23 @@ class SmartScanTool(AgentTool):
 
 
 class QuickAuditInput(BaseModel):
-    """快速审计输入"""
-    file_path: str = Field(description="要审计的文件路径")
+    """Fast audit entry"""
+    file_path: str = Field(description="File path to audit")
     deep_analysis: bool = Field(
         default=True,
-        description="是否进行深度分析（包括上下文和数据流分析）"
+        description="Whether to perform in-depth analysis (including contextual and data flow analysis)"
     )
 
 
 class QuickAuditTool(AgentTool):
     """
-    快速文件审计工具
+    Quick file audit tool
     
-    对单个文件进行全面的安全审计，包括：
-    - 模式匹配
-    - 上下文分析
-    - 风险评估
-    - 修复建议
+    Conduct a comprehensive security audit of individual files, including:
+    - pattern matching
+    - contextual analysis
+    - risk assessment
+    - Repair suggestions
     """
     
     def __init__(self, project_root: str):
@@ -458,23 +458,23 @@ class QuickAuditTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """🎯 快速文件审计工具 - 对单个文件进行全面安全分析
+        return """ Quick file audit tool - Comprehensive security analysis of individual files
 
-当 smart_scan 发现高风险文件后，使用此工具进行深入审计。
+When smart_scan After discovering high-risk files, use this tool to conduct an in-depth audit.
 
-功能：
-- 全面的模式匹配
-- 代码结构分析
-- 风险评估和优先级排序
-- 具体的修复建议
+Function:
+- Comprehensive pattern matching
+- Code structure analysis
+- Risk assessment and prioritization
+- Specific fix suggestions
 
-使用示例:
+Usage example:
 - {"file_path": "app/views.py", "deep_analysis": true}
 
-适用场景：
-- smart_scan 发现的高风险文件
-- 需要详细分析的可疑代码
-- 生成具体的修复建议"""
+Applicable scenarios:
+- smart_scan High risk files discovered
+- Suspicious code that requires detailed analysis
+- Generate specific repair recommendations"""
     
     @property
     def args_schema(self):
@@ -486,25 +486,25 @@ class QuickAuditTool(AgentTool):
         deep_analysis: bool = True,
         **kwargs
     ) -> ToolResult:
-        """执行快速审计"""
+        """Perform a quick audit"""
         full_path = os.path.join(self.project_root, file_path)
         
-        # 安全检查
+        # security check
         if not os.path.normpath(full_path).startswith(os.path.normpath(self.project_root)):
-            return ToolResult(success=False, error="安全错误：路径越界")
+            return ToolResult(success=False, error="Security error: Path out of bounds")
         
         if not os.path.exists(full_path):
-            return ToolResult(success=False, error=f"文件不存在: {file_path}")
+            return ToolResult(success=False, error=f"File does not exist: {file_path}")
         
         try:
             with open(full_path, 'r', encoding='utf-8', errors='ignore') as f:
                 content = f.read()
         except Exception as e:
-            return ToolResult(success=False, error=f"读取文件失败: {str(e)}")
+            return ToolResult(success=False, error=f"Failed to read file: {str(e)}")
         
         lines = content.split('\n')
         
-        # 分析结果
+        # Analyze results
         audit_result = {
             "file_path": file_path,
             "total_lines": len(lines),
@@ -513,22 +513,22 @@ class QuickAuditTool(AgentTool):
             "recommendations": [],
         }
         
-        # 代码指标
+        # code metrics
         audit_result["code_metrics"] = {
             "total_lines": len(lines),
             "non_empty_lines": len([l for l in lines if l.strip()]),
             "comment_lines": len([l for l in lines if l.strip().startswith(('#', '//', '/*', '*'))]),
         }
         
-        # 执行模式匹配
+        # Perform pattern matching
         from .pattern_tool import PatternMatchTool
         pattern_tool = PatternMatchTool(self.project_root)
         
-        # 使用完整的模式库进行扫描
+        # Scan using a complete pattern library
         for vuln_type, config in pattern_tool.PATTERNS.items():
             patterns_dict = config.get("patterns", {})
             
-            # 检测语言
+            # Detect language
             ext = os.path.splitext(file_path)[1].lower()
             lang_map = {".py": "python", ".js": "javascript", ".ts": "javascript", 
                        ".php": "php", ".java": "java", ".go": "go"}
@@ -556,7 +556,7 @@ class QuickAuditTool(AgentTool):
                                 "cwe_id": config.get("cwe_id", ""),
                             }
                             
-                            # 深度分析：添加修复建议
+                            # Deep analysis: Add fix suggestions
                             if deep_analysis:
                                 finding["recommendation"] = self._get_recommendation(vuln_type)
                             
@@ -564,59 +564,59 @@ class QuickAuditTool(AgentTool):
                 except re.error:
                     continue
         
-        # 生成报告
+        # Generate report
         return self._format_audit_report(audit_result)
     
     def _get_recommendation(self, vuln_type: str) -> str:
-        """获取修复建议"""
+        """Get fix suggestions"""
         recommendations = {
-            "sql_injection": "使用参数化查询或 ORM。例如: cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))",
-            "command_injection": "避免使用 shell=True，使用参数列表传递命令。验证和清理所有用户输入。",
-            "xss": "对所有用户输入进行 HTML 实体编码。使用框架自带的模板转义功能。",
-            "path_traversal": "使用白名单验证文件路径。确保路径不包含 .. 序列。使用 os.path.basename() 提取文件名。",
-            "ssrf": "验证 URL 白名单。禁止访问内部 IP 地址和保留地址。",
-            "hardcoded_secret": "使用环境变量或密钥管理服务存储敏感信息。",
-            "deserialization": "避免反序列化不可信数据。使用安全的序列化格式如 JSON。",
-            "weak_crypto": "使用 SHA-256 或更强的哈希算法。使用 AES-256-GCM 进行加密。",
+            "sql_injection": "Use parameterized queries or ORM. For example: cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))",
+            "command_injection": "avoid using shell=True, passing the command using a parameter list. Validate and sanitize all user input.",
+            "xss": "Perform on all user input HTML Entity encoding. Use the template escaping function that comes with the framework.",
+            "path_traversal": "Use whitelist to verify file paths. Make sure the path does not contain .. sequence. Use os.path.basename() Extract the file name.",
+            "ssrf": "Verify URL Whitelist. No access to internal IP address and reserved address.",
+            "hardcoded_secret": "Use environment variables or a key management service to store sensitive information.",
+            "deserialization": "Avoid deserializing untrusted data. Use a safe serialization format such as JSON.",
+            "weak_crypto": "Use SHA-256 or a stronger hashing algorithm. Use AES-256-GCM Encrypt.",
         }
-        return recommendations.get(vuln_type, "请手动审查此代码段的安全性。")
+        return recommendations.get(vuln_type, "Please manually review this snippet for security.")
     
     def _format_audit_report(self, audit_result: Dict) -> ToolResult:
-        """格式化审计报告"""
+        """Additional data"""
         findings = audit_result["findings"]
         
         output_parts = [
-            f"📋 文件审计报告: {audit_result['file_path']}",
+            f" Document audit report: {audit_result['file_path']}",
             "",
-            f"📊 代码统计:",
-            f"  - 总行数: {audit_result['code_metrics']['total_lines']}",
-            f"  - 有效代码: {audit_result['code_metrics']['non_empty_lines']}",
+            f" Code statistics:",
+            f"  - Total number of rows: {audit_result['code_metrics']['total_lines']}",
+            f"  - valid code: {audit_result['code_metrics']['non_empty_lines']}",
             "",
         ]
         
         if not findings:
-            output_parts.append("✅ 未发现已知的安全问题")
+            output_parts.append(" No known security issues found")
         else:
-            # 按严重程度分组
+            # Group by severity
             by_severity = {"critical": [], "high": [], "medium": [], "low": []}
             for f in findings:
                 by_severity[f["severity"]].append(f)
             
-            severity_icons = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🟢"}
+            severity_icons = {"critical": "", "high": "", "medium": "", "low": ""}
             
-            output_parts.append(f"⚠️ 发现 {len(findings)} 个潜在问题:")
+            output_parts.append(f" discover {len(findings)} potential problem:")
             output_parts.append("")
             
             for sev in ["critical", "high", "medium", "low"]:
                 for f in by_severity[sev]:
                     icon = severity_icons[sev]
                     output_parts.append(f"{icon} [{sev.upper()}] {f['vulnerability_type']}")
-                    output_parts.append(f"   📍 第 {f['line_number']} 行: {f['pattern_name']}")
-                    output_parts.append(f"   💻 代码: {f['matched_line'][:80]}")
+                    output_parts.append(f"    No. {f['line_number']} OK: {f['pattern_name']}")
+                    output_parts.append(f"    code: {f['matched_line'][:80]}")
                     if f.get("cwe_id"):
-                        output_parts.append(f"   🔗 CWE: {f['cwe_id']}")
+                        output_parts.append(f"    CWE: {f['cwe_id']}")
                     if f.get("recommendation"):
-                        output_parts.append(f"   💡 建议: {f['recommendation'][:100]}")
+                        output_parts.append(f"    Suggestions: {f['recommendation'][:100]}")
                     output_parts.append("")
         
         return ToolResult(
