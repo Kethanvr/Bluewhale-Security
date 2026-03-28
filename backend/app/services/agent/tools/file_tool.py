@@ -1,6 +1,6 @@
 """
-文件操作工具
-读取和搜索代码文件
+File manipulation tools
+Read and search code files
 """
 
 import os
@@ -14,17 +14,17 @@ from .base import AgentTool, ToolResult
 
 
 class FileReadInput(BaseModel):
-    """文件读取输入"""
-    file_path: str = Field(description="文件路径（相对于项目根目录）")
-    start_line: Optional[int] = Field(default=None, description="起始行号（从1开始）")
-    end_line: Optional[int] = Field(default=None, description="结束行号")
-    max_lines: int = Field(default=500, description="最大返回行数")
+    """file reading input"""
+    file_path: str = Field(description="File path (relative to project root)")
+    start_line: Optional[int] = Field(default=None, description="Starting line number (from1start)")
+    end_line: Optional[int] = Field(default=None, description="end line number")
+    max_lines: int = Field(default=500, description="Maximum number of rows returned")
 
 
 class FileReadTool(AgentTool):
     """
-    文件读取工具
-    读取项目中的文件内容
+    file reading tool
+    Read file contents in project
     """
     
     def __init__(
@@ -34,12 +34,12 @@ class FileReadTool(AgentTool):
         target_files: Optional[List[str]] = None,
     ):
         """
-        初始化文件读取工具
+        Initialization file reading tool
         
         Args:
-            project_root: 项目根目录
-            exclude_patterns: 排除模式列表
-            target_files: 目标文件列表（如果指定，只允许读取这些文件）
+            project_root: Project root directory
+            exclude_patterns: exclude pattern list
+            target_files: List of target files (if specified, only these files are allowed to be read)
         """
         super().__init__()
         self.project_root = project_root
@@ -48,7 +48,7 @@ class FileReadTool(AgentTool):
 
     @staticmethod
     def _read_file_lines_sync(file_path: str, start_idx: int, end_idx: int) -> tuple:
-        """同步读取文件指定行范围（用于 asyncio.to_thread）"""
+        """Synchronously read the specified line range of the file (used for asyncio.to_thread)"""
         selected_lines = []
         total_lines = 0
         file_size = os.path.getsize(file_path)
@@ -72,7 +72,7 @@ class FileReadTool(AgentTool):
 
     @staticmethod
     def _read_all_lines_sync(file_path: str) -> List[str]:
-        """同步读取文件所有行（用于 asyncio.to_thread）"""
+        """Read all lines of a file synchronously (used for asyncio.to_thread)"""
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             return f.readlines()
 
@@ -82,36 +82,36 @@ class FileReadTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """读取项目中的文件内容。
+        return """Read the contents of files in the project.
 
-使用场景:
-- 查看完整的源代码文件
-- 查看特定行范围的代码
-- 获取配置文件内容
+Usage scenarios:
+- View full source code file
+- View code for a specific range of lines
+- Get configuration file content
 
-输入:
-- file_path: 文件路径（相对于项目根目录）
-- start_line: 可选，起始行号
-- end_line: 可选，结束行号
-- max_lines: 最大返回行数（默认500）
+input:
+- file_path: File path (relative to project root)
+- start_line: Optional, starting line number
+- end_line: Optional, end line number
+- max_lines: Maximum number of rows returned (default500)
 
-注意: 为避免输出过长，建议指定行范围或使用 RAG 搜索定位代码。"""
+Note: To avoid long output, it is recommended to specify a line range or use RAG Search targeting code."""
     
     @property
     def args_schema(self):
         return FileReadInput
     
     def _should_exclude(self, file_path: str) -> bool:
-        """检查文件是否应该被排除"""
-        # 如果指定了目标文件，只允许读取这些文件
+        """Check if the file should be excluded"""
+        # If target files are specified, only these files are allowed to be read
         if self.target_files and file_path not in self.target_files:
             return True
         
-        # 检查排除模式
+        # Check exclusion patterns
         for pattern in self.exclude_patterns:
             if fnmatch.fnmatch(file_path, pattern):
                 return True
-            # 也检查文件名
+            # Also check the file name
             if fnmatch.fnmatch(os.path.basename(file_path), pattern):
                 return True
         
@@ -125,67 +125,67 @@ class FileReadTool(AgentTool):
         max_lines: int = 500,
         **kwargs
     ) -> ToolResult:
-        """执行文件读取"""
+        """Execute file reading"""
         try:
-            # 检查是否被排除
+            # Check if excluded
             if self._should_exclude(file_path):
                 return ToolResult(
                     success=False,
-                    error=f"文件被排除或不在目标文件列表中: {file_path}",
+                    error=f"File is excluded or not in target file list: {file_path}",
                 )
             
-            # 安全检查：防止路径遍历
-            # Security Fix: 使用 realpath 解析软链接，防止绕过项目根目录检查
+            # Security check: prevent path traversal
+            # Security Fix: Use realpath Resolve soft links to prevent bypassing project root directory checks
             full_path = os.path.realpath(os.path.join(self.project_root, file_path))
             if not full_path.startswith(os.path.realpath(self.project_root)):
                 return ToolResult(
                     success=False,
-                    error="安全错误：不允许访问项目目录外的文件",
+                    error="Security error: Access to files outside the project directory is not allowed",
                 )
             
             if not os.path.exists(full_path):
                 return ToolResult(
                     success=False,
-                    error=f"文件不存在: {file_path}",
+                    error=f"File does not exist: {file_path}",
                 )
             
             if not os.path.isfile(full_path):
                 return ToolResult(
                     success=False,
-                    error=f"不是文件: {file_path}",
+                    error=f"not a file: {file_path}",
                 )
             
-            # 检查文件大小
+            # Check file size
             file_size = os.path.getsize(full_path)
             is_large_file = file_size > 1024 * 1024  # 1MB
             
-            # 🔥 修复：如果指定了行范围，允许读取大文件的部分内容
+            #  Fix: Allow reading part of large files if line range is specified
             if is_large_file and start_line is None and end_line is None:
                 return ToolResult(
                     success=False,
-                    error=f"文件过大 ({file_size / 1024:.1f}KB)，请指定 start_line 和 end_line 读取部分内容",
+                    error=f"File too large ({file_size / 1024:.1f}KB), please specify start_line and end_line Read part of the content",
                 )
             
-            # 🔥 对于大文件，使用流式读取指定行范围
+            #  For large files, use streaming to read a specified line range
             if is_large_file and (start_line is not None or end_line is not None):
-                # 计算实际的起始和结束行
+                # Calculate actual starting and ending lines
                 start_idx = max(0, (start_line or 1) - 1)
                 end_idx = end_line if end_line else start_idx + max_lines
 
-                # 异步读取文件，避免阻塞事件循环
+                # Read files asynchronously to avoid blocking the event loop
                 selected_lines, total_lines = await asyncio.to_thread(
                     self._read_file_lines_sync, full_path, start_idx, end_idx
                 )
 
-                # 更新实际的结束索引
+                # Update the actual ending index
                 end_idx = min(end_idx, start_idx + len(selected_lines))
             else:
-                # 异步读取小文件，避免阻塞事件循环
+                # Read small files asynchronously to avoid blocking the event loop
                 lines = await asyncio.to_thread(self._read_all_lines_sync, full_path)
 
                 total_lines = len(lines)
 
-                # 处理行范围
+                # Process row ranges
                 if start_line is not None:
                     start_idx = max(0, start_line - 1)
                 else:
@@ -196,17 +196,17 @@ class FileReadTool(AgentTool):
                 else:
                     end_idx = min(total_lines, start_idx + max_lines)
 
-                # 截取指定行
+                # Extract specified line
                 selected_lines = lines[start_idx:end_idx]
             
-            # 添加行号
+            # Add line number
             numbered_lines = []
             for i, line in enumerate(selected_lines, start=start_idx + 1):
                 numbered_lines.append(f"{i:4d}| {line.rstrip()}")
             
             content = '\n'.join(numbered_lines)
             
-            # 检测语言
+            # Detect language
             ext = os.path.splitext(file_path)[1].lower()
             language = {
                 ".py": "python", ".js": "javascript", ".ts": "typescript",
@@ -215,12 +215,12 @@ class FileReadTool(AgentTool):
                 ".php": "php", ".rb": "ruby", ".swift": "swift",
             }.get(ext, "text")
             
-            output = f"📄 文件: {file_path}\n"
-            output += f"行数: {start_idx + 1}-{end_idx} / {total_lines}\n\n"
+            output = f" File: {file_path}\n"
+            output += f"Number of lines: {start_idx + 1}-{end_idx} / {total_lines}\n\n"
             output += f"```{language}\n{content}\n```"
             
             if end_idx < total_lines:
-                output += f"\n\n... 还有 {total_lines - end_idx} 行未显示"
+                output += f"\n\n... Also {total_lines - end_idx} row not shown"
             
             return ToolResult(
                 success=True,
@@ -237,27 +237,27 @@ class FileReadTool(AgentTool):
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"读取文件失败: {str(e)}",
+                error=f"Failed to read file: {str(e)}",
             )
 
 
 class FileSearchInput(BaseModel):
-    """文件搜索输入"""
-    keyword: str = Field(description="搜索关键字或正则表达式")
-    file_pattern: Optional[str] = Field(default=None, description="文件名模式，如 *.py, *.js")
-    directory: Optional[str] = Field(default=None, description="搜索目录（相对路径）")
-    case_sensitive: bool = Field(default=False, description="是否区分大小写")
-    max_results: int = Field(default=50, description="最大结果数")
-    is_regex: bool = Field(default=False, description="是否使用正则表达式")
+    """File search input"""
+    keyword: str = Field(description="Search for keywords or regular expressions")
+    file_pattern: Optional[str] = Field(default=None, description="File name pattern, such as *.py, *.js")
+    directory: Optional[str] = Field(default=None, description="Search directory (relative path)")
+    case_sensitive: bool = Field(default=False, description="Is it case sensitive?")
+    max_results: int = Field(default=50, description="Maximum number of results")
+    is_regex: bool = Field(default=False, description="Whether to use regular expressions")
 
 
 class FileSearchTool(AgentTool):
     """
-    文件搜索工具
-    在项目中搜索包含特定内容的代码
+    File search tool
+    Search your project for code containing specific content
     """
     
-    # 排除的目录
+    # Excluded directories
     DEFAULT_EXCLUDE_DIRS = {
         "node_modules", "vendor", "dist", "build", ".git",
         "__pycache__", ".pytest_cache", "coverage", ".nyc_output",
@@ -275,7 +275,7 @@ class FileSearchTool(AgentTool):
         self.exclude_patterns = exclude_patterns or []
         self.target_files = set(target_files) if target_files else None
 
-        # 从 exclude_patterns 中提取目录排除
+        # from exclude_patterns Extract directory exclusions from
         self.exclude_dirs = set(self.DEFAULT_EXCLUDE_DIRS)
         for pattern in self.exclude_patterns:
             if pattern.endswith("/**"):
@@ -285,7 +285,7 @@ class FileSearchTool(AgentTool):
 
     @staticmethod
     def _read_file_lines_sync(file_path: str) -> List[str]:
-        """同步读取文件所有行（用于 asyncio.to_thread）"""
+        """Read all lines of a file synchronously (used for asyncio.to_thread)"""
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             return f.readlines()
 
@@ -295,21 +295,21 @@ class FileSearchTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """在项目代码中搜索关键字或模式。
+        return """Search your project code for keywords or patterns.
 
-使用场景:
-- 查找特定函数的所有调用位置
-- 搜索特定的 API 使用
-- 查找包含特定模式的代码
+Usage scenarios:
+- Find all call locations of a specific function
+- Search for specific API Use
+- Find code containing a specific pattern
 
-输入:
-- keyword: 搜索关键字或正则表达式
-- file_pattern: 可选，文件名模式（如 *.py）
-- directory: 可选，搜索目录
-- case_sensitive: 是否区分大小写
-- is_regex: 是否使用正则表达式
+input:
+- keyword: Search for keywords or regular expressions
+- file_pattern: Optional, filename pattern (e.g. *.py)
+- directory: Optional, search directory
+- case_sensitive: Is it case sensitive?
+- is_regex: Whether to use regular expressions
 
-这是一个快速搜索工具，结果包含匹配行和上下文。"""
+This is a quick search tool with results containing matching lines and context."""
     
     @property
     def args_schema(self):
@@ -325,21 +325,21 @@ class FileSearchTool(AgentTool):
         is_regex: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行文件搜索"""
+        """Perform a file search"""
         try:
-            # 确定搜索目录
+            # Determine search directory
             if directory:
-                # Security Fix: 使用 realpath 解析软链接，防止绕过项目根目录检查
+                # Security Fix: Use realpath Resolve soft links to prevent bypassing project root directory checks
                 search_dir = os.path.realpath(os.path.join(self.project_root, directory))
                 if not search_dir.startswith(os.path.realpath(self.project_root)):
                     return ToolResult(
                         success=False,
-                        error="安全错误：不允许搜索项目目录外的内容",
+                        error="Security error: Searching outside the project directory is not allowed",
                     )
             else:
                 search_dir = self.project_root
             
-            # 编译搜索模式
+            # Compile search pattern
             flags = 0 if case_sensitive else re.IGNORECASE
             try:
                 if is_regex:
@@ -349,30 +349,30 @@ class FileSearchTool(AgentTool):
             except re.error as e:
                 return ToolResult(
                     success=False,
-                    error=f"无效的搜索模式: {e}",
+                    error=f"Invalid search pattern: {e}",
                 )
             
             results = []
             files_searched = 0
             
-            # 遍历文件
+            # Traverse files
             for root, dirs, files in os.walk(search_dir):
-                # 排除目录
+                # exclude directory
                 dirs[:] = [d for d in dirs if d not in self.exclude_dirs]
                 
                 for filename in files:
-                    # 检查文件模式
+                    # Check file mode
                     if file_pattern and not fnmatch.fnmatch(filename, file_pattern):
                         continue
                     
                     file_path = os.path.join(root, filename)
                     relative_path = os.path.relpath(file_path, self.project_root)
                     
-                    # 检查是否在目标文件列表中
+                    # Check if it is in the target file list
                     if self.target_files and relative_path not in self.target_files:
                         continue
                     
-                    # 检查排除模式
+                    # Check exclusion patterns
                     should_skip = False
                     for excl_pattern in self.exclude_patterns:
                         if fnmatch.fnmatch(relative_path, excl_pattern) or fnmatch.fnmatch(filename, excl_pattern):
@@ -382,7 +382,7 @@ class FileSearchTool(AgentTool):
                         continue
                     
                     try:
-                        # 异步读取文件，避免阻塞事件循环
+                        # Read files asynchronously to avoid blocking the event loop
                         lines = await asyncio.to_thread(
                             self._read_file_lines_sync, file_path
                         )
@@ -391,7 +391,7 @@ class FileSearchTool(AgentTool):
 
                         for i, line in enumerate(lines):
                             if pattern.search(line):
-                                # 获取上下文
+                                # Get context
                                 start = max(0, i - 1)
                                 end = min(len(lines), i + 2)
                                 context_lines = []
@@ -421,20 +421,20 @@ class FileSearchTool(AgentTool):
             if not results:
                 return ToolResult(
                     success=True,
-                    data=f"没有找到匹配 '{keyword}' 的内容\n搜索了 {files_searched} 个文件",
+                    data=f"No match found '{keyword}' content\nSearched {files_searched} files",
                     metadata={"files_searched": files_searched, "matches": 0}
                 )
             
-            # 格式化输出
-            output_parts = [f"🔍 搜索结果: '{keyword}'\n"]
-            output_parts.append(f"找到 {len(results)} 处匹配（搜索了 {files_searched} 个文件）\n")
+            # Formatted output
+            output_parts = [f" Search results: '{keyword}'\n"]
+            output_parts.append(f"found {len(results)} matches (searched {files_searched} files)\n")
             
             for result in results:
-                output_parts.append(f"\n📄 {result['file']}:{result['line']}")
+                output_parts.append(f"\n {result['file']}:{result['line']}")
                 output_parts.append(f"```\n{result['context']}\n```")
             
             if len(results) >= max_results:
-                output_parts.append(f"\n... 结果已截断（最大 {max_results} 条）")
+                output_parts.append(f"\n... Results are truncated (maximum {max_results} Article)")
             
             return ToolResult(
                 success=True,
@@ -443,29 +443,29 @@ class FileSearchTool(AgentTool):
                     "keyword": keyword,
                     "files_searched": files_searched,
                     "matches": len(results),
-                    "results": results[:10],  # 只在元数据中保留前10个
+                    "results": results[:10],  # Only keep the former in metadata10a
                 }
             )
             
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"搜索失败: {str(e)}",
+                error=f"Search failed: {str(e)}",
             )
 
 
 class ListFilesInput(BaseModel):
-    """列出文件输入"""
-    directory: str = Field(default=".", description="目录路径（相对于项目根目录）")
-    pattern: Optional[str] = Field(default=None, description="文件名模式，如 *.py")
-    recursive: bool = Field(default=False, description="是否递归列出子目录")
-    max_files: int = Field(default=100, description="最大文件数")
+    """List file input"""
+    directory: str = Field(default=".", description="Directory path (relative to project root)")
+    pattern: Optional[str] = Field(default=None, description="File name pattern, such as *.py")
+    recursive: bool = Field(default=False, description="Whether to list subdirectories recursively")
+    max_files: int = Field(default=100, description="Maximum number of files")
 
 
 class ListFilesTool(AgentTool):
     """
-    列出文件工具
-    列出目录中的文件
+    list files tool
+    List files in a directory
     """
     
     DEFAULT_EXCLUDE_DIRS = {
@@ -484,10 +484,10 @@ class ListFilesTool(AgentTool):
         self.exclude_patterns = exclude_patterns or []
         self.target_files = set(target_files) if target_files else None
         
-        # 从 exclude_patterns 中提取目录排除
+        # from exclude_patterns Extract directory exclusions from
         self.exclude_dirs = set(self.DEFAULT_EXCLUDE_DIRS)
         for pattern in self.exclude_patterns:
-            # 如果是目录模式（如 node_modules/**），提取目录名
+            # If it is directory mode (such as node_modules/**), extract the directory name
             if pattern.endswith("/**"):
                 self.exclude_dirs.add(pattern[:-3])
             elif "/" not in pattern and "*" not in pattern:
@@ -499,18 +499,18 @@ class ListFilesTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """列出目录中的文件。
+        return """List files in a directory.
 
-使用场景:
-- 了解项目结构
-- 查找特定类型的文件
-- 浏览目录内容
+Usage scenarios:
+- Understand the project structure
+- Find specific types of files
+- Browse directory contents
 
-输入:
-- directory: 目录路径
-- pattern: 可选，文件名模式
-- recursive: 是否递归
-- max_files: 最大文件数"""
+input:
+- directory: directory path
+- pattern: Optional, filename pattern
+- recursive: Is it recursive?
+- max_files: Maximum number of files"""
     
     @property
     def args_schema(self):
@@ -524,9 +524,9 @@ class ListFilesTool(AgentTool):
         max_files: int = 100,
         **kwargs
     ) -> ToolResult:
-        """执行文件列表"""
+        """Execution file list"""
         try:
-            # 🔥 兼容性处理：支持 path 参数作为 directory 的别名
+            #  Compatibility processing: support path parameters as directory alias
             if "path" in kwargs and kwargs["path"]:
                 directory = kwargs["path"]
 
@@ -534,13 +534,13 @@ class ListFilesTool(AgentTool):
             if not target_dir.startswith(os.path.normpath(self.project_root)):
                 return ToolResult(
                     success=False,
-                    error="安全错误：不允许访问项目目录外的目录",
+                    error="Security error: Access to directories outside the project directory is not allowed",
                 )
             
             if not os.path.exists(target_dir):
                 return ToolResult(
                     success=False,
-                    error=f"目录不存在: {directory}",
+                    error=f"Directory does not exist: {directory}",
                 )
             
             files = []
@@ -548,7 +548,7 @@ class ListFilesTool(AgentTool):
             
             if recursive:
                 for root, dirnames, filenames in os.walk(target_dir):
-                    # 排除目录
+                    # exclude directory
                     dirnames[:] = [d for d in dirnames if d not in self.exclude_dirs]
                     
                     for filename in filenames:
@@ -558,11 +558,11 @@ class ListFilesTool(AgentTool):
                         full_path = os.path.join(root, filename)
                         relative_path = os.path.relpath(full_path, self.project_root)
                         
-                        # 检查是否在目标文件列表中
+                        # Check if it is in the target file list
                         if self.target_files and relative_path not in self.target_files:
                             continue
                         
-                        # 检查排除模式
+                        # Check exclusion patterns
                         should_skip = False
                         for excl_pattern in self.exclude_patterns:
                             if fnmatch.fnmatch(relative_path, excl_pattern) or fnmatch.fnmatch(filename, excl_pattern):
@@ -579,12 +579,12 @@ class ListFilesTool(AgentTool):
                     if len(files) >= max_files:
                         break
             else:
-                # 🔥 如果设置了 target_files，只显示目标文件和包含目标文件的目录
+                #  If set target_files, only display the target file and the directory containing the target file
                 if self.target_files:
-                    # 计算哪些目录包含目标文件
+                    # Calculate which directories contain target files
                     dirs_with_targets = set()
                     for tf in self.target_files:
-                        # 获取目标文件的目录部分
+                        # Get the directory part of the target file
                         tf_dir = os.path.dirname(tf)
                         while tf_dir:
                             dirs_with_targets.add(tf_dir)
@@ -598,7 +598,7 @@ class ListFilesTool(AgentTool):
                         relative_path = os.path.relpath(full_path, self.project_root)
                         
                         if os.path.isdir(full_path):
-                            # 只显示包含目标文件的目录
+                            # Show only directories containing target files
                             if relative_path in dirs_with_targets or any(
                                 tf.startswith(relative_path + "/") for tf in self.target_files
                             ):
@@ -607,7 +607,7 @@ class ListFilesTool(AgentTool):
                             if pattern and not fnmatch.fnmatch(item, pattern):
                                 continue
                             
-                            # 检查是否在目标文件列表中
+                            # Check if it is in the target file list
                             if relative_path not in self.target_files:
                                 continue
                             
@@ -616,7 +616,7 @@ class ListFilesTool(AgentTool):
                             if len(files) >= max_files:
                                 break
                 else:
-                    # 没有设置 target_files，正常列出
+                    # no settings target_files, listed normally
                     for item in os.listdir(target_dir):
                         if item in self.exclude_dirs:
                             continue
@@ -630,7 +630,7 @@ class ListFilesTool(AgentTool):
                             if pattern and not fnmatch.fnmatch(item, pattern):
                                 continue
                             
-                            # 检查排除模式
+                            # Check exclusion patterns
                             should_skip = False
                             for excl_pattern in self.exclude_patterns:
                                 if fnmatch.fnmatch(relative_path, excl_pattern) or fnmatch.fnmatch(item, excl_pattern):
@@ -644,34 +644,34 @@ class ListFilesTool(AgentTool):
                             if len(files) >= max_files:
                                 break
             
-            # 格式化输出
-            output_parts = [f"📁 目录: {directory}\n"]
+            # Formatted output
+            output_parts = [f" Directory: {directory}\n"]
             
-            # 🔥 如果设置了 target_files，显示提示信息
+            #  If set target_files, display prompt information
             if self.target_files:
-                output_parts.append(f"⚠️ 注意: 审计范围限定为 {len(self.target_files)} 个指定文件\n")
+                output_parts.append(f" Note: The audit scope is limited to {len(self.target_files)} specified files\n")
             
             if dirs:
-                output_parts.append("目录:")
+                output_parts.append("Directory:")
                 for d in sorted(dirs)[:20]:
-                    output_parts.append(f"  📂 {d}")
+                    output_parts.append(f"   {d}")
                 if len(dirs) > 20:
-                    output_parts.append(f"  ... 还有 {len(dirs) - 20} 个目录")
+                    output_parts.append(f"  ... Also {len(dirs) - 20} directories")
             
             if files:
-                output_parts.append(f"\n文件 ({len(files)}):")
+                output_parts.append(f"\nFile ({len(files)}):")
                 for f in sorted(files):
-                    output_parts.append(f"  📄 {f}")
+                    output_parts.append(f"   {f}")
             elif self.target_files:
-                # 如果没有文件但设置了 target_files，显示目标文件列表
-                output_parts.append(f"\n指定的目标文件 ({len(self.target_files)}):")
+                # If there is no file but it is set target_files, display the target file list
+                output_parts.append(f"\nspecified target file ({len(self.target_files)}):")
                 for f in sorted(self.target_files)[:20]:
-                    output_parts.append(f"  📄 {f}")
+                    output_parts.append(f"   {f}")
                 if len(self.target_files) > 20:
-                    output_parts.append(f"  ... 还有 {len(self.target_files) - 20} 个文件")
+                    output_parts.append(f"  ... Also {len(self.target_files) - 20} files")
             
             if len(files) >= max_files:
-                output_parts.append(f"\n... 结果已截断（最大 {max_files} 个文件）")
+                output_parts.append(f"\n... Results are truncated (maximum {max_files} files)")
             
             return ToolResult(
                 success=True,
@@ -686,6 +686,6 @@ class ListFilesTool(AgentTool):
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"列出文件失败: {str(e)}",
+                error=f"Failed to list files: {str(e)}",
             )
 
