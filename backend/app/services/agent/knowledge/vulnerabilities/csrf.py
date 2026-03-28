@@ -1,97 +1,97 @@
 """
-CSRF（跨站请求伪造）漏洞知识模块
+CSRF(Cross-site request forgery) vulnerability knowledge module
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
 
 CSRF = KnowledgeDocument(
     id="vuln_csrf",
-    title="跨站请求伪造 (CSRF)",
+    title="Cross-site request forgery (CSRF)",
     category=KnowledgeCategory.VULNERABILITY,
     tags=["csrf", "cross-site", "request-forgery", "state-changing"],
     content="""
-# 跨站请求伪造 (CSRF)
+# Cross-site request forgery (CSRF)
 
-## 概述
+## Overview
 
-CSRF（Cross-Site Request Forgery）攻击允许攻击者诱导用户在已经认证的Web应用程序上执行非预期的操作。
+CSRF(Cross-Site Request Forgery) attack allows an attacker to trick a user into authenticatingWebThe application performs unexpected operations.
 
-## 漏洞模式
+## vulnerability mode
 
-### 1. 缺少CSRF Token
+### 1. missingCSRF Token
 ```python
-# 危险模式 - 无CSRF保护
+# danger mode - NoneCSRFprotect
 @app.route('/transfer', methods=['POST'])
 def transfer():
     to_account = request.form['to']
     amount = request.form['amount']
-    # 直接执行转账，没有CSRF验证
+    # Execute the transfer directly, noCSRFVerify
     execute_transfer(to_account, amount)
 ```
 
-### 2. Token验证绕过
+### 2. TokenAuthentication bypass
 ```python
-# 危险模式 - Token可预测或未正确验证
+# danger mode - TokenPredictable or not validating correctly
 def verify_csrf(request):
     token = request.form.get('csrf_token')
-    # 只检查token存在，不验证值
-    return token is not None  # 应该比较实际值
+    # Check onlytokenExists, does not verify value
+    return token is not None  # should be compared to the actual value
 ```
 
-### 3. 敏感操作使用GET请求
+### 3. Use for sensitive operationsGETRequest
 ```python
-# 危险模式 - 状态更改操作使用GET
+# danger mode - Status change operations useGET
 @app.route('/delete/<id>', methods=['GET'])
 def delete_item(id):
     Item.query.filter_by(id=id).delete()
 ```
 
-## 发现技术
+## discovery technology
 
-1. 检查状态更改操作的HTTP方法
-2. 验证是否存在CSRF Token
-3. 检查Token验证逻辑
-4. 查找SameSite Cookie配置
-5. 分析敏感操作的保护机制
+1. Check for status change operationsHTTPmethod
+2. Verify existenceCSRF Token
+3. CheckTokenValidation logic
+4. FindSameSite CookieConfiguration
+5. Analyze protection mechanisms for sensitive operations
 
-## 测试步骤
+## Test steps
 
-1. 识别状态更改端点（POST/PUT/DELETE）
-2. 检查请求中是否包含CSRF Token
-3. 尝试重放请求（不带Token或使用过期Token）
-4. 检查Referrer验证
-5. 测试跨域请求
+1. Identify the state change endpoint (POST/PUT/DELETE)
+2. Check if the request containsCSRF Token
+3. Try replaying the request (withoutTokenor expiredToken)
+4. CheckReferrerVerify
+5. Test cross-domain requests
 
-## 修复建议
+## Repair suggestions
 
 ```python
-# 安全模式 - 使用CSRF Token
+# safe mode - UseCSRF Token
 from flask_wtf.csrf import CSRFProtect
 
 csrf = CSRFProtect(app)
 
 @app.route('/transfer', methods=['POST'])
-@csrf.exempt  # 不要使用exempt
+@csrf.exempt  # Do not useexempt
 def transfer():
-    # Token自动验证
+    # TokenAutomatic verification
     pass
 
-# 安全模式 - SameSite Cookie
+# safe mode - SameSite Cookie
 response.set_cookie(
     'session',
     value=session_id,
-    samesite='Strict',  # 或 'Lax'
+    samesite='Strict',  # or 'Lax'
     secure=True,
     httponly=True
 )
 ```
 
-## 严重性评估
+## Severity assessment
 
-- 涉及资金操作：Critical
-- 涉及账户设置：High
-- 涉及数据修改：Medium
-- 仅影响个人偏好：Low
+- Involving financial operations:Critical
+- Involving account settings:High
+- Involving data modification:Medium
+- Only affects personal preference:Low
 """,
 )
 
