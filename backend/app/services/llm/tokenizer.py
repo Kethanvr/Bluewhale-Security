@@ -1,7 +1,7 @@
 """
-Token Estimator - Token 计数器
+Token Estimator - Token counter
 
-使用 tiktoken 进行精确计数，不可用时回退到启发式估算。
+Use tiktoken Make precise counts and fall back to heuristic estimates when not available.
 """
 
 import logging
@@ -10,29 +10,29 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# tiktoken 编码器缓存
+# tiktoken Encoder cache
 _encoders: dict = {}
-_tiktoken_available: bool | None = None  # None=未检测, True=可用, False=不可用
-_logged_method: bool = False  # 是否已输出使用方案日志
+_tiktoken_available: bool | None = None  # None=Not detected, True=Available, False=Not available
+_logged_method: bool = False  # Whether the usage plan log has been output
 
 
 def _check_tiktoken_availability(log_result: bool = False) -> bool:
     """
-    检测 tiktoken 是否可用
+    Detection tiktoken Is it available
 
     Args:
-        log_result: 是否输出日志（首次实际使用时输出）
+        log_result: Whether to output logs (output when actually used for the first time)
     """
     global _tiktoken_available, _logged_method
 
     if _tiktoken_available is not None:
-        # 已检测过，只在首次需要时输出日志
+        # Detected, only log output when needed for the first time
         if log_result and not _logged_method:
             _logged_method = True
             if _tiktoken_available:
-                logger.info("✅ Token 计数方案: tiktoken 精确计数")
+                logger.info(" Token counting scheme: tiktoken Accurate counting")
             else:
-                logger.warning("⚠️ Token 计数方案: 启发式估算")
+                logger.warning(" Token counting scheme: heuristic estimation")
         return _tiktoken_available
 
     try:
@@ -41,34 +41,34 @@ def _check_tiktoken_availability(log_result: bool = False) -> bool:
         _tiktoken_available = True
         if log_result:
             _logged_method = True
-            logger.info("✅ Token 计数方案: tiktoken 精确计数")
+            logger.info(" Token counting scheme: tiktoken Accurate counting")
     except ImportError:
         _tiktoken_available = False
         if log_result:
             _logged_method = True
-            logger.warning("⚠️ Token 计数方案: 启发式估算 (tiktoken 未安装)")
+            logger.warning(" Token counting scheme: heuristic estimation (tiktoken Not installed)")
     except Exception as e:
         _tiktoken_available = False
         if log_result:
             _logged_method = True
-            logger.warning(f"⚠️ Token 计数方案: 启发式估算 (tiktoken 初始化失败: {e})")
+            logger.warning(f" Token counting scheme: heuristic estimation (tiktoken Initialization failed: {e})")
 
     return _tiktoken_available
 
 
-# 模块加载时静默检测（不输出日志）
+# Silent detection when module is loaded (no log output)
 _check_tiktoken_availability(log_result=False)
 
 
 def _get_tiktoken_encoder(model: str):
     """
-    获取 tiktoken 编码器（带缓存）
+    get tiktoken Encoder (with cache)
 
     Args:
-        model: 模型名称
+        model: Model name
 
     Returns:
-        tiktoken 编码器或 None
+        tiktoken encoder or None
     """
     if model in _encoders:
         return _encoders[model]
@@ -76,11 +76,11 @@ def _get_tiktoken_encoder(model: str):
     try:
         import tiktoken
 
-        # 尝试按模型名获取编码器
+        # Try to get the encoder by model name
         try:
             encoder = tiktoken.encoding_for_model(model)
         except KeyError:
-            # 未知模型，使用 cl100k_base（GPT-4/3.5 使用的编码）
+            # Unknown model, use cl100k_base(GPT-4/3.5 encoding used)
             encoder = tiktoken.get_encoding("cl100k_base")
 
         _encoders[model] = encoder
@@ -96,29 +96,29 @@ def _get_tiktoken_encoder(model: str):
 
 
 class TokenEstimator:
-    """Token 估算器"""
+    """Token estimator"""
 
     @staticmethod
     def count_tokens(text: str, model: str = "gpt-4") -> int:
         """
-        计算文本的 token 数量
+        Calculated text token Quantity
 
-        优先使用 tiktoken 精确计数，不可用时使用启发式估算。
+        priority use tiktoken Precise counting, using heuristic estimates when not available.
 
         Args:
-            text: 要计算的文本
-            model: 模型名称（用于选择正确的编码器）
+            text: text to count
+            model: Model name (used to select the correct encoder)
 
         Returns:
-            Token 数量
+            Token Quantity
         """
         if not text:
             return 0
 
-        # 首次调用时输出使用方案日志
+        # Output usage plan log when first called
         _check_tiktoken_availability(log_result=True)
 
-        # 尝试使用 tiktoken
+        # Try using tiktoken
         encoder = _get_tiktoken_encoder(model)
         if encoder is not None:
             try:
@@ -126,24 +126,24 @@ class TokenEstimator:
             except Exception as e:
                 logger.debug(f"tiktoken encode failed: {e}, falling back to heuristic")
 
-        # 启发式估算
+        # heuristic estimation
         return TokenEstimator._heuristic_estimate(text)
 
     @staticmethod
     def _heuristic_estimate(text: str) -> int:
         """
-        启发式 token 估算
+        heuristic token Estimate
 
-        基于字符类型的估算规则：
-        - 英文/ASCII: ~4 字符/token
-        - 中文/CJK: ~1.5 字符/token（中文分词后每个词约 1-2 token）
-        - 其他 Unicode: ~2 字符/token
+        Estimation rules based on character type:
+        - English/ASCII: ~4 character/token
+        - Chinese/CJK: ~1.5 character/token(After Chinese word segmentation, each word is about 1-2 token)
+        - Others Unicode: ~2 character/token
 
         Args:
-            text: 文本内容
+            text: text content
 
         Returns:
-            估算的 token 数量
+            estimated token Quantity
         """
         if not text:
             return 0
@@ -156,59 +156,59 @@ class TokenEstimator:
             code = ord(char)
             if code < 128:
                 ascii_chars += 1
-            elif 0x4E00 <= code <= 0x9FFF:  # CJK 统一汉字
+            elif 0x4E00 <= code <= 0x9FFF:  # CJK Unify Chinese characters
                 cjk_chars += 1
-            elif 0x3400 <= code <= 0x4DBF:  # CJK 扩展 A
+            elif 0x3400 <= code <= 0x4DBF:  # CJK Expand A
                 cjk_chars += 1
-            elif 0x20000 <= code <= 0x2A6DF:  # CJK 扩展 B
+            elif 0x20000 <= code <= 0x2A6DF:  # CJK Expand B
                 cjk_chars += 1
-            elif 0x3000 <= code <= 0x303F:  # CJK 标点
+            elif 0x3000 <= code <= 0x303F:  # CJK punctuation
                 cjk_chars += 1
-            elif 0xFF00 <= code <= 0xFFEF:  # 全角字符
+            elif 0xFF00 <= code <= 0xFFEF:  # full-width characters
                 cjk_chars += 1
             else:
                 other_chars += 1
 
-        # 估算公式
+        # Estimating formula
         tokens = (
-            ascii_chars / 4.0 +      # 英文约 4 字符/token
-            cjk_chars / 1.5 +        # 中文约 1.5 字符/token
-            other_chars / 2.0        # 其他约 2 字符/token
+            ascii_chars / 4.0 +      # English appointment 4 character/token
+            cjk_chars / 1.5 +        # Chinese about 1.5 character/token
+            other_chars / 2.0        # Other approx. 2 character/token
         )
 
-        # 至少返回 1
+        # Return at least 1
         return max(1, int(tokens + 0.5))
 
     @staticmethod
     def estimate_messages_tokens(messages: list, model: str = "gpt-4") -> int:
         """
-        估算消息列表的 token 数量
+        Estimated message list token Quantity
 
-        包括消息格式开销（role、分隔符等）
+        Includes message format overhead (role, separator, etc.)
 
         Args:
-            messages: 消息列表，每条消息包含 role 和 content
-            model: 模型名称
+            messages: Message list, each message contains role and content
+            model: Model name
 
         Returns:
-            总 token 数量
+            total token Quantity
         """
         total = 0
 
         for msg in messages:
-            # 每条消息的格式开销约 4 tokens
+            # The format overhead per message is approx. 4 tokens
             total += 4
 
             content = msg.get("content", "")
             if isinstance(content, str):
                 total += TokenEstimator.count_tokens(content, model)
             elif isinstance(content, list):
-                # 多模态消息
+                # multimodal messaging
                 for part in content:
                     if isinstance(part, dict) and part.get("type") == "text":
                         total += TokenEstimator.count_tokens(part.get("text", ""), model)
 
-        # 消息列表的额外开销
+        # Message list overhead
         total += 3
 
         return total
