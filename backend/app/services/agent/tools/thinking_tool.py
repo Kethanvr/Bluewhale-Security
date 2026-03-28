@@ -1,11 +1,11 @@
 """
-Think 工具 - 深度推理工具
+Think Tools - Deep reasoning tools
 
-让Agent进行深度思考和推理，用于：
-- 分析复杂情况
-- 规划下一步行动
-- 评估发现的严重性
-- 决定是否需要创建子Agent
+letAgentEngage in deep thinking and reasoning for:
+- Analyze complex situations
+- Plan your next move
+- Assess the severity of findings
+- Decide if you need to create a childAgent
 """
 
 import logging
@@ -18,28 +18,28 @@ logger = logging.getLogger(__name__)
 
 
 class ThinkInput(BaseModel):
-    """Think工具输入参数"""
+    """ThinkTool input parameters"""
     thought: str = Field(
         ...,
-        description="思考内容，可以是分析、规划、评估等"
+        description="Thinking content, which can be analysis, planning, evaluation, etc."
     )
     category: Optional[str] = Field(
         default="general",
-        description="思考类别: analysis(分析), planning(规划), evaluation(评估), decision(决策)"
+        description="Think Categories: analysis(analysis), planning(planning), evaluation(Assessment), decision(decision making)"
     )
 
 
 class ThinkTool(AgentTool):
     """
-    Think 工具
+    Think Tools
     
-    这是一个让Agent进行深度推理的工具。Agent可以用它来：
-    - 分析复杂情况：当面对复杂的代码逻辑或不确定的漏洞线索时
-    - 规划下一步行动：在执行具体操作之前先规划策略
-    - 评估发现的严重性：发现可疑点后评估其真实性和影响
-    - 决定是否需要分解任务：当任务变得复杂时分析是否需要创建子Agent
+    This is a letAgentTools for deep reasoning.AgentYou can use it to:
+    - Analyze complex situations: When faced with complex code logic or uncertain vulnerability clues
+    - Plan your next move: Plan your strategy before taking specific actions
+    - Assess the severity of findings: Once suspicious points are discovered, assess their authenticity and impact
+    - Decide whether you need to decompose the task: When the task becomes complex, analyze whether you need to create sub-Agent
     
-    Think工具的输出会被记录到Agent的对话历史中，帮助LLM保持思路的连贯性。
+    ThinkThe tool's output will be logged toAgentin the conversation history, helpLLMKeep your thoughts coherent.
     """
     
     @property
@@ -48,17 +48,17 @@ class ThinkTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """深度思考工具。用于：
-1. 分析复杂的代码逻辑或安全问题
-2. 规划下一步的分析策略
-3. 评估发现的漏洞是否真实存在
-4. 决定是否需要深入调查某个方向
+        return """Deep thinking tools. Used for:
+1. Analyze complex code logic or security issues
+2. Plan next step analysis strategy
+3. Assess whether the discovered vulnerabilities actually exist
+4. Decide whether a particular direction needs further investigation
 
-使用此工具记录你的推理过程，这有助于保持分析的连贯性。
+Use this tool to record your reasoning, which can help keep your analysis coherent.
 
-参数:
-- thought: 你的思考内容
-- category: 思考类别 (analysis/planning/evaluation/decision)"""
+parameters:
+- thought: your thoughts
+- category: Think Categories (analysis/planning/evaluation/decision)"""
     
     @property
     def args_schema(self):
@@ -71,36 +71,36 @@ class ThinkTool(AgentTool):
         **kwargs
     ) -> ToolResult:
         """
-        执行思考
+        execution thinking
         
-        实际上这个工具不执行任何操作，只是记录思考内容。
-        但它的存在让Agent有一个"思考"的动作，有助于推理。
+        This tool actually doesn't perform any operations, it just records thoughts.
+        But its existence makesAgentThere is one"think"Actions that help with reasoning.
         """
         if not thought or not thought.strip():
             return ToolResult(
                 success=False,
-                error="思考内容不能为空",
+                error="Thinking content cannot be empty",
             )
         
         thought = thought.strip()
         
-        # 根据类别添加标记
+        # Add tags based on categories
         category_labels = {
-            "analysis": "🔍 分析",
-            "planning": "📋 规划",
-            "evaluation": "⚖️ 评估",
-            "decision": "🎯 决策",
-            "general": "💭 思考",
+            "analysis": " analysis",
+            "planning": " planning",
+            "evaluation": " Assessment",
+            "decision": " decision making",
+            "general": " think",
         }
         
-        label = category_labels.get(category, "💭 思考")
+        label = category_labels.get(category, " think")
         
         logger.debug(f"Think tool called: [{label}] {thought[:100]}...")
         
         return ToolResult(
             success=True,
             data={
-                "message": f"思考已记录 ({len(thought)} 字符)",
+                "message": f"Thoughts recorded ({len(thought)} character)",
                 "category": category,
                 "label": label,
             },
@@ -114,9 +114,9 @@ class ThinkTool(AgentTool):
 
 class ReflectTool(AgentTool):
     """
-    反思工具
+    Reflection Tools
     
-    让Agent回顾和总结当前的分析进展
+    letAgentReview and summarize current analytical progress
     """
     
     @property
@@ -125,17 +125,17 @@ class ReflectTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """反思工具。用于回顾当前的分析进展：
-1. 总结已经发现的问题
-2. 评估当前分析的覆盖度
-3. 识别可能遗漏的方向
-4. 决定是否需要调整策略
+        return """Reflection Tools. To review current analysis progress:
+1. Summarize the problems that have been discovered
+2. Assess the coverage of your current analysis
+3. Identify directions that may have been missed
+4. Decide if you need to adjust your strategy
 
-参数:
-- summary: 当前进展总结
-- findings_so_far: 目前发现的问题数量
-- coverage: 分析覆盖度评估 (low/medium/high)
-- next_steps: 建议的下一步行动"""
+parameters:
+- summary: Summary of current progress
+- findings_so_far: Number of issues found so far
+- coverage: Analytical Coverage Assessment (low/medium/high)
+- next_steps: Recommended next steps"""
     
     @property
     def args_schema(self):
@@ -149,7 +149,7 @@ class ReflectTool(AgentTool):
         next_steps: str = "",
         **kwargs
     ) -> ToolResult:
-        """执行反思"""
+        """Execution Reflection"""
         reflection = {
             "summary": summary,
             "findings_count": findings_so_far,
@@ -160,7 +160,7 @@ class ReflectTool(AgentTool):
         return ToolResult(
             success=True,
             data={
-                "message": "反思已记录",
+                "message": "Reflection recorded",
                 "reflection": reflection,
             },
             metadata=reflection,
