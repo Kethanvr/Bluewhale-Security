@@ -1,119 +1,119 @@
 """
-业务逻辑漏洞知识模块
+Business logic vulnerability knowledge module
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
 
 BUSINESS_LOGIC = KnowledgeDocument(
     id="vuln_business_logic",
-    title="业务逻辑漏洞",
+    title="Business logic vulnerability",
     category=KnowledgeCategory.VULNERABILITY,
     tags=["business-logic", "logic-flaw", "workflow", "abuse"],
     content="""
-# 业务逻辑漏洞
+# Business logic vulnerability
 
-## 概述
+## Overview
 
-业务逻辑漏洞是应用程序设计或实现中的缺陷，允许攻击者操纵合法功能以达到恶意目的。这类漏洞通常无法通过自动化工具检测。
+Business logic vulnerabilities are flaws in an application's design or implementation that allow an attacker to manipulate legitimate functionality for malicious purposes. These types of vulnerabilities often cannot be detected by automated tools.
 
-## 漏洞模式
+## vulnerability mode
 
-### 1. 价格操纵
+### 1. price manipulation
 ```python
-# 危险模式 - 客户端传递价格
+# danger mode - Client passes price
 @app.route('/checkout', methods=['POST'])
 def checkout():
-    price = request.form['price']  # 从客户端获取价格
+    price = request.form['price']  # Get price from client
     process_payment(price)
 ```
 
-### 2. 数量验证缺失
+### 2. Missing quantity verification
 ```python
-# 危险模式 - 未验证负数
+# danger mode - Negative numbers not verified
 def apply_discount(cart):
     quantity = int(request.form['quantity'])
-    # 未检查负数，可能导致退款
+    # Negative numbers not checked, may result in chargeback
     total = item_price * quantity  
 ```
 
-### 3. 流程跳过
+### 3. process skip
 ```python
-# 危险模式 - 可跳过验证步骤
+# danger mode - Verification steps can be skipped
 @app.route('/step3')
 def step3():
-    # 未验证是否完成了step1和step2
+    # Not verified as completedstep1andstep2
     complete_order()
 ```
 
-### 4. 竞态条件滥用
+### 4. Race condition abuse
 ```python
-# 危险模式 - 优惠券使用无并发控制
+# danger mode - Coupon usage without concurrency control
 def use_coupon(user_id, coupon_code):
     coupon = get_coupon(coupon_code)
     if coupon.remaining > 0:
         apply_coupon(user_id)
-        coupon.remaining -= 1  # 竞态条件
+        coupon.remaining -= 1  # race condition
 ```
 
-### 5. 权限升级
+### 5. Privilege escalation
 ```python
-# 危险模式 - 角色检查可绕过
+# danger mode - Role check can be bypassed
 def update_user_role(target_user):
     new_role = request.form['role']
-    # 只验证了用户登录，未验证权限
+    # Only user login is verified, permissions are not verified
     target_user.role = new_role
 ```
 
-## 发现技术
+## discovery technology
 
-1. 理解业务流程和规则
-2. 分析状态转换图
-3. 检查多步骤流程的验证
-4. 查找价格/数量等关键字段的验证
-5. 分析优惠/折扣逻辑
-6. 检查并发操作的处理
+1. Understand business processes and rules
+2. Analyze state transition diagrams
+3. Check the validation of multi-step processes
+4. Find price/Validation of key fields such as quantity
+5. Analyze offers/discount logic
+6. Check the handling of concurrent operations
 
-## 常见测试场景
+## Common test scenarios
 
-### 电商场景
-- 修改订单金额
-- 负数商品数量
-- 重复使用优惠券
-- 跳过支付验证
+### E-commerce scene
+- Modify order amount
+- Negative item quantity
+- Reuse coupons
+- Skip payment verification
 
-### 金融场景
-- 转账金额操纵
-- 双重支付
-- 余额竞态条件
-- 货币舍入滥用
+### financial scene
+- Transfer amount manipulation
+- double payment
+- Balance race condition
+- Currency rounding abuse
 
-### 认证场景
-- 密码重置流程滥用
-- 账户接管
-- 权限升级
-- 会话固定
+### Authentication scenario
+- Password reset process abuse
+- Account takeover
+- Privilege escalation
+- session pinning
 
-## 修复建议
+## Repair suggestions
 
 ```python
-# 安全模式 - 服务端价格计算
+# safe mode - Server price calculation
 def checkout():
     cart = get_user_cart()
-    price = calculate_price_server_side(cart)  # 服务端计算
+    price = calculate_price_server_side(cart)  # Server side computing
     process_payment(price)
 
-# 安全模式 - 数量验证
+# safe mode - Quantity verification
 def apply_discount(cart):
     quantity = int(request.form['quantity'])
     if quantity <= 0 or quantity > MAX_QUANTITY:
-        raise ValidationError("无效数量")
+        raise ValidationError("Invalid quantity")
 
-# 安全模式 - 流程状态验证
+# safe mode - Process status verification
 def step3():
     if not session.get('step1_completed') or not session.get('step2_completed'):
         return redirect('/step1')
 
-# 安全模式 - 并发控制
+# safe mode - Concurrency control
 def use_coupon(user_id, coupon_code):
     with db.transaction():
         coupon = Coupon.query.with_for_update().get(coupon_code)
@@ -123,90 +123,90 @@ def use_coupon(user_id, coupon_code):
             db.commit()
 ```
 
-## 严重性评估
+## Severity assessment
 
-- 导致财务损失：Critical
-- 绕过关键业务规则：High
-- 影响数据完整性：Medium
-- 仅用户体验问题：Low
+- Causing financial losses:Critical
+- Bypassing key business rules:High
+- Impact on data integrity:Medium
+- User experience issues only:Low
 """,
 )
 
 RATE_LIMITING = KnowledgeDocument(
     id="vuln_rate_limiting",
-    title="速率限制缺失",
+    title="Rate limit missing",
     category=KnowledgeCategory.VULNERABILITY,
     tags=["rate-limiting", "brute-force", "dos", "enumeration"],
     content="""
-# 速率限制缺失
+# Rate limit missing
 
-## 概述
+## Overview
 
-速率限制缺失允许攻击者无限次调用敏感端点，导致暴力破解、资源耗尽或信息枚举。
+The lack of rate limiting allows attackers to make unlimited calls to sensitive endpoints, leading to brute force attacks, resource exhaustion, or information enumeration.
 
-## 漏洞模式
+## vulnerability mode
 
-### 1. 无登录限制
+### 1. No login restrictions
 ```python
-# 危险模式 - 登录无限重试
+# danger mode - Unlimited login retries
 @app.route('/login', methods=['POST'])
 def login():
     username = request.form['username']
     password = request.form['password']
     if authenticate(username, password):
         return create_session()
-    return "失败"  # 可无限重试
+    return "failed"  # Can be retried infinitely
 ```
 
-### 2. API无频率限制
+### 2. APINo frequency limit
 ```python
-# 危险模式 - API无限调用
+# danger mode - APIUnlimited calls
 @app.route('/api/search')
 def search():
-    # 资源密集操作，无速率限制
+    # Resource intensive operation, no rate limiting
     return expensive_search(request.args['q'])
 ```
 
-### 3. 短信/邮件发送无限制
+### 3. SMS/Unlimited email sending
 ```python
-# 危险模式 - 可滥用发送功能
+# danger mode - Send function can be abused
 @app.route('/send-code', methods=['POST'])
 def send_code():
     phone = request.form['phone']
-    send_sms(phone, generate_code())  # 无频率限制
+    send_sms(phone, generate_code())  # No frequency limit
 ```
 
-## 修复建议
+## Repair suggestions
 
 ```python
 from flask_limiter import Limiter
 
 limiter = Limiter(app, key_func=get_remote_address)
 
-# 登录限制
+# Login restrictions
 @app.route('/login', methods=['POST'])
 @limiter.limit("5 per minute")
 def login():
     pass
 
-# API限制
+# APILimit
 @app.route('/api/search')
 @limiter.limit("100 per hour")
 def search():
     pass
 
-# 基于用户的限制
+# User-based restrictions
 @app.route('/send-code', methods=['POST'])
 @limiter.limit("3 per 10 minutes", key_func=lambda: request.form['phone'])
 def send_code():
     pass
 ```
 
-## 严重性评估
+## Severity assessment
 
-- 登录/密码重置无限制：High
-- 敏感API无限制：Medium
-- 一般API无限制：Low
+- Login/Unlimited password resets:High
+- sensitiveAPIUnlimited:Medium
+- AverageAPIUnlimited:Low
 """,
 )
 
