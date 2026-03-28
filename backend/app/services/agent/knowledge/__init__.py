@@ -1,22 +1,22 @@
 """
-知识模块系统 - 基于RAG的安全知识检索
+Knowledge module system - Based onRAGSecurity knowledge retrieval
 
-提供专业的安全知识检索能力，支持：
-- 漏洞类型知识（SQL注入、XSS、命令注入等）
-- 框架安全知识（FastAPI、Django、Flask、Express等）
-- 安全最佳实践
-- 修复建议
-- 代码模式识别
+Provide professional security knowledge retrieval capabilities and support:
+- Vulnerability type knowledge (SQLinjection,XSS, command injection, etc.)
+- Framework security knowledge (FastAPI,Django,Flask,Expressetc.)
+- Security Best Practices
+- Repair suggestions
+- code pattern recognition
 
-知识库采用模块化组织：
-- vulnerabilities/: 漏洞类型知识
-- frameworks/: 框架安全知识
+The knowledge base is organized in a modular manner:
+- vulnerabilities/: Vulnerability type knowledge
+- frameworks/: Correct verification
 """
 
-# 基础定义
+# basic definition
 from .base import KnowledgeDocument, KnowledgeCategory
 
-# 知识加载器
+# knowledge loader
 from .loader import (
     KnowledgeLoader,
     knowledge_loader,
@@ -24,13 +24,13 @@ from .loader import (
     get_module_content,
 )
 
-# RAG知识检索
+# RAGknowledge retrieval
 from .rag_knowledge import (
     SecurityKnowledgeRAG,
     security_knowledge_rag,
 )
 
-# 知识查询工具
+# Knowledge query tool
 from .tools import (
     SecurityKnowledgeQueryTool,
     GetVulnerabilityKnowledgeTool,
@@ -38,21 +38,21 @@ from .tools import (
 )
 
 __all__ = [
-    # 基础定义
+    # basic definition
     "KnowledgeDocument",
     "KnowledgeCategory",
     
-    # 知识加载器
+    # knowledge loader
     "KnowledgeLoader",
     "knowledge_loader",
     "get_available_modules",
     "get_module_content",
     
-    # RAG知识检索
+    # RAGknowledge retrieval
     "SecurityKnowledgeRAG",
     "security_knowledge_rag",
     
-    # 知识查询工具
+    # Knowledge query tool
     "SecurityKnowledgeQueryTool",
     "GetVulnerabilityKnowledgeTool",
     "ListKnowledgeModulesTool",
