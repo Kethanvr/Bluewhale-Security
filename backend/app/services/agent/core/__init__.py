@@ -1,20 +1,20 @@
 """
-BlueWhale Agent 核心模块
+BlueWhale Agent core module
 
-包含Agent系统的基础组件：
-- state: 增强的Agent状态管理
-- registry: Agent注册表和动态Agent树管理
-- message: Agent间通信机制
-- executor: 动态Agent树执行器
-- persistence: Agent状态持久化
-- errors: 错误层级体系
-- retry: 重试机制
-- circuit_breaker: 熔断器
-- context: 执行上下文和关联ID
-- logging: 结构化日志
-- validation: 输入验证
-- rate_limiter: 速率限制
-- fallback: 优雅降级
+containsAgentBasic components of the system:
+- state: enhancedAgentStatus management
+- registry: AgentRegistry and updatesAgenttree management
+- message: Agentcommunication mechanism
+- executor: DynamicAgenttree executor
+- persistence: Agentstate persistence
+- errors: error hierarchy
+- retry: Retry mechanism
+- circuit_breaker: fuse
+- context: Execution context and correlationID
+- logging: Structured log
+- validation: Input validation
+- rate_limiter: rate limit
+- fallback: Graceful downgrade
 """
 
 from .state import AgentState, AgentStatus
