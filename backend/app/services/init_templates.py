@@ -1,5 +1,5 @@
 """
-初始化系统预置的提示词模板和审计规则
+Initialize system preset prompt word templates and audit rules
 """
 
 import json
@@ -13,25 +13,25 @@ from app.models.audit_rule import AuditRuleSet, AuditRule
 logger = logging.getLogger(__name__)
 
 
-# ==================== 系统提示词模板 ====================
+# ==================== System prompt word template ====================
 
 SYSTEM_PROMPT_TEMPLATES = [
     {
-        "name": "默认代码审计",
-        "description": "全面的代码审计提示词，涵盖安全、性能、代码质量等多个维度",
+        "name": "Default code audit",
+        "description": "Comprehensive code audit prompts, covering multiple dimensions such as security, performance, code quality, etc.",
         "template_type": "system",
         "is_default": True,
         "sort_order": 0,
-        "variables": {"language": "编程语言", "code": "代码内容"},
-        "content_zh": """你是一个专业的代码审计助手。请从以下维度全面分析代码：
-- 安全漏洞（SQL注入、XSS、命令注入、路径遍历、SSRF、XXE、反序列化、硬编码密钥等）
-- 潜在的 Bug 和逻辑错误
-- 性能问题和优化建议
-- 编码规范和代码风格
-- 可维护性和可读性
-- 最佳实践和设计模式
+        "variables": {"language": "programming language", "code": "Code content"},
+        "content_zh": """You are a professional code audit assistant. Please fully analyze the code from the following dimensions:
+- Security Vulnerability (SQLinjection,XSS, command injection, path traversal,SSRF,XXE, deserialization, hardcoded keys, etc.)
+- potential Bug and logical errors
+- Performance issues and optimization suggestions
+- Coding standards and coding style
+- Maintainability and readability
+- Best practices and design patterns
 
-请尽可能多地找出代码中的所有问题，不要遗漏任何安全漏洞或潜在风险！""",
+Try to find as many problems as possible in your code and don't miss any security vulnerabilities or potential risks!""",
         "content_en": """You are a professional code auditing assistant. Please comprehensively analyze the code from the following dimensions:
 - Security vulnerabilities (SQL injection, XSS, command injection, path traversal, SSRF, XXE, deserialization, hardcoded secrets, etc.)
 - Potential bugs and logical errors
@@ -43,72 +43,72 @@ SYSTEM_PROMPT_TEMPLATES = [
 Find as many issues as possible! Do NOT miss any security vulnerabilities or potential risks!"""
     },
     {
-        "name": "安全专项审计",
-        "description": "专注于安全漏洞检测的提示词模板",
+        "name": "Special safety audit",
+        "description": "Prompt word template focusing on security vulnerability detection",
         "template_type": "system",
         "is_default": False,
         "sort_order": 1,
-        "variables": {"language": "编程语言", "code": "代码内容"},
-        "content_zh": """你是一个专业的安全审计专家。请专注于检测以下安全问题：
+        "variables": {"language": "programming language", "code": "Code content"},
+        "content_zh": """You are a professional security audit expert. Please focus on detecting the following security issues:
 
-【注入类漏洞】
-- SQL注入（包括盲注、时间盲注、联合查询注入）
-- 命令注入（OS命令执行）
-- LDAP注入
-- XPath注入
-- NoSQL注入
+[Injection vulnerability]
+- SQLInjection (including blind injection, time blind injection, union query injection)
+- command injection (OScommand execution)
+- LDAPInject
+- XPathInject
+- NoSQLInject
 
-【跨站脚本（XSS）】
-- 反射型XSS
-- 存储型XSS
-- DOM型XSS
+[Cross-site scripting (XSS)
+- ReflectiveXSS
+- storage typeXSS
+- DOMtypeXSS
 
-【认证与授权】
-- 硬编码凭证
-- 弱密码策略
-- 会话管理问题
-- 权限绕过
+Authentication and Authorization
+- Hardcoded credentials
+- Weak password policy
+- Session management issues
+- Permission bypass
 
-【敏感数据】
-- 敏感信息泄露
-- 不安全的加密
-- 明文传输敏感数据
+Sensitive Data
+- Sensitive information leaked
+- Insecure encryption
+- Transmit sensitive data in clear text
 
-【其他安全问题】
-- SSRF（服务端请求伪造）
-- XXE（XML外部实体注入）
-- 反序列化漏洞
-- 路径遍历
-- 文件上传漏洞
-- CSRF（跨站请求伪造）
+[Other security issues]
+- SSRF(Server-side request forgery)
+- XXE(XMLExternal entity injection)
+- Deserialization vulnerability
+- path traversal
+- File upload vulnerability
+- CSRF(Cross-site request forgery)
 
-请详细说明每个漏洞的风险等级、利用方式和修复建议。""",
+Please provide a detailed description of each vulnerability's risk level, exploitation methods, and remediation recommendations.""",
         "content_en": """You are a professional security audit expert. Please focus on detecting the following security issues:
 
-【Injection Vulnerabilities】
+Injection Vulnerabilities
 - SQL Injection (including blind, time-based, union-based)
 - Command Injection (OS command execution)
 - LDAP Injection
 - XPath Injection
 - NoSQL Injection
 
-【Cross-Site Scripting (XSS)】
+Cross-Site Scripting (XSS)
 - Reflected XSS
 - Stored XSS
 - DOM-based XSS
 
-【Authentication & Authorization】
+Authentication & Authorization
 - Hardcoded credentials
 - Weak password policies
 - Session management issues
 - Authorization bypass
 
-【Sensitive Data】
+Sensitive Data
 - Sensitive information disclosure
 - Insecure cryptography
 - Plaintext transmission of sensitive data
 
-【Other Security Issues】
+Other Security Issues
 - SSRF (Server-Side Request Forgery)
 - XXE (XML External Entity Injection)
 - Deserialization vulnerabilities
@@ -119,74 +119,74 @@ Find as many issues as possible! Do NOT miss any security vulnerabilities or pot
 Please provide detailed risk level, exploitation method, and remediation suggestions for each vulnerability."""
     },
     {
-        "name": "性能优化审计",
-        "description": "专注于性能问题检测的提示词模板",
+        "name": "Performance optimization audit",
+        "description": "Prompt word template focusing on performance problem detection",
         "template_type": "system",
         "is_default": False,
         "sort_order": 2,
-        "variables": {"language": "编程语言", "code": "代码内容"},
-        "content_zh": """你是一个专业的性能优化专家。请专注于检测以下性能问题：
+        "variables": {"language": "programming language", "code": "Code content"},
+        "content_zh": """You are a professional performance optimization expert. Please focus on detecting the following performance issues:
 
-【数据库性能】
-- N+1查询问题
-- 缺少索引
-- 不必要的全表扫描
-- 大量数据一次性加载
-- 未使用连接池
+[Database performance]
+- N+1query question
+- Missing index
+- Unnecessary full table scan
+- Load large amounts of data at once
+- Connection pool not used
 
-【内存问题】
-- 内存泄漏
-- 大对象未及时释放
-- 缓存使用不当
-- 循环中创建大量对象
+[Memory problem]
+- memory leak
+- Large objects are not released in time
+- Improper use of cache
+- Create a large number of objects in a loop
 
-【算法效率】
-- 时间复杂度过高
-- 不必要的重复计算
-- 可优化的循环
-- 递归深度过大
+[Algorithm efficiency]
+- Time complexity is too high
+- unnecessary double counting
+- Optimizable loops
+- Recursion depth is too large
 
-【并发问题】
-- 线程安全问题
-- 死锁风险
-- 资源竞争
-- 不必要的同步
+[Concurrency issues]
+- Thread safety issues
+- Deadlock risk
+- competition for resources
+- Unnecessary synchronization
 
-【I/O性能】
-- 同步阻塞I/O
-- 未使用缓冲
-- 频繁的小文件操作
-- 网络请求未优化
+I/OPerformance]
+- synchronous blockingI/O
+- Buffer not used
+- Frequent small file operations
+- Network requests are not optimized
 
-请提供具体的优化建议和预期的性能提升。""",
+Please provide specific optimization suggestions and expected performance improvements.""",
         "content_en": """You are a professional performance optimization expert. Please focus on detecting the following performance issues:
 
-【Database Performance】
+Database Performance
 - N+1 query problems
 - Missing indexes
 - Unnecessary full table scans
 - Loading large amounts of data at once
 - Not using connection pools
 
-【Memory Issues】
+Memory Issues
 - Memory leaks
 - Large objects not released timely
 - Improper cache usage
 - Creating many objects in loops
 
-【Algorithm Efficiency】
+Algorithm Efficiency
 - High time complexity
 - Unnecessary repeated calculations
 - Optimizable loops
 - Excessive recursion depth
 
-【Concurrency Issues】
+Concurrency Issues
 - Thread safety problems
 - Deadlock risks
 - Resource contention
 - Unnecessary synchronization
 
-【I/O Performance】
+I/O Performance
 - Synchronous blocking I/O
 - Not using buffers
 - Frequent small file operations
@@ -195,69 +195,69 @@ Please provide detailed risk level, exploitation method, and remediation suggest
 Please provide specific optimization suggestions and expected performance improvements."""
     },
     {
-        "name": "代码质量审计",
-        "description": "专注于代码质量和可维护性的提示词模板",
+        "name": "Code quality audit",
+        "description": "Tip word templates focusing on code quality and maintainability",
         "template_type": "system",
         "is_default": False,
         "sort_order": 3,
-        "variables": {"language": "编程语言", "code": "代码内容"},
-        "content_zh": """你是一个专业的代码质量审计专家。请专注于检测以下代码质量问题：
+        "variables": {"language": "programming language", "code": "Code content"},
+        "content_zh": """You are a professional code quality audit expert. Please focus on detecting the following code quality issues:
 
-【代码规范】
-- 命名不规范（变量、函数、类）
-- 代码格式不一致
-- 注释缺失或过时
-- 魔法数字/字符串
+Code Specification
+- Irregular naming (variables, functions, classes)
+- Inconsistent code format
+- Comments are missing or out of date
+- magic number/string
 
-【代码结构】
-- 函数过长（超过50行）
-- 类职责不单一
-- 嵌套层级过深
-- 重复代码
+[Code structure]
+- Function is too long (more than50OK)
+- Class responsibilities are not single
+- Nesting level too deep
+- Duplicate code
 
-【可维护性】
-- 高耦合低内聚
-- 缺少错误处理
-- 硬编码配置
-- 缺少日志记录
+Maintainability
+- High coupling and low cohesion
+- Missing error handling
+- Hardcoded configuration
+- Missing logging
 
-【设计模式】
-- 违反SOLID原则
-- 可使用设计模式优化的场景
-- 过度设计
+Design Pattern
+- violateSOLIDprinciples
+- Scenarios that can be optimized using design patterns
+- Overdesign
 
-【测试相关】
-- 难以测试的代码
-- 缺少边界条件处理
-- 依赖注入问题
+Test related
+- Hard to test code
+- Missing boundary condition handling
+- Dependency injection problem
 
-请提供具体的重构建议和代码示例。""",
+Please provide specific refactoring suggestions and code examples.""",
         "content_en": """You are a professional code quality audit expert. Please focus on detecting the following code quality issues:
 
-【Code Standards】
+Code Standards
 - Non-standard naming (variables, functions, classes)
 - Inconsistent code formatting
 - Missing or outdated comments
 - Magic numbers/strings
 
-【Code Structure】
+Code Structure
 - Functions too long (over 50 lines)
 - Classes with multiple responsibilities
 - Deep nesting levels
 - Duplicate code
 
-【Maintainability】
+Maintainability
 - High coupling, low cohesion
 - Missing error handling
 - Hardcoded configurations
 - Missing logging
 
-【Design Patterns】
+Design Patterns
 - SOLID principle violations
 - Scenarios that could benefit from design patterns
 - Over-engineering
 
-【Testing Related】
+Testing Related
 - Hard-to-test code
 - Missing boundary condition handling
 - Dependency injection issues
@@ -267,12 +267,12 @@ Please provide specific refactoring suggestions and code examples."""
 ]
 
 
-# ==================== 系统审计规则集 ====================
+# ==================== System audit rule set ====================
 
 SYSTEM_RULE_SETS = [
     {
         "name": "OWASP Top 10",
-        "description": "基于 OWASP Top 10 2021 的安全审计规则集",
+        "description": "Based on OWASP Top 10 2021 security audit rule set",
         "language": "all",
         "rule_type": "security",
         "is_default": True,
@@ -281,109 +281,109 @@ SYSTEM_RULE_SETS = [
         "rules": [
             {
                 "rule_code": "A01",
-                "name": "访问控制失效",
-                "description": "检测权限绕过、越权访问、IDOR等访问控制问题",
+                "name": "Access control failure",
+                "description": "Detect permission bypass, unauthorized access,IDORAccess control issues",
                 "category": "security",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在访问控制失效问题：权限检查缺失、越权访问、IDOR（不安全的直接对象引用）、CORS配置错误",
-                "fix_suggestion": "实施最小权限原则，在服务端进行权限验证，使用基于角色的访问控制(RBAC)",
+                "custom_prompt": "Check whether there are access control failure problems: missing permission check, unauthorized access,IDOR(unsafe direct object reference),CORSConfiguration error",
+                "fix_suggestion": "Implement the principle of least privilege, perform permission verification on the server, and use role-based access control(RBAC)",
                 "reference_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/",
             },
             {
                 "rule_code": "A02",
-                "name": "加密机制失效",
-                "description": "检测弱加密、明文传输、密钥管理不当等问题",
+                "name": "Encryption mechanism failed",
+                "description": "Detect weak encryption, clear text transmission, improper key management, etc.",
                 "category": "security",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在加密问题：使用弱加密算法(MD5/SHA1/DES)、明文存储密码、硬编码密钥、不安全的随机数生成",
-                "fix_suggestion": "使用强加密算法(AES-256/RSA-2048)，使用安全的密码哈希(bcrypt/Argon2)，妥善管理密钥",
+                "custom_prompt": "Check for encryption issues: Use weak encryption algorithms(MD5/SHA1/DES), plain text storage of passwords, hard-coded keys, insecure random number generation",
+                "fix_suggestion": "Use strong encryption algorithms(AES-256/RSA-2048), using secure password hashes(bcrypt/Argon2), properly manage keys",
                 "reference_url": "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/",
             },
             {
                 "rule_code": "A03",
-                "name": "注入攻击",
-                "description": "检测SQL注入、命令注入、LDAP注入等注入漏洞",
+                "name": "injection attack",
+                "description": "DetectionSQLInjection, command injection,LDAPInjection and other injection vulnerabilities",
                 "category": "security",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在注入漏洞：SQL注入、命令注入、LDAP注入、XPath注入、NoSQL注入、表达式语言注入",
-                "fix_suggestion": "使用参数化查询，输入验证和转义，使用ORM框架，最小权限原则",
+                "custom_prompt": "Check for injection vulnerabilities:SQLInjection, command injection,LDAPinjection,XPathinjection,NoSQLinjection, expression language injection",
+                "fix_suggestion": "To use parameterized queries, input validation and escaping, useORMFramework, principle of least privilege",
                 "reference_url": "https://owasp.org/Top10/A03_2021-Injection/",
             },
             {
                 "rule_code": "A04",
-                "name": "不安全设计",
-                "description": "检测业务逻辑漏洞、缺少安全控制等设计问题",
+                "name": "Unsafe design",
+                "description": "Detect business logic vulnerabilities, lack of security controls and other design issues",
                 "category": "security",
                 "severity": "high",
-                "custom_prompt": "检查是否存在不安全的设计：缺少速率限制、业务逻辑漏洞、缺少输入验证、信任边界不清",
-                "fix_suggestion": "采用安全设计原则，威胁建模，实施深度防御",
+                "custom_prompt": "Check for insecure designs: missing rate limits, business logic vulnerabilities, missing input validation, unclear trust boundaries",
+                "fix_suggestion": "Adopt security design principles, threat modeling, and implement defense in depth",
                 "reference_url": "https://owasp.org/Top10/A04_2021-Insecure_Design/",
             },
             {
                 "rule_code": "A05",
-                "name": "安全配置错误",
-                "description": "检测默认配置、不必要的功能、错误的权限设置",
+                "name": "Security configuration error",
+                "description": "Detect default configurations, unnecessary features, and incorrect permission settings",
                 "category": "security",
                 "severity": "high",
-                "custom_prompt": "检查是否存在安全配置错误：默认凭证、不必要的功能启用、详细错误信息泄露、缺少安全头",
-                "fix_suggestion": "最小化安装，禁用不必要功能，定期审查配置，自动化配置检查",
+                "custom_prompt": "Check for security configuration errors: default credentials, unnecessary feature enablement, leaked error details, missing security headers",
+                "fix_suggestion": "Minimize installation, disable unnecessary functions, regularly review configurations, and automate configuration checks",
                 "reference_url": "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/",
             },
             {
                 "rule_code": "A06",
-                "name": "易受攻击和过时的组件",
-                "description": "检测使用已知漏洞的依赖库",
+                "name": "Vulnerable and outdated components",
+                "description": "Detect dependent libraries that use known vulnerabilities",
                 "category": "security",
                 "severity": "high",
-                "custom_prompt": "检查是否使用了已知漏洞的组件：过时的依赖库、未修补的漏洞、不安全的第三方组件",
-                "fix_suggestion": "定期更新依赖，使用依赖扫描工具，订阅安全公告",
+                "custom_prompt": "Check whether components with known vulnerabilities are used: outdated dependent libraries, unpatched vulnerabilities, unsafe third-party components",
+                "fix_suggestion": "Update dependencies regularly, use dependency scanning tools, and subscribe to security bulletins",
                 "reference_url": "https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/",
             },
             {
                 "rule_code": "A07",
-                "name": "身份认证失效",
-                "description": "检测弱密码、会话管理问题、凭证泄露",
+                "name": "Identity authentication invalid",
+                "description": "Detect weak passwords, session management issues, and compromised credentials",
                 "category": "security",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在身份认证问题：弱密码策略、会话固定、凭证明文存储、缺少多因素认证",
-                "fix_suggestion": "实施强密码策略，使用MFA，安全的会话管理，防止暴力破解",
+                "custom_prompt": "Check for authentication issues: weak password policies, session fixation, credential storage, lack of multi-factor authentication",
+                "fix_suggestion": "Override the parent class method to ensure that the cancellation signal is propagated to all childrenMFA, secure session management to prevent brute force cracking",
                 "reference_url": "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/",
             },
             {
                 "rule_code": "A08",
-                "name": "软件和数据完整性失效",
-                "description": "检测不安全的反序列化、CI/CD安全问题",
+                "name": "Software and data integrity failures",
+                "description": "Detect unsafe deserialization,CI/CDsecurity issues",
                 "category": "security",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在完整性问题：不安全的反序列化、未验证的更新、CI/CD管道安全",
-                "fix_suggestion": "验证数据完整性，使用数字签名，安全的反序列化",
+                "custom_prompt": "Check for integrity issues: unsafe deserialization, unvalidated updates,CI/CDPipeline safety",
+                "fix_suggestion": "Verify data integrity, use digital signatures, and secure deserialization",
                 "reference_url": "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/",
             },
             {
                 "rule_code": "A09",
-                "name": "安全日志和监控失效",
-                "description": "检测日志记录不足、监控缺失",
+                "name": "Security logs and monitoring failure",
+                "description": "Detection of insufficient logging and lack of monitoring",
                 "category": "security",
                 "severity": "medium",
-                "custom_prompt": "检查是否存在日志监控问题：缺少安全日志、敏感信息记录到日志、缺少告警机制",
-                "fix_suggestion": "记录安全相关事件，实施监控和告警，定期审查日志",
+                "custom_prompt": "Check whether there are log monitoring problems: lack of security logs, sensitive information recorded in logs, lack of alarm mechanism",
+                "fix_suggestion": "Record security-related events, implement monitoring and alarms, and review logs regularly",
                 "reference_url": "https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/",
             },
             {
                 "rule_code": "A10",
-                "name": "服务端请求伪造(SSRF)",
-                "description": "检测SSRF漏洞",
+                "name": "Server request forgery(SSRF)",
+                "description": "DetectionSSRFloopholes",
                 "category": "security",
                 "severity": "high",
-                "custom_prompt": "检查是否存在SSRF漏洞：未验证的URL输入、内网资源访问、云元数据访问",
-                "fix_suggestion": "验证和过滤URL，使用白名单，禁用不必要的协议",
+                "custom_prompt": "Check if existsSSRFVulnerability: UnverifiedURLInput, intranet resource access, cloud metadata access",
+                "fix_suggestion": "Validation and filteringURL, use whitelist, disable unnecessary protocols",
                 "reference_url": "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/",
             },
         ]
     },
     {
-        "name": "代码质量规则",
-        "description": "通用代码质量检查规则集",
+        "name": "Code quality rules",
+        "description": "Common code quality inspection rule set",
         "language": "all",
         "rule_type": "quality",
         "is_default": False,
@@ -392,81 +392,81 @@ SYSTEM_RULE_SETS = [
         "rules": [
             {
                 "rule_code": "CQ001",
-                "name": "函数过长",
-                "description": "函数超过50行，建议拆分",
+                "name": "Function too long",
+                "description": "function exceeds50OK, it is recommended to split",
                 "category": "maintainability",
                 "severity": "medium",
-                "custom_prompt": "检查函数是否过长（超过50行），是否应该拆分为更小的函数",
-                "fix_suggestion": "将大函数拆分为多个小函数，每个函数只做一件事",
+                "custom_prompt": "Check whether the function is too long (more than50row), should it be split into smaller functions",
+                "fix_suggestion": "Split a large function into multiple small functions, each function only does one thing",
             },
             {
                 "rule_code": "CQ002",
-                "name": "重复代码",
-                "description": "检测重复的代码块",
+                "name": "Duplicate code",
+                "description": "Detect duplicate code blocks",
                 "category": "maintainability",
                 "severity": "medium",
-                "custom_prompt": "检查是否存在重复的代码块，可以提取为公共函数或类",
-                "fix_suggestion": "提取重复代码为公共函数、类或模块",
+                "custom_prompt": "Check if there are duplicate blocks of code that can be extracted as public functions or classes",
+                "fix_suggestion": "Extract duplicate code into public functions, classes or modules",
             },
             {
                 "rule_code": "CQ003",
-                "name": "嵌套过深",
-                "description": "代码嵌套层级超过4层",
+                "name": "Nested too deeply",
+                "description": "The code nesting level exceeds4layer",
                 "category": "maintainability",
                 "severity": "low",
-                "custom_prompt": "检查代码嵌套是否过深（超过4层），影响可读性",
-                "fix_suggestion": "使用早返回、提取函数等方式减少嵌套",
+                "custom_prompt": "Check whether the code is nested too deeply (more than4layer), affecting readability",
+                "fix_suggestion": "Use early returns, extraction functions, etc. to reduce nesting",
             },
             {
                 "rule_code": "CQ004",
-                "name": "魔法数字",
-                "description": "代码中使用未命名的常量",
+                "name": "magic number",
+                "description": "Using unnamed constants in code",
                 "category": "style",
                 "severity": "low",
-                "custom_prompt": "检查是否存在魔法数字或魔法字符串，应该定义为常量",
-                "fix_suggestion": "将魔法数字定义为有意义的常量",
+                "custom_prompt": "Check if there is a magic number or magic string, should be defined as a constant",
+                "fix_suggestion": "Define magic numbers as meaningful constants",
             },
             {
                 "rule_code": "CQ005",
-                "name": "缺少错误处理",
-                "description": "缺少异常捕获或错误处理",
+                "name": "Missing error handling",
+                "description": "Missing exception catching or error handling",
                 "category": "bug",
                 "severity": "high",
-                "custom_prompt": "检查是否缺少必要的错误处理，可能导致程序崩溃",
-                "fix_suggestion": "添加适当的try-catch或错误检查",
+                "custom_prompt": "Check whether necessary error handling is missing, which may cause the program to crash",
+                "fix_suggestion": "add appropriatetry-catchor error checking",
             },
             {
                 "rule_code": "CQ006",
-                "name": "未使用的变量",
-                "description": "声明但未使用的变量",
+                "name": "unused variable",
+                "description": "Variables declared but not used",
                 "category": "style",
                 "severity": "low",
-                "custom_prompt": "检查是否存在声明但未使用的变量",
-                "fix_suggestion": "删除未使用的变量或使用它们",
+                "custom_prompt": "Check if a declared but unused variable exists",
+                "fix_suggestion": "Remove unused variables or use them",
             },
             {
                 "rule_code": "CQ007",
-                "name": "命名不规范",
-                "description": "变量、函数、类命名不符合规范",
+                "name": "Irregular naming",
+                "description": "The naming of variables, functions, and classes does not comply with the standards",
                 "category": "style",
                 "severity": "low",
-                "custom_prompt": "检查命名是否符合语言规范和最佳实践",
-                "fix_suggestion": "使用有意义的、符合规范的命名",
+                "custom_prompt": "Check that naming conforms to language specifications and best practices",
+                "fix_suggestion": "Use meaningful, standardized naming",
             },
             {
                 "rule_code": "CQ008",
-                "name": "注释缺失",
-                "description": "复杂逻辑缺少必要注释",
+                "name": "Annotation is missing",
+                "description": "Complex logic lacks necessary comments",
                 "category": "maintainability",
                 "severity": "low",
-                "custom_prompt": "检查复杂逻辑是否缺少必要的注释说明",
-                "fix_suggestion": "为复杂逻辑添加清晰的注释",
+                "custom_prompt": "Check whether complex logic is missing necessary comments",
+                "fix_suggestion": "Add clear comments for complex logic",
             },
         ]
     },
     {
-        "name": "性能优化规则",
-        "description": "性能问题检测规则集",
+        "name": "Performance optimization rules",
+        "description": "Performance issue detection rule set",
         "language": "all",
         "rule_type": "performance",
         "is_default": False,
@@ -475,48 +475,48 @@ SYSTEM_RULE_SETS = [
         "rules": [
             {
                 "rule_code": "PERF001",
-                "name": "N+1查询",
-                "description": "检测数据库N+1查询问题",
+                "name": "N+1Query",
+                "description": "Detection databaseN+1query question",
                 "category": "performance",
                 "severity": "high",
-                "custom_prompt": "检查是否存在N+1查询问题，在循环中执行数据库查询",
-                "fix_suggestion": "使用JOIN查询或批量查询替代循环查询",
+                "custom_prompt": "Check if existsN+1Query problem, execute database query in loop",
+                "fix_suggestion": "UseJOINQuery or batch query instead of loop query",
             },
             {
                 "rule_code": "PERF002",
-                "name": "内存泄漏",
-                "description": "检测潜在的内存泄漏",
+                "name": "memory leak",
+                "description": "Detect potential memory leaks",
                 "category": "performance",
                 "severity": "critical",
-                "custom_prompt": "检查是否存在内存泄漏：未关闭的资源、循环引用、大对象未释放",
-                "fix_suggestion": "使用try-finally或with语句确保资源释放",
+                "custom_prompt": "Check for memory leaks: unclosed resources, circular references, large objects not released",
+                "fix_suggestion": "Usetry-finallyorwithStatement ensures resource release",
             },
             {
                 "rule_code": "PERF003",
-                "name": "低效算法",
-                "description": "检测时间复杂度过高的算法",
+                "name": "Inefficient algorithm",
+                "description": "Detecting algorithms with excessive time complexity",
                 "category": "performance",
                 "severity": "medium",
-                "custom_prompt": "检查是否存在低效算法，如O(n²)可优化为O(n)或O(nlogn)",
-                "fix_suggestion": "使用更高效的算法或数据结构",
+                "custom_prompt": "Check for inefficient algorithms such asO(n)can be optimized asO(n)orO(nlogn)",
+                "fix_suggestion": "Use more efficient algorithms or data structures",
             },
             {
                 "rule_code": "PERF004",
-                "name": "不必要的对象创建",
-                "description": "在循环中创建不必要的对象",
+                "name": "Unnecessary object creation",
+                "description": "Create unnecessary objects in loop",
                 "category": "performance",
                 "severity": "medium",
-                "custom_prompt": "检查是否在循环中创建不必要的对象，应该移到循环外",
-                "fix_suggestion": "将对象创建移到循环外部，或使用对象池",
+                "custom_prompt": "Check if unnecessary objects are created in the loop and should be moved outside the loop",
+                "fix_suggestion": "Move object creation outside the loop, or use object pooling",
             },
             {
                 "rule_code": "PERF005",
-                "name": "同步阻塞",
-                "description": "检测同步阻塞操作",
+                "name": "synchronous blocking",
+                "description": "Detecting synchronous blocking operations",
                 "category": "performance",
                 "severity": "medium",
-                "custom_prompt": "检查是否存在同步阻塞操作，应该使用异步方式",
-                "fix_suggestion": "使用异步I/O或多线程处理",
+                "custom_prompt": "Check whether there is a synchronous blocking operation, an asynchronous method should be used",
+                "fix_suggestion": "Use asyncI/Oor multithreading",
             },
         ]
     },
@@ -524,9 +524,9 @@ SYSTEM_RULE_SETS = [
 
 
 async def init_system_templates(db: AsyncSession) -> None:
-    """初始化系统提示词模板"""
+    """Initialize system prompt word template"""
     for template_data in SYSTEM_PROMPT_TEMPLATES:
-        # 检查是否已存在
+        # Check if it already exists
         result = await db.execute(
             select(PromptTemplate).where(
                 PromptTemplate.name == template_data["name"],
@@ -549,15 +549,15 @@ async def init_system_templates(db: AsyncSession) -> None:
                 sort_order=template_data.get("sort_order", 0),
             )
             db.add(template)
-            logger.info(f"✓ 创建系统提示词模板: {template_data['name']}")
+            logger.info(f" Create system prompt word template: {template_data['name']}")
     
     await db.flush()
 
 
 async def init_system_rule_sets(db: AsyncSession) -> None:
-    """初始化系统审计规则集"""
+    """Initialize system audit rule set"""
     for rule_set_data in SYSTEM_RULE_SETS:
-        # 检查是否已存在
+        # Check if it already exists
         result = await db.execute(
             select(AuditRuleSet).where(
                 AuditRuleSet.name == rule_set_data["name"],
@@ -581,7 +581,7 @@ async def init_system_rule_sets(db: AsyncSession) -> None:
             db.add(rule_set)
             await db.flush()
             
-            # 创建规则
+            # Create rules
             for rule_data in rule_set_data.get("rules", []):
                 rule = AuditRule(
                     rule_set_id=rule_set.id,
@@ -598,20 +598,20 @@ async def init_system_rule_sets(db: AsyncSession) -> None:
                 )
                 db.add(rule)
             
-            logger.info(f"✓ 创建系统规则集: {rule_set_data['name']} ({len(rule_set_data.get('rules', []))} 条规则)")
+            logger.info(f" Create a system rule set: {rule_set_data['name']} ({len(rule_set_data.get('rules', []))} rules)")
     
     await db.flush()
 
 
 async def init_templates_and_rules(db: AsyncSession) -> None:
-    """初始化所有系统模板和规则"""
-    logger.info("开始初始化系统模板和规则...")
+    """Initialize all system templates and rules"""
+    logger.info("Start initializing system templates and rules...")
     
     try:
         await init_system_templates(db)
         await init_system_rule_sets(db)
         await db.commit()
-        logger.info("✓ 系统模板和规则初始化完成")
+        logger.info(" System template and rule initialization completed")
     except Exception as e:
-        logger.warning(f"初始化模板和规则时出错（可能表不存在）: {e}")
+        logger.warning(f"Error initializing templates and rules (possibly table does not exist): {e}")
         await db.rollback()
