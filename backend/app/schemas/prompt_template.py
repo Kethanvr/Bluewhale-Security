@@ -1,5 +1,5 @@
 """
-提示词模板 Schema
+prompt word template Schema
 """
 
 from typing import Optional, Dict, Any, List
@@ -8,24 +8,24 @@ from datetime import datetime
 
 
 class PromptTemplateBase(BaseModel):
-    """提示词模板基础Schema"""
-    name: str = Field(..., min_length=1, max_length=100, description="模板名称")
-    description: Optional[str] = Field(None, description="模板描述")
-    template_type: str = Field("system", description="模板类型: system/user/analysis")
-    content_zh: Optional[str] = Field(None, description="中文提示词")
-    content_en: Optional[str] = Field(None, description="英文提示词")
-    variables: Optional[Dict[str, str]] = Field(default_factory=dict, description="模板变量说明")
-    is_active: bool = Field(True, description="是否启用")
-    sort_order: int = Field(0, description="排序权重")
+    """Prompt word template basicsSchema"""
+    name: str = Field(..., min_length=1, max_length=100, description="Template name")
+    description: Optional[str] = Field(None, description="Template description")
+    template_type: str = Field("system", description="template type: system/user/analysis")
+    content_zh: Optional[str] = Field(None, description="Chinese prompt words")
+    content_en: Optional[str] = Field(None, description="English prompt words")
+    variables: Optional[Dict[str, str]] = Field(default_factory=dict, description="Template variable description")
+    is_active: bool = Field(True, description="Whether to enable")
+    sort_order: int = Field(0, description="Sorting weight")
 
 
 class PromptTemplateCreate(PromptTemplateBase):
-    """创建提示词模板"""
+    """Create prompt word template"""
     pass
 
 
 class PromptTemplateUpdate(BaseModel):
-    """更新提示词模板"""
+    """Update prompt word template"""
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = None
     template_type: Optional[str] = None
@@ -38,7 +38,7 @@ class PromptTemplateUpdate(BaseModel):
 
 
 class PromptTemplateResponse(PromptTemplateBase):
-    """提示词模板响应"""
+    """prompt word template response"""
     id: str
     is_default: bool = False
     is_system: bool = False
@@ -51,21 +51,21 @@ class PromptTemplateResponse(PromptTemplateBase):
 
 
 class PromptTemplateListResponse(BaseModel):
-    """提示词模板列表响应"""
+    """Prompt word template list response"""
     items: List[PromptTemplateResponse]
     total: int
 
 
 class PromptTestRequest(BaseModel):
-    """提示词测试请求"""
-    content: str = Field(..., description="提示词内容")
-    language: str = Field("python", description="编程语言")
-    code: str = Field(..., description="测试代码")
-    output_language: str = Field("zh", description="输出语言: zh/en")
+    """prompt word test request"""
+    content: str = Field(..., description="Prompt word content")
+    language: str = Field("python", description="programming language")
+    code: str = Field(..., description="test code")
+    output_language: str = Field("zh", description="Output language: zh/en")
 
 
 class PromptTestResponse(BaseModel):
-    """提示词测试响应"""
+    """prompt word test response"""
     success: bool
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
