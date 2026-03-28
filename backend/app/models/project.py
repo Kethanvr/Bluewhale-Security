@@ -11,10 +11,10 @@ class Project(Base):
     name = Column(String, index=True, nullable=False)
     description = Column(Text, nullable=True)
     
-    # 项目来源类型: 'repository' (远程仓库) 或 'zip' (ZIP上传)
+    # Project source type: 'repository' (Remote warehouse) or 'zip' (ZIPupload)
     source_type = Column(String(20), default="repository", nullable=False)
     
-    # 仓库相关字段 (仅 source_type='repository' 时使用)
+    # Warehouse related fields (only source_type='repository' used when)
     repository_url = Column(String, nullable=True)
     repository_type = Column(String, default="other")  # github, gitlab, gitea, other
     default_branch = Column(String, default="main")
