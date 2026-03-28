@@ -1,5 +1,5 @@
 """
-DeepAudit Agent 审计任务 API
+BlueWhale Agent 审计任务 API
 基于 LangGraph 的 Agent 审计
 """
 
@@ -1441,8 +1441,8 @@ async def create_agent_task(
     request: AgentTaskCreate,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     创建并启动 Agent 审计任务
     """
@@ -1491,8 +1491,8 @@ async def list_agent_tasks(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取 Agent 任务列表
     """
@@ -1531,8 +1531,8 @@ async def list_agent_tasks(
 async def get_agent_task(
     task_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取 Agent 任务详情
     """
@@ -1628,8 +1628,8 @@ async def get_agent_task(
 async def cancel_agent_task(
     task_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     取消 Agent 任务
     """
@@ -1684,8 +1684,8 @@ async def stream_agent_events(
     task_id: str,
     after_sequence: int = Query(0, ge=0, description="从哪个序号之后开始"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ):
+    current_user = deps.get_current_user()
     """
     获取 Agent 事件流 (SSE)
     """
@@ -1775,8 +1775,8 @@ async def stream_agent_with_thinking(
     include_tool_calls: bool = Query(True, description="是否包含工具调用详情"),
     after_sequence: int = Query(0, ge=0, description="从哪个序号之后开始"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ):
+    current_user = deps.get_current_user()
     """
     增强版事件流 (SSE)
     
@@ -1966,8 +1966,8 @@ async def list_agent_events(
     after_sequence: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取 Agent 事件列表
     """
@@ -2006,8 +2006,8 @@ async def list_agent_findings(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取 Agent 发现列表
     """
@@ -2053,8 +2053,8 @@ async def list_agent_findings(
 async def get_task_summary(
     task_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取任务摘要
     """
@@ -2121,8 +2121,8 @@ async def update_finding_status(
     finding_id: str,
     body: dict,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     更新发现状态
     """
@@ -2801,8 +2801,8 @@ class AgentTreeResponse(BaseModel):
 async def get_agent_tree(
     task_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取任务的 Agent 树结构
     
@@ -2990,8 +2990,8 @@ async def list_checkpoints(
     agent_id: Optional[str] = None,
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取任务的检查点列表
     
@@ -3044,8 +3044,8 @@ async def get_checkpoint_detail(
     task_id: str,
     checkpoint_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取检查点详情
     
@@ -3100,8 +3100,8 @@ async def generate_audit_report(
     task_id: str,
     format: str = Query("markdown", regex="^(markdown|json)$"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ):
+    current_user = deps.get_current_user()
     """
     生成审计报告
     
@@ -3220,7 +3220,7 @@ async def generate_audit_report(
     md_lines = []
 
     # Header
-    md_lines.append("# DeepAudit 安全审计报告")
+    md_lines.append("# BlueWhale 安全审计报告")
     md_lines.append("")
     md_lines.append("---")
     md_lines.append("")
@@ -3459,7 +3459,7 @@ async def generate_audit_report(
     # Footer
     md_lines.append("---")
     md_lines.append("")
-    md_lines.append("*本报告由 DeepAudit - AI 驱动的安全分析系统生成*")
+    md_lines.append("*本报告由 BlueWhale - AI 驱动的安全分析系统生成*")
     md_lines.append("")
     content = "\n".join(md_lines)
     
