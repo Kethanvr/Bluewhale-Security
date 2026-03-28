@@ -34,9 +34,9 @@ async def login(
     user = result.scalars().first()
     
     if not user or not security.verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=400, detail="邮箱或密码错误")
+        raise HTTPException(status_code=400, detail="Wrong email or password")
     elif not user.is_active:
-        raise HTTPException(status_code=400, detail="用户已被禁用")
+        raise HTTPException(status_code=400, detail="User has been disabled")
         
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return {
@@ -61,7 +61,7 @@ async def register(
     if existing_user:
         raise HTTPException(
             status_code=400,
-            detail="该邮箱已被注册",
+            detail="This email address has been registered",
         )
     
     # Check if this is the first user (make them admin)
