@@ -1,11 +1,11 @@
 """
-Agent Prompts 模块
+Agent Prompts module
 
-提供专业化的系统提示词模板，参考业界最佳实践设计。
-支持：
-- 漏洞类型特定知识模块
-- 动态模块加载
-- 代码审计最佳实践
+Provide professional system prompt word templates, designed with reference to industry best practices.
+Support:
+- Vulnerability Type Specific Knowledge Module
+- Dynamic module loading
+- Code audit best practices
 """
 
 from pathlib import Path
@@ -14,7 +14,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# 模块目录
+# module directory
 PROMPTS_DIR = Path(__file__).parent
 VULNERABILITIES_DIR = PROMPTS_DIR / "vulnerabilities"
 FRAMEWORKS_DIR = PROMPTS_DIR / "frameworks"
@@ -22,14 +22,14 @@ FRAMEWORKS_DIR = PROMPTS_DIR / "frameworks"
 
 def get_available_prompt_modules() -> Dict[str, List[str]]:
     """
-    获取所有可用的提示词模块
+    Get all available prompt word modules
     
     Returns:
-        按类别组织的模块字典 {category: [module_names]}
+        Dictionary of modules organized by categories {category: [module_names]}
     """
     available_modules = {}
     
-    # 扫描各类别目录
+    # Scan categories of directories
     for category_dir in [VULNERABILITIES_DIR, FRAMEWORKS_DIR]:
         if not category_dir.exists():
             continue
@@ -37,7 +37,7 @@ def get_available_prompt_modules() -> Dict[str, List[str]]:
         category_name = category_dir.name
         modules = []
         
-        # 扫描 .jinja 或 .py 文件
+        # Scan .jinja or .py File
         for file_path in category_dir.glob("*.jinja"):
             module_name = file_path.stem
             if not module_name.startswith("_"):
@@ -55,7 +55,7 @@ def get_available_prompt_modules() -> Dict[str, List[str]]:
 
 
 def get_all_module_names() -> Set[str]:
-    """获取所有模块名称"""
+    """Get all module names"""
     all_modules = set()
     for category_modules in get_available_prompt_modules().values():
         all_modules.update(category_modules)
@@ -64,10 +64,10 @@ def get_all_module_names() -> Set[str]:
 
 def validate_module_names(module_names: List[str]) -> Dict[str, List[str]]:
     """
-    验证模块名称是否有效
+    Verify module name is valid
     
     Args:
-        module_names: 要验证的模块名称列表
+        module_names: List of module names to verify
         
     Returns:
         {"valid": [...], "invalid": [...]}
@@ -80,7 +80,7 @@ def validate_module_names(module_names: List[str]) -> Dict[str, List[str]]:
         if module_name in available_modules:
             valid_modules.append(module_name)
         else:
-            # 尝试模糊匹配
+            # Try fuzzy matching
             matched = False
             for am in available_modules:
                 if module_name.lower() in am.lower() or am.lower() in module_name.lower():
@@ -94,7 +94,7 @@ def validate_module_names(module_names: List[str]) -> Dict[str, List[str]]:
 
 
 def generate_modules_description() -> str:
-    """生成模块描述文本（用于工具参数说明）"""
+    """Generate module description text (for tool parameter description)"""
     available_modules = get_available_prompt_modules()
     
     if not available_modules:
@@ -107,38 +107,38 @@ def generate_modules_description() -> str:
     sorted_modules = sorted(all_module_names)
     modules_str = ", ".join(sorted_modules[:15])
     if len(sorted_modules) > 15:
-        modules_str += f"... (共{len(sorted_modules)}个)"
+        modules_str += f"... (total{len(sorted_modules)}a)"
     
     return (
-        f"可用的知识模块 (最多5个): {modules_str}. "
-        f"示例: sql_injection, xss 用于特定漏洞类型分析"
+        f"Available knowledge modules (most5a): {modules_str}. "
+        f"Example: sql_injection, xss For analysis of specific vulnerability types"
     )
 
 
 def load_prompt_module(module_name: str) -> Optional[str]:
     """
-    加载单个提示词模块
+    Load a single prompt word module
     
     Args:
-        module_name: 模块名称
+        module_name: module name
         
     Returns:
-        模块内容（如果存在）
+        Module contents (if present)
     """
     available_modules = get_available_prompt_modules()
     
-    # 查找模块路径
+    # Find module path
     module_path = None
     
     for category, modules in available_modules.items():
         if module_name in modules:
-            # 优先查找 jinja 文件
+            # Prioritize search jinja File
             jinja_path = PROMPTS_DIR / category / f"{module_name}.jinja"
             if jinja_path.exists():
                 module_path = jinja_path
                 break
             
-            # 备选 py 文件
+            # alternative py File
             py_path = PROMPTS_DIR / category / f"{module_name}.py"
             if py_path.exists():
                 module_path = py_path
@@ -159,13 +159,13 @@ def load_prompt_module(module_name: str) -> Optional[str]:
 
 def load_prompt_modules(module_names: List[str]) -> Dict[str, str]:
     """
-    批量加载提示词模块
+    Batch loading prompt word module
     
     Args:
-        module_names: 模块名称列表
+        module_names: module name list
         
     Returns:
-        模块名称到内容的映射
+        Module name to content mapping
     """
     result = {}
     for name in module_names:
@@ -180,14 +180,14 @@ def build_specialized_prompt(
     module_names: List[str],
 ) -> str:
     """
-    构建包含专业知识模块的提示词
+    Construct prompt words containing professional knowledge modules
     
     Args:
-        base_prompt: 基础提示词
-        module_names: 要加载的模块名称
+        base_prompt: Basic prompt words
+        module_names: The name of the module to load
         
     Returns:
-        增强后的提示词
+        Enhanced prompt words
     """
     if not module_names:
         return base_prompt
@@ -206,17 +206,17 @@ def build_specialized_prompt(
     return f"""{base_prompt}
 
 <specialized_knowledge>
-以下是你加载的专业知识模块，请在执行任务时参考这些知识：
+The following are the expertise modules you have loaded. Please refer to this knowledge when performing tasks:
 
 {knowledge_text}
 </specialized_knowledge>
 """
 
 
-# 导入系统提示词
+# Import system prompt words
 from .system_prompts import (
     CORE_SECURITY_PRINCIPLES,
-    FILE_VALIDATION_RULES,  # 🔥 v2.1
+    FILE_VALIDATION_RULES,  #  v2.1
     VULNERABILITY_PRIORITIES,
     TOOL_USAGE_GUIDE,
     MULTI_AGENT_RULES,
@@ -225,7 +225,7 @@ from .system_prompts import (
 
 
 __all__ = [
-    # 模块管理
+    # Module management
     "get_available_prompt_modules",
     "get_all_module_names",
     "validate_module_names",
@@ -233,9 +233,9 @@ __all__ = [
     "load_prompt_module",
     "load_prompt_modules",
     "build_specialized_prompt",
-    # 系统提示词
+    # System prompt word
     "CORE_SECURITY_PRINCIPLES",
-    "FILE_VALIDATION_RULES",  # 🔥 v2.1
+    "FILE_VALIDATION_RULES",  #  v2.1
     "VULNERABILITY_PRIORITIES",
     "TOOL_USAGE_GUIDE",
     "MULTI_AGENT_RULES",
