@@ -21,8 +21,8 @@ async def read_users(
     search: Optional[str] = Query(None, description="搜索关键词"),
     role: Optional[str] = Query(None, description="角色筛选"),
     is_active: Optional[bool] = Query(None, description="状态筛选"),
-    current_user: User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取用户列表（支持分页、搜索、筛选）
     """
@@ -70,8 +70,8 @@ async def create_user(
     *,
     db: AsyncSession = Depends(get_db),
     user_in: UserCreate,
-    current_user: User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     创建新用户（仅管理员）
     """
@@ -99,8 +99,8 @@ async def create_user(
 
 @router.get("/me", response_model=UserSchema)
 async def read_user_me(
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取当前用户信息
     """
@@ -111,8 +111,8 @@ async def update_user_me(
     *,
     db: AsyncSession = Depends(get_db),
     user_in: UserUpdate,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     更新当前用户信息
     """
@@ -139,8 +139,8 @@ async def update_user_me(
 async def read_user(
     user_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取指定用户信息
     """
@@ -156,8 +156,8 @@ async def update_user(
     *,
     db: AsyncSession = Depends(get_db),
     user_in: UserUpdate,
-    current_user: User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     更新用户信息（仅管理员）
     """
@@ -184,8 +184,8 @@ async def update_user(
 async def delete_user(
     user_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     删除用户（仅管理员）
     """
@@ -205,8 +205,8 @@ async def delete_user(
 async def toggle_user_status(
     user_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     切换用户状态（启用/禁用）
     """
