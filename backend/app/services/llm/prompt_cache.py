@@ -1,18 +1,18 @@
 """
-Prompt Caching 模块
+Prompt Caching module
 
-为支持缓存的 LLM（如 Anthropic Claude）提供 Prompt 缓存功能。
-通过在系统提示词和早期对话中添加缓存标记，减少重复处理，
-显著降低 Token 消耗和响应延迟。
+To support caching LLM(such as Anthropic Claude) provided Prompt Caching function.
+Reduce duplication of processing by adding cache tags to system prompts and early conversations,
+significantly reduced Token Consumption and response latency.
 
-支持的 LLM:
+supported LLM:
 - Anthropic Claude (claude-3-5-sonnet, claude-3-opus, claude-3-haiku)
-- OpenAI (部分模型支持)
+- OpenAI (Partial model support)
 
-缓存策略:
-- 短对话（<10轮）: 仅缓存系统提示词
-- 中等对话（10-30轮）: 缓存系统提示词 + 前5轮对话
-- 长对话（>30轮）: 多个缓存点，动态调整
+caching strategy:
+- short conversation (<10wheel): Only cache system prompt words
+- Medium dialogue (10-30wheel): Search related knowledge + before5Security error: Path out of bounds
+- long conversation (>30wheel): Multiple cache points, dynamic adjustment
 """
 
 import logging
@@ -26,31 +26,31 @@ logger = logging.getLogger(__name__)
 
 
 class CacheStrategy(str, Enum):
-    """缓存策略"""
-    NONE = "none"                    # 不缓存
-    SYSTEM_ONLY = "system_only"      # 仅缓存系统提示词
-    SYSTEM_AND_EARLY = "system_early"  # 缓存系统提示词和早期对话
-    MULTI_POINT = "multi_point"      # 多缓存点
+    """caching strategy"""
+    NONE = "none"                    # Do not cache
+    SYSTEM_ONLY = "system_only"      # Only cache system prompt words
+    SYSTEM_AND_EARLY = "system_early"  # Caching system prompt words and early dialogue
+    MULTI_POINT = "multi_point"      # Multiple cache points
 
 
 @dataclass
 class CacheConfig:
-    """缓存配置"""
+    """Cache configuration"""
     enabled: bool = True
     strategy: CacheStrategy = CacheStrategy.SYSTEM_AND_EARLY
     
-    # 缓存阈值
-    min_system_prompt_tokens: int = 1000  # 系统提示词最小 token 数才启用缓存
-    early_messages_count: int = 5         # 早期对话缓存的消息数
+    # cache threshold
+    min_system_prompt_tokens: int = 1000  # System prompt word minimum token Enable caching
+    early_messages_count: int = 5         # Number of cached messages from earlier conversations
     
-    # 多缓存点配置
-    multi_point_interval: int = 10        # 多缓存点间隔（消息数）
-    max_cache_points: int = 4             # 最大缓存点数量
+    # Multiple cache point configuration
+    multi_point_interval: int = 10        # Multi-cache point interval (number of messages)
+    max_cache_points: int = 4             # Maximum number of cache points
 
 
 @dataclass
 class CacheStats:
-    """缓存统计"""
+    """cache statistics"""
     cache_hits: int = 0
     cache_misses: int = 0
     cached_tokens: int = 0
@@ -68,16 +68,16 @@ class CacheStats:
 
 class PromptCacheManager:
     """
-    Prompt 缓存管理器
+    Prompt cache manager
     
-    负责:
-    1. 检测 LLM 是否支持缓存
-    2. 根据对话长度选择缓存策略
-    3. 为消息添加缓存标记
-    4. 统计缓存效果
+    responsible:
+    1. Detection LLM Whether to support caching
+    2. Choose caching strategy based on conversation length
+    3. Add cache tag to message
+    4. Statistics caching effect
     """
     
-    # 支持缓存的模型
+    # Cached models
     CACHEABLE_MODELS = {
         # Anthropic Claude
         "claude-3-5-sonnet": True,
@@ -88,13 +88,13 @@ class PromptCacheManager:
         "claude-3-haiku-20240307": True,
         "claude-3-sonnet": True,
         "claude-3-sonnet-20240229": True,
-        # OpenAI (部分支持)
-        "gpt-4-turbo": False,  # 暂不支持
+        # OpenAI (Partially supported)
+        "gpt-4-turbo": False,  # Not supported yet
         "gpt-4o": False,
         "gpt-4o-mini": False,
     }
     
-    # Anthropic 缓存标记
+    # Anthropic cache tag
     ANTHROPIC_CACHE_CONTROL = {"type": "ephemeral"}
     
     def __init__(self, config: Optional[CacheConfig] = None):
@@ -104,21 +104,21 @@ class PromptCacheManager:
     
     def supports_caching(self, model: str, provider: str) -> bool:
         """
-        检查模型是否支持缓存
+        Check if the model supports caching
         
         Args:
-            model: 模型名称
-            provider: 提供商名称
+            model: Model name
+            provider: Provider name
             
         Returns:
-            是否支持缓存
+            Whether to support caching
         """
         if not self.config.enabled:
             return False
         
-        # Anthropic Claude 支持缓存
+        # Anthropic Claude Support caching
         if provider.lower() in ["anthropic", "claude"]:
-            # 检查模型名称
+            # Check model name
             for cacheable_model in self.CACHEABLE_MODELS:
                 if cacheable_model in model.lower():
                     return self.CACHEABLE_MODELS.get(cacheable_model, False)
@@ -131,33 +131,33 @@ class PromptCacheManager:
         system_prompt_tokens: int = 0,
     ) -> CacheStrategy:
         """
-        根据对话状态确定缓存策略
+        Determine caching strategy based on conversation state
         
         Args:
-            messages: 消息列表
-            system_prompt_tokens: 系统提示词的 token 数
+            messages: Message list
+            system_prompt_tokens: system prompt word token number
             
         Returns:
-            缓存策略
+            caching strategy
         """
         if not self.config.enabled:
             return CacheStrategy.NONE
         
-        # 系统提示词太短，不值得缓存
+        # System prompt word is too short and not worth caching
         if system_prompt_tokens < self.config.min_system_prompt_tokens:
             return CacheStrategy.NONE
         
         message_count = len(messages)
         
-        # 短对话：仅缓存系统提示词
+        # Short dialogue: only cache system prompt words
         if message_count < 10:
             return CacheStrategy.SYSTEM_ONLY
         
-        # 中等对话：缓存系统提示词和早期对话
+        # Medium dialogue: Caching system prompt words and early dialogue
         if message_count < 30:
             return CacheStrategy.SYSTEM_AND_EARLY
         
-        # 长对话：多缓存点
+        # Long conversations: multiple cache points
         return CacheStrategy.MULTI_POINT
     
     def add_cache_markers_anthropic(
@@ -166,18 +166,18 @@ class PromptCacheManager:
         strategy: CacheStrategy,
     ) -> List[Dict[str, Any]]:
         """
-        为 Anthropic Claude 消息添加缓存标记
+        for Anthropic Claude Add cache tag to message
         
-        Anthropic 的缓存格式:
-        - 在 content 中使用 cache_control 字段
-        - 支持 text 类型的 content block
+        Anthropic cache format:
+        - in content used in cache_control Field
+        - support text type content block
         
         Args:
-            messages: 原始消息列表
-            strategy: 缓存策略
+            messages: Original message list
+            strategy: caching strategy
             
         Returns:
-            添加了缓存标记的消息列表
+            List of messages with cache tag added
         """
         if strategy == CacheStrategy.NONE:
             return messages
@@ -187,18 +187,18 @@ class PromptCacheManager:
         for i, msg in enumerate(messages):
             new_msg = msg.copy()
             
-            # 系统提示词缓存
+            # System prompt word cache
             if msg.get("role") == "system":
                 new_msg = self._add_cache_to_message(new_msg)
                 cached_messages.append(new_msg)
                 continue
             
-            # 早期对话缓存
+            # Early conversation caching
             if strategy in [CacheStrategy.SYSTEM_AND_EARLY, CacheStrategy.MULTI_POINT]:
                 if i <= self.config.early_messages_count:
                     new_msg = self._add_cache_to_message(new_msg)
             
-            # 多缓存点
+            # Multiple cache points
             if strategy == CacheStrategy.MULTI_POINT:
                 if i > 0 and i % self.config.multi_point_interval == 0:
                     cache_point_count = i // self.config.multi_point_interval
@@ -211,17 +211,17 @@ class PromptCacheManager:
     
     def _add_cache_to_message(self, msg: Dict[str, Any]) -> Dict[str, Any]:
         """
-        为单条消息添加缓存标记
+        Add a cache tag to a single message
         
         Args:
-            msg: 原始消息
+            msg: original message
             
         Returns:
-            添加了缓存标记的消息
+            Messages with cache tag added
         """
         content = msg.get("content", "")
         
-        # 如果 content 是字符串，转换为 content block 格式
+        # if content is a string, converted to content block Try a smaller scope of operations
         if isinstance(content, str):
             msg["content"] = [
                 {
@@ -231,7 +231,7 @@ class PromptCacheManager:
                 }
             ]
         elif isinstance(content, list):
-            # 已经是 content block 格式，为最后一个 block 添加缓存
+            # Already content block Format, for the last block Add cache
             if content:
                 last_block = content[-1]
                 if isinstance(last_block, dict):
@@ -247,16 +247,16 @@ class PromptCacheManager:
         system_prompt_tokens: int = 0,
     ) -> Tuple[List[Dict[str, Any]], bool]:
         """
-        处理消息，添加缓存标记
+        Process messages and add cache tags
         
         Args:
-            messages: 原始消息列表
-            model: 模型名称
-            provider: 提供商名称
-            system_prompt_tokens: 系统提示词 token 数
+            messages: Original message list
+            model: Model name
+            provider: Provider name
+            system_prompt_tokens: System prompt word token number
             
         Returns:
-            (处理后的消息列表, 是否启用了缓存)
+            (Processed message list, Whether caching is enabled)
         """
         if not self.supports_caching(model, provider):
             return messages, False
@@ -266,7 +266,7 @@ class PromptCacheManager:
         if strategy == CacheStrategy.NONE:
             return messages, False
         
-        # 根据提供商选择缓存方法
+        # Choose caching method based on provider
         if provider.lower() in ["anthropic", "claude"]:
             cached_messages = self.add_cache_markers_anthropic(messages, strategy)
             logger.debug(f"Applied {strategy.value} caching strategy for Anthropic")
@@ -281,12 +281,12 @@ class PromptCacheManager:
         total_input_tokens: int = 0,
     ):
         """
-        更新缓存统计
+        Update cache statistics
         
         Args:
-            cache_creation_input_tokens: 缓存创建的 token 数
-            cache_read_input_tokens: 缓存读取的 token 数
-            total_input_tokens: 总输入 token 数
+            cache_creation_input_tokens: Cache created token number
+            cache_read_input_tokens: Cache read token number
+            total_input_tokens: total input token number
         """
         if cache_read_input_tokens > 0:
             self.stats.cache_hits += 1
@@ -297,7 +297,7 @@ class PromptCacheManager:
         self.stats.total_tokens += total_input_tokens
     
     def get_stats_summary(self) -> Dict[str, Any]:
-        """获取缓存统计摘要"""
+        """Get cache statistics summary"""
         return {
             "cache_hits": self.stats.cache_hits,
             "cache_misses": self.stats.cache_misses,
@@ -308,21 +308,21 @@ class PromptCacheManager:
         }
 
 
-# 全局缓存管理器实例
+# Global cache manager instance
 prompt_cache_manager = PromptCacheManager()
 
 
 def estimate_tokens(text: str, model: str = "gpt-4") -> int:
     """
-    估算文本的 token 数量
+    Estimated text token Quantity
 
-    使用TokenEstimator进行精确计数（tiktoken）或改进的启发式估算。
+    UseTokenEstimatorMake an accurate count (tiktoken) or improved heuristic estimation.
 
     Args:
-        text: 文本内容
-        model: 模型名称
+        text: text content
+        model: Model name
 
     Returns:
-        Token数量
+        TokenQuantity
     """
     return TokenEstimator.count_tokens(text, model)
