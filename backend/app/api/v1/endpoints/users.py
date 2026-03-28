@@ -18,18 +18,18 @@ async def read_users(
     db: AsyncSession = Depends(get_db),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    search: Optional[str] = Query(None, description="搜索关键词"),
-    role: Optional[str] = Query(None, description="角色筛选"),
-    is_active: Optional[bool] = Query(None, description="状态筛选"),
+    search: Optional[str] = Query(None, description="Search keywords"),
+    role: Optional[str] = Query(None, description="Role filtering"),
+    is_active: Optional[bool] = Query(None, description="status filter"),
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取用户列表（支持分页、搜索、筛选）
+    Get user list (supports paging, search, filtering)
     """
     query = select(User)
     count_query = select(func.count(User.id))
     
-    # 搜索条件
+    # Search criteria
     if search:
         search_filter = or_(
             User.email.ilike(f"%{search}%"),
@@ -39,21 +39,21 @@ async def read_users(
         query = query.where(search_filter)
         count_query = count_query.where(search_filter)
     
-    # 角色筛选
+    # Role filtering
     if role:
         query = query.where(User.role == role)
         count_query = count_query.where(User.role == role)
     
-    # 状态筛选
+    # status filter
     if is_active is not None:
         query = query.where(User.is_active == is_active)
         count_query = count_query.where(User.is_active == is_active)
     
-    # 获取总数
+    # Get total
     total_result = await db.execute(count_query)
     total = total_result.scalar()
     
-    # 分页查询
+    # Page query
     query = query.order_by(User.created_at.desc()).offset(skip).limit(limit)
     result = await db.execute(query)
     users = result.scalars().all()
@@ -73,14 +73,14 @@ async def create_user(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    创建新用户（仅管理员）
+    Create new user (admin only)
     """
     result = await db.execute(select(User).where(User.email == user_in.email))
     user = result.scalars().first()
     if user:
         raise HTTPException(
             status_code=400,
-            detail="该邮箱已被注册",
+            detail="This email address has been registered",
         )
     
     db_user = User(
@@ -102,7 +102,7 @@ async def read_user_me(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取当前用户信息
+    Get current user information
     """
     return current_user
 
@@ -114,16 +114,16 @@ async def update_user_me(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    更新当前用户信息
+    Update current user information
     """
     update_data = user_in.model_dump(exclude_unset=True)
     
-    # 普通用户不能修改自己的角色和超级管理员状态
+    # Ordinary users cannot modify their roles and super administrator status
     update_data.pop('role', None)
     update_data.pop('is_superuser', None)
     update_data.pop('is_active', None)
     
-    # 如果更新密码
+    # If you update your password
     if 'password' in update_data and update_data['password']:
         update_data['hashed_password'] = security.get_password_hash(update_data['password'])
     update_data.pop('password', None)
@@ -142,12 +142,12 @@ async def read_user(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取指定用户信息
+    Get specified user information
     """
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if not user:
-        raise HTTPException(status_code=404, detail="用户不存在")
+        raise HTTPException(status_code=404, detail="User does not exist")
     return user
 
 @router.put("/{user_id}", response_model=UserSchema)
@@ -159,16 +159,16 @@ async def update_user(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    更新用户信息（仅管理员）
+    Update user information (administrators only)
     """
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if not user:
-        raise HTTPException(status_code=404, detail="用户不存在")
+        raise HTTPException(status_code=404, detail="User does not exist")
     
     update_data = user_in.model_dump(exclude_unset=True)
     
-    # 如果更新密码
+    # If you update your password
     if 'password' in update_data and update_data['password']:
         update_data['hashed_password'] = security.get_password_hash(update_data['password'])
     update_data.pop('password', None)
@@ -187,19 +187,19 @@ async def delete_user(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    删除用户（仅管理员）
+    Delete user (administrators only)
     """
     if user_id == current_user.id:
-        raise HTTPException(status_code=400, detail="不能删除自己的账户")
+        raise HTTPException(status_code=400, detail="Cannot delete own account")
     
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if not user:
-        raise HTTPException(status_code=404, detail="用户不存在")
+        raise HTTPException(status_code=404, detail="User does not exist")
     
     await db.delete(user)
     await db.commit()
-    return {"message": "用户已删除"}
+    return {"message": "User has been deleted"}
 
 @router.post("/{user_id}/toggle-status", response_model=UserSchema)
 async def toggle_user_status(
@@ -208,15 +208,15 @@ async def toggle_user_status(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    切换用户状态（启用/禁用）
+    Switch user status (enable/disabled)
     """
     if user_id == current_user.id:
-        raise HTTPException(status_code=400, detail="不能禁用自己的账户")
+        raise HTTPException(status_code=400, detail="You cannot disable your own account")
     
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if not user:
-        raise HTTPException(status_code=404, detail="用户不存在")
+        raise HTTPException(status_code=404, detail="User does not exist")
     
     user.is_active = not user.is_active
     await db.commit()
