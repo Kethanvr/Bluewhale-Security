@@ -30,15 +30,15 @@ async def get_user_llm_config():
         user_config = result.scalars().first()
         
         if not user_config:
-            logger.error("❌ No user config found in database!")
+            logger.error(" No user config found in database!")
             return None
             
-        logger.info(f"✅ Loaded config for user_id: {user_config.user_id}")
+        logger.info(f" Loaded config for user_id: {user_config.user_id}")
         
         import json
         raw_config = user_config.llm_config
         llm_data = json.loads(raw_config) if raw_config else {}
-        logger.info(f"📂 Loaded LLM config keys: {list(llm_data.keys())}")
+        logger.info(f" Loaded LLM config keys: {list(llm_data.keys())}")
         
         # Try to find keys regardless of naming convention (camelCase vs snake_case)
         api_key = llm_data.get("api_key") or llm_data.get("llmApiKey") or llm_data.get("apiKey")
@@ -54,7 +54,7 @@ async def get_user_llm_config():
         }
 
 async def run_verification_test():
-    print("\n🚀 Starting Verification Agent Sandbox Test (Standalone Mode)\n")
+    print("\n Starting Verification Agent Sandbox Test (Standalone Mode)\n")
     
     llm_config = await get_user_llm_config()
     if not llm_config:
@@ -85,10 +85,10 @@ async def run_verification_test():
     if llm_config.get("api_key"):
         settings.LLM_API_KEY = llm_config["api_key"]
 
-    print(f"🔧 Configured LLM: {llm_config.get('provider')} / {llm_config.get('model')}")
+    print(f" Configured LLM: {llm_config.get('provider')} / {llm_config.get('model')}")
 
     # 3. Initialize Sandbox Tools
-    print("📦 Initializing Sandbox Tools...")
+    print(" Initializing Sandbox Tools...")
     try:
         sandbox_config = SandboxConfig(
             image=settings.SANDBOX_IMAGE,
@@ -101,9 +101,9 @@ async def run_verification_test():
         # Pre-check docker
         await sandbox_manager.initialize()
         if sandbox_manager.is_available:
-            print("✅ Docker Sandbox is AVAILABLE")
+            print(" Docker Sandbox is AVAILABLE")
         else:
-            print("⚠️ Docker Sandbox is UNAVAILABLE (Tools will return error messages)")
+            print(" Docker Sandbox is UNAVAILABLE (Tools will return error messages)")
             
         tools = {
             "sandbox_exec": SandboxTool(sandbox_manager),
@@ -111,7 +111,7 @@ async def run_verification_test():
             "verify_vulnerability": VulnerabilityVerifyTool(sandbox_manager)
         }
     except Exception as e:
-        print(f"❌ Failed to init sandbox: {e}")
+        print(f" Failed to init sandbox: {e}")
         return
 
     # 4. Initialize Verification Agent
@@ -143,14 +143,14 @@ async def run_verification_test():
         "task": "Verify this critical command injection vulnerability using sandbox tools.",
     }
     
-    print("\n🎯 Starting Verification Task...")
+    print("\n Starting Verification Task...")
     print(f"Input: {json.dumps(input_data, indent=2, ensure_ascii=False)}")
     print("-" * 50)
 
     # 6. Run Agent
     try:
         result = await agent.run(input_data)
-        print("\n✅ Verification Completed!")
+        print("\n Verification Completed!")
         print("-" * 50)
         if hasattr(result, "model_dump"):
             print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
@@ -160,18 +160,18 @@ async def run_verification_test():
             print(str(result))
         
         stats = agent.get_stats()
-        print(f"\n📊 Stats: Tool Calls={stats['tool_calls']}, Tokens={stats['tokens_used']}")
+        print(f"\n Stats: Tool Calls={stats['tool_calls']}, Tokens={stats['tokens_used']}")
         if stats.get("tool_calls", 0) == 0:
-            print("\n⚠️ LLM 未调用任何工具，直接通过 VerificationAgent.execute_tool 测试 sandbox_exec...")
+            print("\n LLM No tools are called, just pass VerificationAgent.execute_tool test sandbox_exec...")
             observation = await agent.execute_tool(
                 "sandbox_exec",
                 {"command": "echo sandbox_test", "timeout": 10}
             )
-            print("\n🔍 Direct sandbox_exec result:")
+            print("\n Direct sandbox_exec result:")
             print(observation)
         
     except Exception as e:
-        print(f"\n❌ Execution Failed: {e}")
+        print(f"\n Execution Failed: {e}")
         import traceback
         traceback.print_exc()
 
