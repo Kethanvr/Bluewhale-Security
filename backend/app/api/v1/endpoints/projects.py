@@ -88,8 +88,8 @@ async def create_project(
     *,
     db: AsyncSession = Depends(get_db),
     project_in: ProjectCreate,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Create new project.
     """
@@ -118,8 +118,8 @@ async def read_projects(
     skip: int = 0,
     limit: int = 100,
     include_deleted: bool = False,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Retrieve projects for current user.
     """
@@ -135,8 +135,8 @@ async def read_projects(
 @router.get("/deleted", response_model=List[ProjectResponse])
 async def read_deleted_projects(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Retrieve deleted (soft-deleted) projects for current user.
     """
@@ -152,8 +152,8 @@ async def read_deleted_projects(
 @router.get("/stats", response_model=StatsResponse)
 async def get_stats(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get statistics for current user.
     """
@@ -223,8 +223,8 @@ async def get_stats(
 async def read_project(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get project by ID.
     """
@@ -249,8 +249,8 @@ async def update_project(
     *,
     db: AsyncSession = Depends(get_db),
     project_in: ProjectUpdate,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Update project.
     """
@@ -280,8 +280,8 @@ async def update_project(
 async def delete_project(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Soft delete project.
     """
@@ -303,8 +303,8 @@ async def delete_project(
 async def restore_project(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Restore soft-deleted project.
     """
@@ -326,8 +326,8 @@ async def restore_project(
 async def permanently_delete_project(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Permanently delete project.
     """
@@ -359,8 +359,8 @@ async def get_project_files(
     branch: Optional[str] = None,
     exclude_patterns: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get list of files in the project.
     可选参数:
@@ -499,8 +499,8 @@ async def scan_project(
     background_tasks: BackgroundTasks,
     scan_request: Optional[ScanRequest] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Start a scan task.
     """
@@ -584,8 +584,8 @@ class ZipFileMetaResponse(BaseModel):
 async def get_project_zip_info(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取项目ZIP文件信息
     """
@@ -616,8 +616,8 @@ async def upload_project_zip(
     id: str,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     上传或更新项目ZIP文件
     """
@@ -669,8 +669,8 @@ async def upload_project_zip(
 async def delete_project_zip_file(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     删除项目ZIP文件
     """
@@ -696,8 +696,8 @@ async def delete_project_zip_file(
 async def get_project_branches(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取项目仓库的分支列表
     """
