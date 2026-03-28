@@ -1,5 +1,5 @@
 """
-提示词模板 API 端点
+prompt word template API endpoint
 """
 
 import json
@@ -30,15 +30,15 @@ router = APIRouter()
 async def list_prompt_templates(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
-    template_type: Optional[str] = Query(None, description="模板类型过滤"),
-    is_active: Optional[bool] = Query(None, description="是否启用"),
+    template_type: Optional[str] = Query(None, description="Template type filtering"),
+    is_active: Optional[bool] = Query(None, description="Whether to enable"),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """获取提示词模板列表"""
+    """Get a list of prompt word templates"""
     query = select(PromptTemplate)
     
-    # 过滤条件：系统模板 + 当前用户创建的模板
+    # Filter: System template + Templates created by the current user
     query = query.where(
         (PromptTemplate.is_system == True) | 
         (PromptTemplate.created_by == current_user.id)
@@ -49,7 +49,7 @@ async def list_prompt_templates(
     if is_active is not None:
         query = query.where(PromptTemplate.is_active == is_active)
     
-    # 排序：系统模板优先，然后按排序权重和创建时间
+    # Sorting: system templates first, then sorting weight and creation time
     query = query.order_by(
         PromptTemplate.is_system.desc(),
         PromptTemplate.is_default.desc(),
@@ -57,11 +57,11 @@ async def list_prompt_templates(
         PromptTemplate.created_at.desc()
     )
     
-    # 计数
+    # count
     count_query = select(sql_func.count()).select_from(query.subquery())
     total = (await db.execute(count_query)).scalar()
     
-    # 分页
+    # Pagination
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
     templates = result.scalars().all()
@@ -101,18 +101,18 @@ async def get_prompt_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """获取单个提示词模板"""
+    """Get a single prompt word template"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
     )
     template = result.scalar_one_or_none()
     
     if not template:
-        raise HTTPException(status_code=404, detail="模板不存在")
+        raise HTTPException(status_code=404, detail="Template does not exist")
     
-    # 检查权限
+    # Check permissions
     if not template.is_system and template.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此模板")
+        raise HTTPException(status_code=403, detail="Don't have access to this template")
     
     variables = {}
     if template.variables:
@@ -145,7 +145,7 @@ async def create_prompt_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """创建提示词模板"""
+    """Create prompt word template"""
     template = PromptTemplate(
         name=template_in.name,
         description=template_in.description,
@@ -189,32 +189,32 @@ async def update_prompt_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """更新提示词模板"""
+    """Update prompt word template"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
     )
     template = result.scalar_one_or_none()
     
     if not template:
-        raise HTTPException(status_code=404, detail="模板不存在")
+        raise HTTPException(status_code=404, detail="Template does not exist")
     
-    # 系统模板不允许修改核心内容，只能修改启用状态
+    # The system template does not allow modification of the core content, only the enabled status can be modified
     if template.is_system:
         if template_in.is_active is not None:
             template.is_active = template_in.is_active
         else:
-            raise HTTPException(status_code=403, detail="系统模板不允许修改")
+            raise HTTPException(status_code=403, detail="System templates are not allowed to be modified")
     else:
-        # 检查权限
+        # Check permissions
         if template.created_by != current_user.id:
-            raise HTTPException(status_code=403, detail="无权修改此模板")
+            raise HTTPException(status_code=403, detail="Don't have permission to modify this template")
         
-        # 更新字段
+        # Update field
         update_data = template_in.dict(exclude_unset=True)
         for field, value in update_data.items():
             if field == "variables" and value is not None:
                 setattr(template, field, json.dumps(value))
-            elif field != "is_default":  # 不允许用户设置默认
+            elif field != "is_default":  # Do not allow users to set default
                 setattr(template, field, value)
     
     await db.commit()
@@ -251,25 +251,25 @@ async def delete_prompt_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """删除提示词模板"""
+    """Delete prompt word template"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
     )
     template = result.scalar_one_or_none()
     
     if not template:
-        raise HTTPException(status_code=404, detail="模板不存在")
+        raise HTTPException(status_code=404, detail="Template does not exist")
     
     if template.is_system:
-        raise HTTPException(status_code=403, detail="系统模板不允许删除")
+        raise HTTPException(status_code=403, detail="System templates are not allowed to be deleted")
     
     if template.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权删除此模板")
+        raise HTTPException(status_code=403, detail="Don't have permission to delete this template")
     
     await db.delete(template)
     await db.commit()
     
-    return {"message": "模板已删除"}
+    return {"message": "Template deleted"}
 
 
 @router.post("/test", response_model=PromptTestResponse)
@@ -278,7 +278,7 @@ async def test_prompt_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """测试提示词效果"""
+    """Test the effect of prompt words"""
     from app.services.llm.service import LLMService
     from app.models.user_config import UserConfig
     from app.core.encryption import decrypt_sensitive_data
@@ -286,14 +286,14 @@ async def test_prompt_template(
     start_time = time.time()
     
     try:
-        # 获取用户配置
+        # Get user configuration
         user_config = {}
         result_config = await db.execute(
             select(UserConfig).where(UserConfig.user_id == current_user.id)
         )
         config = result_config.scalar_one_or_none()
         if config:
-            # 需要解密的敏感字段
+            # Sensitive fields that need to be decrypted
             SENSITIVE_LLM_FIELDS = [
                 'llmApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey',
                 'qwenApiKey', 'deepseekApiKey', 'zhipuApiKey', 'moonshotApiKey',
@@ -307,10 +307,10 @@ async def test_prompt_template(
             
             user_config = {'llmConfig': llm_config}
         
-        # 创建使用用户配置的LLM服务实例
+        # Create a user-configuredLLMService instance
         llm_service = LLMService(user_config=user_config)
         
-        # 使用自定义提示词进行分析
+        # Analyze using custom prompt words
         result = await llm_service.analyze_code_with_custom_prompt(
             code=request.code,
             language=request.language,
@@ -328,7 +328,7 @@ async def test_prompt_template(
     except Exception as e:
         execution_time = time.time() - start_time
         import traceback
-        print(f"❌ 提示词测试失败: {e}")
+        print(f" Prompt word test failed: {e}")
         print(traceback.format_exc())
         return PromptTestResponse(
             success=False,
@@ -343,9 +343,9 @@ async def set_default_template(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     current_user = deps.get_current_user()
-    """设置默认模板（仅管理员）"""
+    """Set default template (administrators only)"""
     if not current_user.is_superuser:
-        raise HTTPException(status_code=403, detail="仅管理员可设置默认模板")
+        raise HTTPException(status_code=403, detail="Only administrators can set default templates")
     
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
@@ -353,9 +353,9 @@ async def set_default_template(
     template = result.scalar_one_or_none()
     
     if not template:
-        raise HTTPException(status_code=404, detail="模板不存在")
+        raise HTTPException(status_code=404, detail="Template does not exist")
     
-    # 取消同类型的其他默认模板
+    # Cancel other default templates of the same type
     await db.execute(
         select(PromptTemplate)
         .where(PromptTemplate.template_type == template.template_type)
@@ -370,9 +370,9 @@ async def set_default_template(
     for t in same_type_defaults:
         t.is_default = False
     
-    # 设置新的默认模板
+    # Set a new default template
     template.is_default = True
     
     await db.commit()
     
-    return {"message": "已设置为默认模板"}
+    return {"message": "Set as default template"}
