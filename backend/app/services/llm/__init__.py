@@ -1,12 +1,12 @@
 """
-LLM 服务模块
+LLM service module
 
-提供统一的 LLM 调用接口，支持：
-- 多提供商支持（OpenAI, Claude, Gemini, DeepSeek 等）
-- Prompt Caching（减少 Token 消耗）
-- Memory Compression（对话历史压缩）
-- 流式输出
-- 智能重试
+Provide a unified LLM Calling interface supports:
+- Multi-provider support (OpenAI, Claude, Gemini, DeepSeek etc.)
+- Prompt Caching(reduce Token consumption)
+- Memory Compression(Conversation history compression)
+- Streaming output
+- Smart retry
 """
 
 from .service import LLMService
