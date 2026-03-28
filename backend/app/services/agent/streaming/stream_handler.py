@@ -1,6 +1,6 @@
 """
-流式事件处理器
-处理 LangGraph 的各种流式事件并转换为前端可消费的格式
+Streaming event handler
+Process LangGraph various streaming events and convert them into a format that can be consumed by the front end
 """
 
 import json
@@ -14,70 +14,70 @@ logger = logging.getLogger(__name__)
 
 
 class StreamEventType(str, Enum):
-    """流式事件类型"""
-    # 🔥 LLM 思考相关 - 这些是最重要的！展示 LLM 的大脑活动
-    LLM_START = "llm_start"                # LLM 开始思考
-    LLM_THOUGHT = "llm_thought"            # LLM 思考内容 ⭐ 核心
-    LLM_DECISION = "llm_decision"          # LLM 决策 ⭐ 核心
-    LLM_ACTION = "llm_action"              # LLM 动作
-    LLM_OBSERVATION = "llm_observation"    # LLM 观察结果
-    LLM_COMPLETE = "llm_complete"          # LLM 完成
+    """Streaming event type"""
+    #  LLM Think related - These are the most important! show LLM brain activity
+    LLM_START = "llm_start"                # LLM start thinking
+    LLM_THOUGHT = "llm_thought"            # LLM Think content  core
+    LLM_DECISION = "llm_decision"          # LLM decision making  core
+    LLM_ACTION = "llm_action"              # LLM action
+    LLM_OBSERVATION = "llm_observation"    # LLM Observations
+    LLM_COMPLETE = "llm_complete"          # LLM Complete
     
-    # LLM Token 流 (实时输出)
-    THINKING_START = "thinking_start"      # 开始思考
-    THINKING_TOKEN = "thinking_token"      # 思考 Token (流式)
-    THINKING_END = "thinking_end"          # 思考结束
+    # LLM Token flow (real time output)
+    THINKING_START = "thinking_start"      # start thinking
+    THINKING_TOKEN = "thinking_token"      # think Token (streaming)
+    THINKING_END = "thinking_end"          # End of thought
     
-    # 工具调用相关 - LLM 决定调用工具
-    TOOL_CALL_START = "tool_call_start"    # 工具调用开始
-    TOOL_CALL_INPUT = "tool_call_input"    # 工具输入参数
-    TOOL_CALL_OUTPUT = "tool_call_output"  # 工具输出结果
-    TOOL_CALL_END = "tool_call_end"        # 工具调用结束
-    TOOL_CALL_ERROR = "tool_call_error"    # 工具调用错误
+    # Tool call related - LLM Decide to call the tool
+    TOOL_CALL_START = "tool_call_start"    # Tool call starts
+    TOOL_CALL_INPUT = "tool_call_input"    # Tool input parameters
+    TOOL_CALL_OUTPUT = "tool_call_output"  # Tool output
+    TOOL_CALL_END = "tool_call_end"        # Tool call ends
+    TOOL_CALL_ERROR = "tool_call_error"    # Tool call error
     
-    # 节点相关
-    NODE_START = "node_start"              # 节点开始
-    NODE_END = "node_end"                  # 节点结束
+    # Node related
+    NODE_START = "node_start"              # node start
+    NODE_END = "node_end"                  # end of node
     
-    # 阶段相关
+    # Stage related
     PHASE_START = "phase_start"
     PHASE_END = "phase_end"
     
-    # 发现相关
-    FINDING_NEW = "finding_new"            # 新发现
-    FINDING_VERIFIED = "finding_verified"  # 验证通过
+    # found relevant
+    FINDING_NEW = "finding_new"            # new discovery
+    FINDING_VERIFIED = "finding_verified"  # Verification passed
     
-    # 状态相关
+    # Status related
     PROGRESS = "progress"
     INFO = "info"
     WARNING = "warning"
     ERROR = "error"
     
-    # 任务相关
+    # Task related
     TASK_START = "task_start"
     TASK_COMPLETE = "task_complete"
     TASK_ERROR = "task_error"
     TASK_CANCEL = "task_cancel"
     
-    # 心跳
+    # heartbeat
     HEARTBEAT = "heartbeat"
 
 
 @dataclass
 class StreamEvent:
-    """流式事件"""
+    """streaming events"""
     event_type: StreamEventType
     data: Dict[str, Any] = field(default_factory=dict)
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     sequence: int = 0
     
-    # 可选字段
+    # optional fields
     node_name: Optional[str] = None
     phase: Optional[str] = None
     tool_name: Optional[str] = None
     
     def to_sse(self) -> str:
-        """转换为 SSE 格式"""
+        """Convert to SSE Try a smaller scope of operations"""
         event_data = {
             "type": self.event_type.value,
             "data": self.data,
@@ -95,7 +95,7 @@ class StreamEvent:
         return f"event: {self.event_type.value}\ndata: {json.dumps(event_data, ensure_ascii=False)}\n\n"
     
     def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
+        """Convert to dictionary"""
         return {
             "event_type": self.event_type.value,
             "data": self.data,
@@ -109,12 +109,12 @@ class StreamEvent:
 
 class StreamHandler:
     """
-    流式事件处理器
+    Streaming event handler
     
-    最佳实践:
-    1. 使用 astream_events 捕获所有 LangGraph 事件
-    2. 将内部事件转换为前端友好的格式
-    3. 支持多种事件类型的分发
+    best practices:
+    1. Use astream_events capture all LangGraph event
+    2. Convert internal events into a front-end friendly format
+    3. Supports distribution of multiple event types
     """
     
     def __init__(self, task_id: str):
@@ -126,70 +126,70 @@ class StreamHandler:
         self._tool_states: Dict[str, Dict] = {}
     
     def _next_sequence(self) -> int:
-        """获取下一个序列号"""
+        """Get next serial number"""
         self._sequence += 1
         return self._sequence
     
     async def process_langgraph_event(self, event: Dict[str, Any]) -> Optional[StreamEvent]:
         """
-        处理 LangGraph 事件
+        Process LangGraph event
         
-        支持的事件类型:
-        - on_chain_start: 链/节点开始
-        - on_chain_end: 链/节点结束
-        - on_chain_stream: LLM Token 流
-        - on_chat_model_start: 模型开始
-        - on_chat_model_stream: 模型 Token 流
-        - on_chat_model_end: 模型结束
-        - on_tool_start: 工具开始
-        - on_tool_end: 工具结束
-        - on_custom_event: 自定义事件
+        Supported event types:
+        - on_chain_start: chain/node start
+        - on_chain_end: chain/end of node
+        - on_chain_stream: LLM Token flow
+        - on_chat_model_start: Model starts
+        - on_chat_model_stream: model Token flow
+        - on_chat_model_end: end of model
+        - on_tool_start: tool start
+        - on_tool_end: Tool end
+        - on_custom_event: Custom events
         """
         event_kind = event.get("event", "")
         event_name = event.get("name", "")
         event_data = event.get("data", {})
         
-        # LLM Token 流
+        # LLM Token flow
         if event_kind == "on_chat_model_stream":
             return await self._handle_llm_stream(event_data, event_name)
         
-        # LLM 开始
+        # LLM start
         elif event_kind == "on_chat_model_start":
             return await self._handle_llm_start(event_data, event_name)
         
-        # LLM 结束
+        # LLM end
         elif event_kind == "on_chat_model_end":
             return await self._handle_llm_end(event_data, event_name)
         
-        # 工具开始
+        # tool start
         elif event_kind == "on_tool_start":
             return await self._handle_tool_start(event_name, event_data)
         
-        # 工具结束
+        # Tool end
         elif event_kind == "on_tool_end":
             return await self._handle_tool_end(event_name, event_data)
         
-        # 节点开始
+        # node start
         elif event_kind == "on_chain_start" and self._is_node_event(event_name):
             return await self._handle_node_start(event_name, event_data)
         
-        # 节点结束
+        # end of node
         elif event_kind == "on_chain_end" and self._is_node_event(event_name):
             return await self._handle_node_end(event_name, event_data)
         
-        # 自定义事件
+        # Custom events
         elif event_kind == "on_custom_event":
             return await self._handle_custom_event(event_name, event_data)
         
         return None
     
     def _is_node_event(self, name: str) -> bool:
-        """判断是否是节点事件"""
+        """Determine whether it is a node event"""
         node_names = ["recon", "analysis", "verification", "report", "ReconNode", "AnalysisNode", "VerificationNode", "ReportNode"]
         return any(n.lower() in name.lower() for n in node_names)
     
     async def _handle_llm_start(self, data: Dict, name: str) -> StreamEvent:
-        """处理 LLM 开始事件"""
+        """Process LLM start event"""
         self._thinking_buffer = []
         
         return StreamEvent(
@@ -199,17 +199,17 @@ class StreamHandler:
             phase=self._current_phase,
             data={
                 "model": name,
-                "message": "🤔 正在思考...",
+                "message": " thinking...",
             },
         )
     
     async def _handle_llm_stream(self, data: Dict, name: str) -> Optional[StreamEvent]:
-        """处理 LLM Token 流事件"""
+        """Process LLM Token stream events"""
         chunk = data.get("chunk")
         if not chunk:
             return None
         
-        # 提取 Token 内容
+        # Extract Token content
         content = ""
         if hasattr(chunk, "content"):
             content = chunk.content
@@ -219,7 +219,7 @@ class StreamHandler:
         if not content:
             return None
         
-        # 添加到缓冲区
+        # add to buffer
         self._thinking_buffer.append(content)
         
         return StreamEvent(
@@ -234,11 +234,11 @@ class StreamHandler:
         )
     
     async def _handle_llm_end(self, data: Dict, name: str) -> StreamEvent:
-        """处理 LLM 结束事件"""
+        """Process LLM end event"""
         full_response = "".join(self._thinking_buffer)
         self._thinking_buffer = []
         
-        # 提取使用的 Token 数
+        # Extract used Token number
         usage = {}
         output = data.get("output")
         if output and hasattr(output, "usage_metadata"):
@@ -253,19 +253,19 @@ class StreamHandler:
             node_name=self._current_node,
             phase=self._current_phase,
             data={
-                "response": full_response[:2000],  # 截断长响应
+                "response": full_response[:2000],  # Truncate long responses
                 "usage": usage,
-                "message": "💡 思考完成",
+                "message": " Thinking completed",
             },
         )
     
     async def _handle_tool_start(self, tool_name: str, data: Dict) -> StreamEvent:
-        """处理工具开始事件"""
+        """Handle tool start event"""
         import time
         
         tool_input = data.get("input", {})
         
-        # 记录工具状态
+        # Record tool status
         self._tool_states[tool_name] = {
             "start_time": time.time(),
             "input": tool_input,
@@ -280,22 +280,22 @@ class StreamHandler:
             data={
                 "tool_name": tool_name,
                 "input": self._truncate_data(tool_input),
-                "message": f"🔧 调用工具: {tool_name}",
+                "message": f" Call tool: {tool_name}",
             },
         )
     
     async def _handle_tool_end(self, tool_name: str, data: Dict) -> StreamEvent:
-        """处理工具结束事件"""
+        """Handle tool end event"""
         import time
         
-        # 计算执行时间
+        # Calculate execution time
         duration_ms = 0
         if tool_name in self._tool_states:
             start_time = self._tool_states[tool_name].get("start_time", time.time())
             duration_ms = int((time.time() - start_time) * 1000)
             del self._tool_states[tool_name]
         
-        # 提取输出
+        # Extract output
         output = data.get("output", "")
         if hasattr(output, "content"):
             output = output.content
@@ -310,15 +310,15 @@ class StreamHandler:
                 "tool_name": tool_name,
                 "output": self._truncate_data(output),
                 "duration_ms": duration_ms,
-                "message": f"✅ 工具 {tool_name} 完成 ({duration_ms}ms)",
+                "message": f" Tools {tool_name} Complete ({duration_ms}ms)",
             },
         )
     
     async def _handle_node_start(self, node_name: str, data: Dict) -> StreamEvent:
-        """处理节点开始事件"""
+        """Handle node start event"""
         self._current_node = node_name
         
-        # 映射节点到阶段
+        # Map nodes to stages
         phase_map = {
             "recon": "reconnaissance",
             "analysis": "analysis",
@@ -339,18 +339,18 @@ class StreamHandler:
             data={
                 "node": node_name,
                 "phase": self._current_phase,
-                "message": f"▶️ 开始节点: {node_name}",
+                "message": f" start node: {node_name}",
             },
         )
     
     async def _handle_node_end(self, node_name: str, data: Dict) -> StreamEvent:
-        """处理节点结束事件"""
-        # 提取输出信息
+        """Handle node end event"""
+        # Extract output information
         output = data.get("output", {})
         
         summary = {}
         if isinstance(output, dict):
-            # 提取关键信息
+            # Extract key information
             if "findings" in output:
                 summary["findings_count"] = len(output["findings"])
             if "entry_points" in output:
@@ -369,13 +369,13 @@ class StreamHandler:
                 "node": node_name,
                 "phase": self._current_phase,
                 "summary": summary,
-                "message": f"⏹️ 节点完成: {node_name}",
+                "message": f" Node completed: {node_name}",
             },
         )
     
     async def _handle_custom_event(self, event_name: str, data: Dict) -> StreamEvent:
-        """处理自定义事件"""
-        # 映射自定义事件名到事件类型
+        """Handle custom events"""
+        # Mapping custom event names to event types
         event_type_map = {
             "finding": StreamEventType.FINDING_NEW,
             "finding_verified": StreamEventType.FINDING_VERIFIED,
@@ -395,7 +395,7 @@ class StreamHandler:
         )
     
     def _truncate_data(self, data: Any, max_length: int = 1000) -> Any:
-        """截断数据"""
+        """Truncate data"""
         if isinstance(data, str):
             return data[:max_length] + "..." if len(data) > max_length else data
         elif isinstance(data, dict):
@@ -411,7 +411,7 @@ class StreamHandler:
         total: int,
         message: Optional[str] = None,
     ) -> StreamEvent:
-        """创建进度事件"""
+        """Create progress event"""
         percentage = (current / total * 100) if total > 0 else 0
         
         return StreamEvent(
@@ -423,7 +423,7 @@ class StreamHandler:
                 "current": current,
                 "total": total,
                 "percentage": round(percentage, 1),
-                "message": message or f"进度: {current}/{total}",
+                "message": message or f"Progress: {current}/{total}",
             },
         )
     
@@ -432,7 +432,7 @@ class StreamHandler:
         finding: Dict[str, Any],
         is_verified: bool = False,
     ) -> StreamEvent:
-        """创建发现事件"""
+        """Create discovery event"""
         event_type = StreamEventType.FINDING_VERIFIED if is_verified else StreamEventType.FINDING_NEW
         
         return StreamEvent(
@@ -447,15 +447,15 @@ class StreamHandler:
                 "file_path": finding.get("file_path"),
                 "line_start": finding.get("line_start"),
                 "is_verified": is_verified,
-                "message": f"{'✅ 已验证' if is_verified else '🔍 新发现'}: [{finding.get('severity', 'medium').upper()}] {finding.get('title', 'Unknown')}",
+                "message": f"{' Verified' if is_verified else ' new discovery'}: [{finding.get('severity', 'medium').upper()}] {finding.get('title', 'Unknown')}",
             },
         )
     
     def create_heartbeat(self) -> StreamEvent:
-        """创建心跳事件"""
+        """Create a heartbeat event"""
         return StreamEvent(
             event_type=StreamEventType.HEARTBEAT,
-            sequence=self._sequence,  # 心跳不增加序列号
+            sequence=self._sequence,  # Heartbeat does not increase sequence number
             data={"message": "ping"},
         )
 
