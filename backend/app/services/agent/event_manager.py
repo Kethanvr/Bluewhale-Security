@@ -1,6 +1,6 @@
 """
-Agent 事件管理器
-负责事件的创建、存储和推送
+Agent event manager
+Responsible for the creation, storage and pushing of events
 """
 
 import asyncio
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class AgentEventData:
-    """Agent 事件数据"""
+    """Agent event data"""
     event_type: str
     phase: Optional[str] = None
     message: Optional[str] = None
@@ -45,8 +45,8 @@ class AgentEventData:
 
 class AgentEventEmitter:
     """
-    Agent 事件发射器
-    用于在 Agent 执行过程中发射事件
+    Agent event emitter
+    used in Agent Events emitted during execution
     """
     
     def __init__(self, task_id: str, event_manager: 'EventManager'):
@@ -56,7 +56,7 @@ class AgentEventEmitter:
         self._current_phase = None
     
     async def emit(self, event_data: AgentEventData):
-        """发射事件"""
+        """launch event"""
         self._sequence += 1
         event_data.phase = event_data.phase or self._current_phase
         
@@ -67,24 +67,24 @@ class AgentEventEmitter:
         )
     
     async def emit_phase_start(self, phase: str, message: Optional[str] = None):
-        """发射阶段开始事件"""
+        """launch phase start event"""
         self._current_phase = phase
         await self.emit(AgentEventData(
             event_type="phase_start",
             phase=phase,
-            message=message or f"开始 {phase} 阶段",
+            message=message or f"start {phase} stage",
         ))
     
     async def emit_phase_complete(self, phase: str, message: Optional[str] = None):
-        """发射阶段完成事件"""
+        """launch phase completion event"""
         await self.emit(AgentEventData(
             event_type="phase_complete",
             phase=phase,
-            message=message or f"{phase} 阶段完成",
+            message=message or f"{phase} stage completed",
         ))
     
     async def emit_thinking(self, message: str, metadata: Optional[Dict] = None):
-        """发射思考事件"""
+        """launch thought event"""
         await self.emit(AgentEventData(
             event_type="thinking",
             message=message,
@@ -92,29 +92,29 @@ class AgentEventEmitter:
         ))
     
     async def emit_llm_thought(self, thought: str, iteration: int = 0):
-        """发射 LLM 思考内容事件 - 核心！展示 LLM 在想什么"""
+        """launch LLM Think content events - Core! show LLM what are you thinking about"""
         display = thought[:500] + "..." if len(thought) > 500 else thought
         await self.emit(AgentEventData(
             event_type="llm_thought",
-            message=f"💭 LLM 思考:\n{display}",
+            message=f" LLM think:\n{display}",
             metadata={"thought": thought, "iteration": iteration},
         ))
     
     async def emit_llm_decision(self, decision: str, reason: str = ""):
-        """发射 LLM 决策事件"""
+        """launch LLM decision event"""
         await self.emit(AgentEventData(
             event_type="llm_decision",
-            message=f"💡 LLM 决策: {decision}" + (f" ({reason})" if reason else ""),
+            message=f" LLM decision making: {decision}" + (f" ({reason})" if reason else ""),
             metadata={"decision": decision, "reason": reason},
         ))
     
     async def emit_llm_action(self, action: str, action_input: Dict):
-        """发射 LLM 动作事件"""
+        """launch LLM action event"""
         import json
         input_str = json.dumps(action_input, ensure_ascii=False)[:200]
         await self.emit(AgentEventData(
             event_type="llm_action",
-            message=f"⚡ LLM 动作: {action}\n   参数: {input_str}",
+            message=f" LLM action: {action}\n   parameters: {input_str}",
             metadata={"action": action, "action_input": action_input},
         ))
     
@@ -124,12 +124,12 @@ class AgentEventEmitter:
         tool_input: Dict[str, Any],
         message: Optional[str] = None,
     ):
-        """发射工具调用事件"""
+        """Emit tool call event"""
         await self.emit(AgentEventData(
             event_type="tool_call",
             tool_name=tool_name,
             tool_input=tool_input,
-            message=message or f"调用工具: {tool_name}",
+            message=message or f"Call tool: {tool_name}",
         ))
     
     async def emit_tool_result(
@@ -139,12 +139,12 @@ class AgentEventEmitter:
         duration_ms: int,
         message: Optional[str] = None,
     ):
-        """发射工具结果事件"""
-        # 处理输出，确保可序列化
+        """Launch tool result event"""
+        # Process the output to ensure it is serializable
         if hasattr(tool_output, 'to_dict'):
             output_data = tool_output.to_dict()
         elif isinstance(tool_output, str):
-            output_data = {"result": tool_output[:2000]}  # 截断长输出
+            output_data = {"result": tool_output[:2000]}  # Truncate long output
         else:
             output_data = {"result": str(tool_output)[:2000]}
         
@@ -153,7 +153,7 @@ class AgentEventEmitter:
             tool_name=tool_name,
             tool_output=output_data,
             tool_duration_ms=duration_ms,
-            message=message or f"工具 {tool_name} 执行完成 ({duration_ms}ms)",
+            message=message or f"Tools {tool_name} Execution completed ({duration_ms}ms)",
         ))
     
     async def emit_finding(
@@ -164,14 +164,14 @@ class AgentEventEmitter:
         vulnerability_type: str,
         is_verified: bool = False,
     ):
-        """发射漏洞发现事件"""
+        """Launch vulnerability discovery event"""
         event_type = "finding_verified" if is_verified else "finding_new"
         await self.emit(AgentEventData(
             event_type=event_type,
             finding_id=finding_id,
-            message=f"{'✅ 已验证' if is_verified else '🔍 新发现'}: [{severity.upper()}] {title}",
+            message=f"{' Verified' if is_verified else ' new discovery'}: [{severity.upper()}] {title}",
             metadata={
-                "id": finding_id,  # 🔥 添加 id 字段供前端使用
+                "id": finding_id,  #  add id Fields for frontend use
                 "title": title,
                 "severity": severity,
                 "vulnerability_type": vulnerability_type,
@@ -180,7 +180,7 @@ class AgentEventEmitter:
         ))
     
     async def emit_info(self, message: str, metadata: Optional[Dict] = None):
-        """发射信息事件"""
+        """launch information event"""
         await self.emit(AgentEventData(
             event_type="info",
             message=message,
@@ -188,7 +188,7 @@ class AgentEventEmitter:
         ))
     
     async def emit_warning(self, message: str, metadata: Optional[Dict] = None):
-        """发射警告事件"""
+        """launch warning event"""
         await self.emit(AgentEventData(
             event_type="warning",
             message=message,
@@ -196,7 +196,7 @@ class AgentEventEmitter:
         ))
     
     async def emit_error(self, message: str, metadata: Optional[Dict] = None):
-        """发射错误事件"""
+        """Emit error event"""
         await self.emit(AgentEventData(
             event_type="error",
             message=message,
@@ -209,11 +209,11 @@ class AgentEventEmitter:
         total: int,
         message: Optional[str] = None,
     ):
-        """发射进度事件"""
+        """Emit progress event"""
         percentage = (current / total * 100) if total > 0 else 0
         await self.emit(AgentEventData(
             event_type="progress",
-            message=message or f"进度: {current}/{total} ({percentage:.1f}%)",
+            message=message or f"Progress: {current}/{total} ({percentage:.1f}%)",
             metadata={
                 "current": current,
                 "total": total,
@@ -227,10 +227,10 @@ class AgentEventEmitter:
         duration_ms: int,
         message: Optional[str] = None,
     ):
-        """发射任务完成事件"""
+        """Launch mission completion event"""
         await self.emit(AgentEventData(
             event_type="task_complete",
-            message=message or f"✅ 审计完成！发现 {findings_count} 个漏洞，耗时 {duration_ms/1000:.1f}秒",
+            message=message or f" Audit completed! discover {findings_count} loopholes, time consuming {duration_ms/1000:.1f}seconds",
             metadata={
                 "findings_count": findings_count,
                 "duration_ms": duration_ms,
@@ -238,25 +238,25 @@ class AgentEventEmitter:
         ))
     
     async def emit_task_error(self, error: str, message: Optional[str] = None):
-        """发射任务错误事件"""
+        """Launch mission error event"""
         await self.emit(AgentEventData(
             event_type="task_error",
-            message=message or f"❌ 任务失败: {error}",
+            message=message or f" Task failed: {error}",
             metadata={"error": error},
         ))
     
     async def emit_task_cancelled(self, message: Optional[str] = None):
-        """发射任务取消事件"""
+        """Launch mission cancellation event"""
         await self.emit(AgentEventData(
             event_type="task_cancel",
-            message=message or "⚠️ 任务已取消",
+            message=message or " Task canceled",
         ))
 
 
 class EventManager:
     """
-    事件管理器
-    负责事件的存储和检索
+    event manager
+    Responsible for event storage and retrieval
     """
     
     def __init__(self, db_session_factory=None):
@@ -279,7 +279,7 @@ class EventManager:
         tokens_used: int = 0,
         metadata: Optional[Dict] = None,
     ):
-        """添加事件"""
+        """Add event"""
         event_id = str(uuid.uuid4())
         timestamp = datetime.now(timezone.utc)
         
@@ -300,7 +300,7 @@ class EventManager:
             "timestamp": timestamp.isoformat(),
         }
         
-        # 保存到数据库（跳过高频事件如 thinking_token）
+        # Save to database (skip high frequency events like thinking_token)
         skip_db_events = {"thinking_token"}
         if self.db_session_factory and event_type not in skip_db_events:
             try:
@@ -308,21 +308,21 @@ class EventManager:
             except Exception as e:
                 logger.error(f"Failed to save event to database: {e}")
         
-        # 推送到队列（非阻塞）
+        # Push to queue (non-blocking)
         if task_id in self._event_queues:
             try:
                 self._event_queues[task_id].put_nowait(event_data)
-                # 🔥 DEBUG: 记录重要事件被添加到队列
+                #  DEBUG: Record important events are added to the queue
                 if event_type in ["thinking_start", "thinking_end", "dispatch", "task_complete", "task_error", "tool_call", "tool_result", "llm_action"]:
                     logger.info(f"[EventQueue] Added {event_type} to queue for task {task_id}, queue size: {self._event_queues[task_id].qsize()}")
                 elif event_type == "thinking_token":
-                    # 每10个token记录一次
+                    # every10atokenrecord once
                     if sequence % 10 == 0:
                         logger.debug(f"[EventQueue] Added thinking_token #{sequence} to queue, size: {self._event_queues[task_id].qsize()}")
             except asyncio.QueueFull:
                 logger.warning(f"Event queue full for task {task_id}, dropping event: {event_type}")
         
-        # 调用回调
+        # callback
         if task_id in self._event_callbacks:
             for callback in self._event_callbacks[task_id]:
                 try:
@@ -336,24 +336,24 @@ class EventManager:
         return event_id
     
     async def _save_event_to_db(self, event_data: Dict):
-        """保存事件到数据库"""
+        """Save events to database"""
         from app.models.agent_task import AgentEvent
 
-        # 🔥 清理无效的 UTF-8 字符（如二进制内容）
+        #  Clean up invalid UTF-8 Characters (such as binary content)
         def sanitize_string(s):
-            """清理字符串中的无效 UTF-8 字符"""
+            """Clean invalidity in string UTF-8 character"""
             if s is None:
                 return None
             if not isinstance(s, str):
                 s = str(s)
-            # 移除 NULL 字节和其他不可打印的控制字符（保留换行和制表符）
+            # Remove NULL Bytes and other non-printable control characters (newlines and tabs preserved)
             return ''.join(
                 char for char in s
                 if char in '\n\r\t' or (ord(char) >= 32 and ord(char) != 127)
             )
 
         def sanitize_dict(d):
-            """递归清理字典中的字符串值"""
+            """Recursively clean string values in a dictionary"""
             if d is None:
                 return None
             if isinstance(d, dict):
@@ -371,38 +371,38 @@ class EventManager:
                 event_type=event_data["event_type"],
                 sequence=event_data["sequence"],
                 phase=event_data["phase"],
-                message=sanitize_string(event_data["message"]),  # 🔥 清理消息
+                message=sanitize_string(event_data["message"]),  #  Clean up messages
                 tool_name=event_data["tool_name"],
-                tool_input=sanitize_dict(event_data["tool_input"]),  # 🔥 清理工具输入
-                tool_output=sanitize_dict(event_data["tool_output"]),  # 🔥 清理工具输出
+                tool_input=sanitize_dict(event_data["tool_input"]),  #  Clean tool input
+                tool_output=sanitize_dict(event_data["tool_output"]),  #  Cleanup tool output
                 tool_duration_ms=event_data["tool_duration_ms"],
                 finding_id=event_data["finding_id"],
                 tokens_used=event_data["tokens_used"],
-                event_metadata=sanitize_dict(event_data["metadata"]),  # 🔥 清理元数据
+                event_metadata=sanitize_dict(event_data["metadata"]),  #  Clean metadata
             )
             db.add(event)
             await db.commit()
     
     def create_queue(self, task_id: str) -> asyncio.Queue:
-        """创建或获取事件队列"""
+        """Create or get an event queue"""
         if task_id not in self._event_queues:
-            # 🔥 使用较大的队列容量，缓存更多 token 事件
+            #  Use larger queue capacity and cache more token event
             self._event_queues[task_id] = asyncio.Queue(maxsize=5000)
         return self._event_queues[task_id]
     
     def remove_queue(self, task_id: str):
-        """移除事件队列"""
+        """Remove event queue"""
         if task_id in self._event_queues:
             del self._event_queues[task_id]
     
     def add_callback(self, task_id: str, callback: Callable):
-        """添加事件回调"""
+        """Add event callback"""
         if task_id not in self._event_callbacks:
             self._event_callbacks[task_id] = []
         self._event_callbacks[task_id].append(callback)
     
     def remove_callback(self, task_id: str, callback: Callable):
-        """移除事件回调"""
+        """Remove event callback"""
         if task_id in self._event_callbacks:
             self._event_callbacks[task_id].remove(callback)
     
@@ -412,7 +412,7 @@ class EventManager:
         after_sequence: int = 0,
         limit: int = 100,
     ) -> List[Dict]:
-        """获取事件列表"""
+        """Get event list"""
         if not self.db_session_factory:
             return []
         
@@ -435,36 +435,36 @@ class EventManager:
         task_id: str,
         after_sequence: int = 0,
     ) -> AsyncGenerator[Dict, None]:
-        """流式获取事件
+        """Streaming events
 
-        🔥 重要: 此方法会先排空队列中已缓存的事件（在 SSE 连接前产生的），
-        然后继续实时推送新事件。
-        只返回序列号 > after_sequence 的事件。
+         important: This method first empties the cached events in the queue (in SSE generated before connection),
+        Then continue to push new events in real time.
+        Return only serial number > after_sequence events.
         """
         logger.info(f"[StreamEvents] Task {task_id}: Starting stream with after_sequence={after_sequence}")
 
-        # 获取现有队列（由 AgentRunner 在初始化时创建）
+        # Get the existing queue (given by AgentRunner created during initialization)
         queue = self._event_queues.get(task_id)
         if not queue:
-            # 如果队列不存在，创建一个新的（回退逻辑）
+            # If the queue does not exist, create a new one (fallback logic)
             queue = self.create_queue(task_id)
             logger.warning(f"Queue not found for task {task_id}, created new one")
 
-        # 🔥 CRITICAL FIX: 记录当前队列大小，只消耗这些已存在的事件
-        # 之前的 bug: while not queue.empty() 会永远循环，因为 LLM 持续添加事件
+        #  CRITICAL FIX: Record the current queue size and only consume these existing events
+        # previous bug: while not queue.empty() will loop forever because LLM Continuously adding events
         initial_queue_size = queue.qsize()
         logger.info(f"[StreamEvents] Task {task_id}: Draining {initial_queue_size} buffered events...")
 
-        # 🔥 先排空队列中已缓存的事件（只消耗连接时已存在的事件数量）
+        #  First empty the cached events in the queue (only consume the number of events that exist when connecting)
         buffered_count = 0
         skipped_count = 0
-        max_drain = initial_queue_size  # 只消耗这么多事件，避免无限循环
+        max_drain = initial_queue_size  # Only consume so many events to avoid infinite loops
         
         for _ in range(max_drain):
             try:
                 buffered_event = queue.get_nowait()
 
-                # 🔥 过滤掉序列号 <= after_sequence 的事件
+                #  Filter out serial numbers <= after_sequence events
                 event_sequence = buffered_event.get("sequence", 0)
                 if event_sequence <= after_sequence:
                     skipped_count += 1
@@ -473,13 +473,13 @@ class EventManager:
                 buffered_count += 1
                 yield buffered_event
 
-                # 🔥 取消人为延迟，防止队列堆积
+                #  Eliminate artificial delays and prevent queue build-up
                 event_type = buffered_event.get("event_type")
                 # if event_type == "thinking_token":
                 #     await asyncio.sleep(0.005)
-                # 其他事件不加延迟，快速发送
+                # Other events are sent quickly without delay
 
-                # 检查是否是结束事件
+                # Check if it is an end event
                 if event_type in ["task_complete", "task_error", "task_cancel"]:
                     logger.info(f"[StreamEvents] Task {task_id} already completed, sent {buffered_count} buffered events (skipped {skipped_count})")
                     return
@@ -489,10 +489,10 @@ class EventManager:
         if buffered_count > 0 or skipped_count > 0:
             logger.info(f"[StreamEvents] Task {task_id}: Drained {buffered_count} buffered events, skipped {skipped_count}")
 
-        # 🔥 DEBUG: 记录进入实时循环
+        #  DEBUG: Recording goes into real-time loop
         logger.info(f"[StreamEvents] Task {task_id}: Entering real-time loop, queue size: {queue.qsize()}")
 
-        # 然后实时推送新事件
+        # Then push new events in real time
         try:
             while True:
                 try:
@@ -500,47 +500,47 @@ class EventManager:
                     event = await asyncio.wait_for(queue.get(), timeout=30)
                     logger.debug(f"[StreamEvents] Task {task_id}: Got event from queue: {event.get('event_type')}")
 
-                    # 🔥 过滤掉序列号 <= after_sequence 的事件
+                    #  Filter out serial numbers <= after_sequence events
                     event_sequence = event.get("sequence", 0)
                     if event_sequence <= after_sequence:
                         logger.debug(f"[StreamEvents] Task {task_id}: Skipping event seq={event_sequence} (after_sequence={after_sequence})")
                         continue
 
-                    # 🔥 DEBUG: 记录重要事件被发送
+                    #  DEBUG: Records important events are sent
                     event_type = event.get("event_type")
                     if event_type in ["thinking_start", "thinking_end", "dispatch", "task_complete", "task_error", "tool_call", "tool_result", "llm_action"]:
                         logger.info(f"[StreamEvents] Yielding {event_type} (seq={event_sequence}) for task {task_id}")
 
                     yield event
 
-                    # 🔥 取消人为延迟，防止队列堆积
+                    #  Eliminate artificial delays and prevent queue build-up
                     # if event_type == "thinking_token":
                     #     await asyncio.sleep(0.01)
 
-                    # 检查是否是结束事件
+                    # Check if it is an end event
                     if event.get("event_type") in ["task_complete", "task_error", "task_cancel"]:
                         break
 
                 except asyncio.TimeoutError:
-                    # 发送心跳
+                    # Send heartbeat
                     yield {"event_type": "heartbeat", "timestamp": datetime.now(timezone.utc).isoformat()}
 
         except GeneratorExit:
-            # SSE 连接断开
+            # SSE Lost connection
             logger.debug(f"SSE stream closed for task {task_id}")
-        # 🔥 不要移除队列，让 AgentRunner 管理队列的生命周期
+        #  Don't remove the queue, let AgentRunner Manage queue lifecycle
     
     def create_emitter(self, task_id: str) -> AgentEventEmitter:
-        """创建事件发射器"""
+        """Create event emitter"""
         return AgentEventEmitter(task_id, self)
     
     async def close(self):
-        """关闭事件管理器，清理资源"""
-        # 清理所有队列
+        """Close the event manager and clean up resources"""
+        # Clear all queues
         for task_id in list(self._event_queues.keys()):
             self.remove_queue(task_id)
         
-        # 清理所有回调
+        # Clean up all callbacks
         self._event_callbacks.clear()
         
         logger.debug("EventManager closed")
