@@ -1,8 +1,8 @@
 """
-LLM工厂类 - 统一创建和管理LLM适配器
+LLMFactory class - Unified creation and managementLLMadapter
 
-使用 LiteLLM 作为主要适配器，支持大多数 LLM 提供商。
-对于 API 格式特殊的提供商（百度、MiniMax、豆包），使用原生适配器。
+Use LiteLLM As the primary adapter, supports most LLM provider.
+for API Format-specific providers (Baidu,MiniMax, bean bag), use the native adapter.
 """
 
 from typing import Dict, List
@@ -16,7 +16,7 @@ from .adapters import (
 )
 
 
-# 必须使用原生适配器的提供商（API 格式特殊）
+# The provider of the native adapter must be used (API special format)
 NATIVE_ONLY_PROVIDERS = {
     LLMProvider.BAIDU,
     LLMProvider.MINIMAX,
@@ -25,48 +25,48 @@ NATIVE_ONLY_PROVIDERS = {
 
 
 class LLMFactory:
-    """LLM工厂类"""
+    """LLMFactory class"""
 
     _adapters: Dict[str, BaseLLMAdapter] = {}
 
     @classmethod
     def create_adapter(cls, config: LLMConfig) -> BaseLLMAdapter:
-        """创建LLM适配器实例"""
+        """createLLMadapter instance"""
         cache_key = cls._get_cache_key(config)
 
-        # 从缓存中获取
+        # Get from cache
         if cache_key in cls._adapters:
             return cls._adapters[cache_key]
 
-        # 创建新的适配器实例
+        # Create a new adapter instance
         adapter = cls._instantiate_adapter(config)
 
-        # 缓存实例
+        # cache instance
         cls._adapters[cache_key] = adapter
 
         return adapter
 
     @classmethod
     def _instantiate_adapter(cls, config: LLMConfig) -> BaseLLMAdapter:
-        """根据提供商类型实例化适配器"""
-        # 如果未指定模型，使用默认模型
+        """Instantiate adapter based on provider type"""
+        # If no model is specified, the default model is used
         if not config.model:
             config.model = DEFAULT_MODELS.get(config.provider, "gpt-4o-mini")
 
-        # 对于必须使用原生适配器的提供商
+        # For providers who must use native adapters
         if config.provider in NATIVE_ONLY_PROVIDERS:
             return cls._create_native_adapter(config)
 
-        # 其他提供商使用 LiteLLM
+        # Other providers use LiteLLM
         if LiteLLMAdapter.supports_provider(config.provider):
             return LiteLLMAdapter(config)
 
-        # 不支持的提供商
-        raise ValueError(f"不支持的LLM提供商: {config.provider}")
+        # Unsupported provider
+        raise ValueError(f"Not supportedLLMprovider: {config.provider}")
 
     @classmethod
     def _create_native_adapter(cls, config: LLMConfig) -> BaseLLMAdapter:
-        """创建原生适配器（仅用于 API 格式特殊的提供商）"""
+        """Create native adapter (only for API Format-specific providers)"""
         native_adapter_map = {
             LLMProvider.BAIDU: BaiduAdapter,
             LLMProvider.MINIMAX: MinimaxAdapter,
@@ -75,34 +75,34 @@ class LLMFactory:
 
         adapter_class = native_adapter_map.get(config.provider)
         if not adapter_class:
-            raise ValueError(f"不支持的原生适配器提供商: {config.provider}")
+            raise ValueError(f"Unsupported native adapter provider: {config.provider}")
 
         return adapter_class(config)
 
     @classmethod
     def _get_cache_key(cls, config: LLMConfig) -> str:
-        """生成缓存键"""
+        """Generate cache key"""
         api_key_prefix = config.api_key[:8] if config.api_key else "no-key"
         return f"{config.provider.value}:{config.model}:{api_key_prefix}"
 
     @classmethod
     def clear_cache(cls) -> None:
-        """清除缓存"""
+        """clear cache"""
         cls._adapters.clear()
 
     @classmethod
     def get_supported_providers(cls) -> List[LLMProvider]:
-        """获取支持的提供商列表"""
+        """Get a list of supported providers"""
         return list(LLMProvider)
 
     @classmethod
     def get_default_model(cls, provider: LLMProvider) -> str:
-        """获取提供商的默认模型"""
+        """Get the provider's default model"""
         return DEFAULT_MODELS.get(provider, "gpt-4o-mini")
 
     @classmethod
     def get_available_models(cls, provider: LLMProvider) -> List[str]:
-        """获取提供商的可用模型列表 (2025年最新)"""
+        """Get a list of available models from a provider (2025latest in year)"""
         models = {
             LLMProvider.GEMINI: [
                 "gemini-3-pro",
