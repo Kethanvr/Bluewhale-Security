@@ -1,6 +1,6 @@
 """
-代码分块器 - 基于 Tree-sitter AST 的智能代码分块
-使用先进的 Python 库实现专业级代码解析
+code chunker - Based on Tree-sitter AST Intelligent code chunking
+Use advanced Python Library implements professional-level code analysis
 """
 
 import re
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class ChunkType(Enum):
-    """代码块类型"""
+    """code block type"""
     FILE = "file"
     MODULE = "module"
     CLASS = "class"
@@ -35,41 +35,41 @@ class ChunkType(Enum):
 
 @dataclass
 class CodeChunk:
-    """代码块"""
+    """code block"""
     id: str
     content: str
     file_path: str
     language: str
     chunk_type: ChunkType
     
-    # 位置信息
+    # location information
     line_start: int = 0
     line_end: int = 0
     byte_start: int = 0
     byte_end: int = 0
     
-    # 语义信息
+    # semantic information
     name: Optional[str] = None
     parent_name: Optional[str] = None
     signature: Optional[str] = None
     docstring: Optional[str] = None
     
-    # AST 信息
+    # AST information
     ast_type: Optional[str] = None
     
-    # 关联信息
+    # Related information
     imports: List[str] = field(default_factory=list)
     calls: List[str] = field(default_factory=list)
     dependencies: List[str] = field(default_factory=list)
     definitions: List[str] = field(default_factory=list)
     
-    # 安全相关
+    # Security related
     security_indicators: List[str] = field(default_factory=list)
     
-    # 元数据
+    # Metadata
     metadata: Dict[str, Any] = field(default_factory=dict)
     
-    # Token 估算
+    # Token Estimate
     estimated_tokens: int = 0
     
     def __post_init__(self):
@@ -79,12 +79,12 @@ class CodeChunk:
             self.estimated_tokens = self._estimate_tokens()
     
     def _generate_id(self) -> str:
-        # 使用完整内容的 hash 确保唯一性
+        # Use full content hash ensure uniqueness
         content = f"{self.file_path}:{self.line_start}:{self.line_end}:{self.content}"
         return hashlib.sha256(content.encode()).hexdigest()[:16]
     
     def _estimate_tokens(self) -> int:
-        # 使用 tiktoken 如果可用
+        # Use tiktoken if available
         try:
             import tiktoken
             enc = tiktoken.get_encoding("cl100k_base")
@@ -112,7 +112,7 @@ class CodeChunk:
             "security_indicators": self.security_indicators,
             "estimated_tokens": self.estimated_tokens,
         }
-        # 将 metadata 中的字段提升到顶级，确保 file_hash 等字段可以被正确检索
+        # will metadata Promote the fields in to the top level, ensuring file_hash fields can be retrieved correctly
         if self.metadata:
             for key, value in self.metadata.items():
                 if key not in result:
@@ -120,7 +120,7 @@ class CodeChunk:
         return result
     
     def to_embedding_text(self) -> str:
-        """生成用于嵌入的文本"""
+        """Generate text for embedding"""
         parts = []
         parts.append(f"File: {self.file_path}")
         if self.name:
@@ -137,11 +137,11 @@ class CodeChunk:
 
 class TreeSitterParser:
     """
-    基于 Tree-sitter 的代码解析器
-    提供 AST 级别的代码分析
+    Based on Tree-sitter code parser
+    provide AST level code analysis
     """
     
-    # 语言映射
+    # language mapping
     LANGUAGE_MAP = {
         ".py": "python",
         ".js": "javascript",
@@ -162,7 +162,7 @@ class TreeSitterParser:
         ".swift": "swift",
     }
     
-    # 各语言的函数/类节点类型
+    # Functions in each language/class node type
     DEFINITION_TYPES = {
         "python": {
             "class": ["class_definition"],
@@ -195,7 +195,7 @@ class TreeSitterParser:
         },
     }
     
-    # tree-sitter-languages 支持的语言列表
+    # tree-sitter-languages Supported language list
     SUPPORTED_LANGUAGES = {
         "python", "javascript", "typescript", "tsx", "java", "go", "rust",
         "c", "cpp", "csharp", "php", "ruby", "kotlin", "swift", "bash",
@@ -207,13 +207,13 @@ class TreeSitterParser:
         self._initialized = False
 
     def _ensure_initialized(self, language: str) -> bool:
-        """确保语言解析器已初始化"""
+        """Make sure the language parser is initialized"""
         if language in self._parsers:
             return True
 
-        # 检查语言是否受支持
+        # Check if the language is supported
         if language not in self.SUPPORTED_LANGUAGES:
-            # 不是 tree-sitter 支持的语言，静默跳过
+            # No tree-sitter Supported languages, silently skipped
             return False
 
         try:
@@ -231,7 +231,7 @@ class TreeSitterParser:
             return False
     
     def parse(self, code: str, language: str) -> Optional[Any]:
-        """解析代码返回 AST（同步方法）"""
+        """Parsing code returns AST(synchronized method)"""
         if not self._ensure_initialized(language):
             return None
 
@@ -248,15 +248,15 @@ class TreeSitterParser:
 
     async def parse_async(self, code: str, language: str) -> Optional[Any]:
         """
-        异步解析代码返回 AST
+        Asynchronous parsing code returns AST
 
-        将 CPU 密集型的 Tree-sitter 解析操作放到线程池中执行，
-        避免阻塞事件循环
+        will CPU intensive Tree-sitter The parsing operation is executed in the thread pool.
+        Avoid blocking the event loop
         """
         return await asyncio.to_thread(self.parse, code, language)
 
     def extract_definitions(self, tree: Any, code: str, language: str) -> List[Dict[str, Any]]:
-        """从 AST 提取定义"""
+        """from AST Extract definition"""
         if tree is None:
             return []
 
@@ -266,18 +266,18 @@ class TreeSitterParser:
         def traverse(node, parent_name=None):
             node_type = node.type
 
-            # 检查是否是定义节点
+            # Check if it is a definition node
             matched = False
             for def_category, types in definition_types.items():
                 if node_type in types:
                     name = self._extract_name(node, language)
 
-                    # 根据是否有 parent_name 来区分 function 和 method
+                    # According to whether there is parent_name to distinguish function and method
                     actual_category = def_category
                     if def_category == "function" and parent_name:
                         actual_category = "method"
                     elif def_category == "method" and not parent_name:
-                        # 跳过没有 parent 的 method 定义（由 function 类别处理）
+                        # skip no parent of method Definition (by function category processing)
                         continue
 
                     definitions.append({
@@ -293,16 +293,16 @@ class TreeSitterParser:
 
                     matched = True
 
-                    # 对于类，继续遍历子节点找方法
+                    # For classes, continue traversing the child nodes to find methods
                     if def_category == "class":
                         for child in node.children:
                             traverse(child, name)
                         return
 
-                    # 匹配到一个类别后就不再匹配其他类别
+                    # After matching one category, it will no longer match other categories.
                     break
 
-            # 如果没有匹配到定义，继续遍历子节点
+            # If no definition is found, continue traversing the child nodes
             if not matched:
                 for child in node.children:
                     traverse(child, parent_name)
@@ -311,13 +311,13 @@ class TreeSitterParser:
         return definitions
     
     def _extract_name(self, node: Any, language: str) -> Optional[str]:
-        """从节点提取名称"""
-        # 查找 identifier 子节点
+        """Extract name from node"""
+        # Find identifier child node
         for child in node.children:
             if child.type in ["identifier", "name", "type_identifier", "property_identifier"]:
                 return child.text.decode() if isinstance(child.text, bytes) else child.text
         
-        # 对于某些语言的特殊处理
+        # Special handling for some languages
         if language == "python":
             for child in node.children:
                 if child.type == "name":
@@ -328,11 +328,11 @@ class TreeSitterParser:
 
 class CodeSplitter:
     """
-    高级代码分块器
-    使用 Tree-sitter 进行 AST 解析，支持多种编程语言
+    Advanced code chunker
+    Use Tree-sitter carry out AST Parsing, supporting multiple programming languages
     """
     
-    # 危险函数/模式（用于安全指标）
+    # hazard function/Mode (for security metrics)
     SECURITY_PATTERNS = {
         "python": [
             (r"\bexec\s*\(", "exec"),
@@ -403,7 +403,7 @@ class CodeSplitter:
         self._ts_parser = TreeSitterParser() if use_tree_sitter else None
     
     def detect_language(self, file_path: str) -> str:
-        """检测编程语言"""
+        """Detect programming languages"""
         ext = Path(file_path).suffix.lower()
         return TreeSitterParser.LANGUAGE_MAP.get(ext, "text")
     
@@ -414,15 +414,15 @@ class CodeSplitter:
         language: Optional[str] = None
     ) -> List[CodeChunk]:
         """
-        分割单个文件
+        Split a single file
         
         Args:
-            content: 文件内容
-            file_path: 文件路径
-            language: 编程语言（可选）
+            content: File content
+            file_path: file path
+            language: Programming language (optional)
             
         Returns:
-            代码块列表
+            code block list
         """
         if not content or not content.strip():
             return []
@@ -433,31 +433,31 @@ class CodeSplitter:
         chunks = []
         
         try:
-            # 尝试使用 Tree-sitter 解析
+            # Try using Tree-sitter parse
             if self.use_tree_sitter and self._ts_parser:
                 tree = self._ts_parser.parse(content, language)
                 if tree:
                     chunks = self._split_by_ast(content, file_path, language, tree)
             
-            # 如果 AST 解析失败或没有结果，使用增强的正则解析
+            # if AST Parsing fails or there is no result, use enhanced regular parsing
             if not chunks:
                 chunks = self._split_by_enhanced_regex(content, file_path, language)
             
-            # 如果还是没有，使用基于行的分块
+            # If still not available, use row-based chunking
             if not chunks:
                 chunks = self._split_by_lines(content, file_path, language)
             
-            # 后处理：提取安全指标
+            # Post-processing: Extract security indicators
             for chunk in chunks:
                 chunk.security_indicators = self._extract_security_indicators(
                     chunk.content, language
                 )
             
-            # 后处理：使用语义分析增强
+            # Post-processing: Enhanced with semantic analysis
             self._enrich_chunks_with_semantics(chunks, content, language)
             
         except Exception as e:
-            logger.warning(f"分块失败 {file_path}: {e}, 使用简单分块")
+            logger.warning(f"Chunking failed {file_path}: {e}, Use simple chunking")
             chunks = self._split_by_lines(content, file_path, language)
 
         return chunks
@@ -469,18 +469,18 @@ class CodeSplitter:
         language: Optional[str] = None
     ) -> List[CodeChunk]:
         """
-        异步分割单个文件
+        Split a single file asynchronously
 
-        将 CPU 密集型的分块操作（包括 Tree-sitter 解析）放到线程池中执行，
-        避免阻塞事件循环。
+        will CPU Intensive chunking operations (including Tree-sitter parsing) into the thread pool for execution,
+        Avoid blocking the event loop.
 
         Args:
-            content: 文件内容
-            file_path: 文件路径
-            language: 编程语言（可选）
+            content: File content
+            file_path: file path
+            language: Programming language (optional)
 
         Returns:
-            代码块列表
+            code block list
         """
         return await asyncio.to_thread(self.split_file, content, file_path, language)
 
@@ -491,22 +491,22 @@ class CodeSplitter:
         language: str,
         tree: Any
     ) -> List[CodeChunk]:
-        """基于 AST 分块"""
+        """Based on AST Chunking"""
         chunks = []
         lines = content.split('\n')
         
-        # 提取定义
+        # Extract definition
         definitions = self._ts_parser.extract_definitions(tree, content, language)
         
         if not definitions:
             return []
         
-        # 为每个定义创建代码块
+        # Create code blocks for each definition
         for defn in definitions:
             start_line = defn["start_point"][0]
             end_line = defn["end_point"][0]
             
-            # 提取代码内容
+            # Extract code content
             chunk_lines = lines[start_line:end_line + 1]
             chunk_content = '\n'.join(chunk_lines)
             
@@ -535,7 +535,7 @@ class CodeSplitter:
                 ast_type=defn.get("node_type"),
             )
             
-            # 如果块太大，进一步分割
+            # If the block is too big, split it further
             if chunk.estimated_tokens > self.max_chunk_size:
                 sub_chunks = self._split_large_chunk(chunk)
                 chunks.extend(sub_chunks)
@@ -550,11 +550,11 @@ class CodeSplitter:
         file_path: str,
         language: str
     ) -> List[CodeChunk]:
-        """增强的正则表达式分块（支持更多语言）"""
+        """Enhanced regular expression chunking (more languages supported)"""
         chunks = []
         lines = content.split('\n')
         
-        # 各语言的定义模式
+        # Definition patterns for each language
         patterns = {
             "python": [
                 (r"^(\s*)class\s+(\w+)(?:\s*\([^)]*\))?\s*:", ChunkType.CLASS),
@@ -591,7 +591,7 @@ class CodeSplitter:
         if not lang_patterns:
             return []
         
-        # 找到所有定义的位置
+        # Find all defined locations
         definitions = []
         for i, line in enumerate(lines):
             for pattern, chunk_type in lang_patterns:
@@ -610,20 +610,20 @@ class CodeSplitter:
         if not definitions:
             return []
         
-        # 计算每个定义的范围
+        # Calculate the range of each definition
         for i, defn in enumerate(definitions):
             start_line = defn["line"]
             base_indent = defn["indent"]
             
-            # 查找结束位置
+            # Find end position
             end_line = len(lines) - 1
             for j in range(start_line + 1, len(lines)):
                 line = lines[j]
                 if line.strip():
                     current_indent = len(line) - len(line.lstrip())
-                    # 如果缩进回到基础级别，检查是否是下一个定义
+                    # If indented back to base level, check if it is the next definition
                     if current_indent <= base_indent:
-                        # 检查是否是下一个定义
+                        # Check if it is the next definition
                         is_next_def = any(d["line"] == j for d in definitions)
                         if is_next_def or (current_indent < base_indent):
                             end_line = j - 1
@@ -659,11 +659,11 @@ class CodeSplitter:
         file_path: str,
         language: str
     ) -> List[CodeChunk]:
-        """基于行数分块（回退方案）"""
+        """Chunking based on row count (fallback solution)"""
         chunks = []
         lines = content.split('\n')
         
-        # 估算每行 Token 数
+        # Estimate each row Token number
         total_tokens = len(content) // 4
         avg_tokens_per_line = max(1, total_tokens // max(1, len(lines)))
         lines_per_chunk = max(10, self.max_chunk_size // avg_tokens_per_line)
@@ -693,7 +693,7 @@ class CodeSplitter:
         return chunks
     
     def _split_large_chunk(self, chunk: CodeChunk) -> List[CodeChunk]:
-        """分割过大的代码块"""
+        """Split code blocks that are too large"""
         sub_chunks = []
         lines = chunk.content.split('\n')
         
@@ -723,11 +723,11 @@ class CodeSplitter:
         return sub_chunks if sub_chunks else [chunk]
     
     def _extract_security_indicators(self, content: str, language: str) -> List[str]:
-        """提取安全相关指标"""
+        """Extract security-related indicators"""
         indicators = []
         patterns = self.SECURITY_PATTERNS.get(language, [])
         
-        # 添加通用模式
+        # Add common mode
         common_patterns = [
             (r"password", "password"),
             (r"secret", "secret"),
@@ -755,22 +755,22 @@ class CodeSplitter:
         full_content: str,
         language: str
     ):
-        """使用语义分析增强代码块"""
-        # 提取导入
+        """Enhance code blocks with semantic analysis"""
+        # Extract import
         imports = self._extract_imports(full_content, language)
         
         for chunk in chunks:
-            # 添加相关导入
+            # Add relevant imports
             chunk.imports = self._filter_relevant_imports(imports, chunk.content)
             
-            # 提取函数调用
+            # Extract function calls
             chunk.calls = self._extract_function_calls(chunk.content, language)
             
-            # 提取定义
+            # Extract definition
             chunk.definitions = self._extract_definitions(chunk.content, language)
     
     def _extract_imports(self, content: str, language: str) -> List[str]:
-        """提取导入语句"""
+        """Extract import statements"""
         imports = []
         
         patterns = {
@@ -800,7 +800,7 @@ class CodeSplitter:
         return list(set(imports))
     
     def _filter_relevant_imports(self, all_imports: List[str], chunk_content: str) -> List[str]:
-        """过滤与代码块相关的导入"""
+        """Filter imports related to code blocks"""
         relevant = []
         for imp in all_imports:
             module_name = imp.split('.')[-1]
@@ -809,7 +809,7 @@ class CodeSplitter:
         return relevant[:20]
     
     def _extract_function_calls(self, content: str, language: str) -> List[str]:
-        """提取函数调用"""
+        """Extract function calls"""
         pattern = r'\b(\w+)\s*\('
         matches = re.findall(pattern, content)
         
@@ -826,7 +826,7 @@ class CodeSplitter:
         return list(set(calls))[:30]
     
     def _extract_definitions(self, content: str, language: str) -> List[str]:
-        """提取定义的标识符"""
+        """Extract the defined identifier"""
         definitions = []
         
         patterns = {
