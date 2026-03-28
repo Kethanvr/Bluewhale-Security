@@ -1,7 +1,7 @@
 """
-嵌入模型配置 API
-独立于 LLM 配置，专门用于 RAG 系统的嵌入模型
-使用 UserConfig.other_config 持久化存储
+Embed model configuration API
+independent from LLM configuration, specifically for RAG Embedded model of the system
+Use UserConfig.other_config Persistent storage
 """
 
 import asyncio
@@ -26,7 +26,7 @@ router = APIRouter()
 # ============ Schemas ============
 
 class EmbeddingProvider(BaseModel):
-    """嵌入模型提供商"""
+    """Embed model provider"""
     id: str
     name: str
     description: str
@@ -36,51 +36,51 @@ class EmbeddingProvider(BaseModel):
 
 
 class EmbeddingConfig(BaseModel):
-    """嵌入模型配置"""
-    provider: str = Field(description="提供商: openai, ollama, azure, cohere, huggingface, jina, qwen")
-    model: str = Field(description="模型名称")
-    api_key: Optional[str] = Field(default=None, description="API Key (如需要)")
-    base_url: Optional[str] = Field(default=None, description="自定义 API 端点")
-    dimensions: Optional[int] = Field(default=None, description="向量维度 (某些模型支持)")
-    batch_size: int = Field(default=100, description="批处理大小")
+    """Embed model configuration"""
+    provider: str = Field(description="provider: openai, ollama, azure, cohere, huggingface, jina, qwen")
+    model: str = Field(description="Model name")
+    api_key: Optional[str] = Field(default=None, description="API Key (if necessary)")
+    base_url: Optional[str] = Field(default=None, description="Customize API endpoint")
+    dimensions: Optional[int] = Field(default=None, description="vector dimensions (Some models support)")
+    batch_size: int = Field(default=100, description="batch size")
 
 
 class EmbeddingConfigResponse(BaseModel):
-    """配置响应"""
+    """Configure response"""
     provider: str
     model: str
-    api_key: Optional[str] = None  # 返回 API Key
+    api_key: Optional[str] = None  # Return API Key
     base_url: Optional[str]
     dimensions: int
     batch_size: int
 
 
 class TestEmbeddingRequest(BaseModel):
-    """测试嵌入请求"""
+    """Test embed requests"""
     provider: str
     model: str
     api_key: Optional[str] = None
     base_url: Optional[str] = None
-    dimension: Optional[int] = None  # 自定义维度（Ollama等场景）
-    test_text: str = "这是一段测试文本，用于验证嵌入模型是否正常工作。"
+    dimension: Optional[int] = None  # custom dimensions (Ollamaetc. scenes)
+    test_text: str = "This is a test text to verify that the embedding model is working properly."
 
 
 class TestEmbeddingResponse(BaseModel):
-    """测试嵌入响应"""
+    """Test embedded response"""
     success: bool
     message: str
     dimensions: Optional[int] = None
-    sample_embedding: Optional[List[float]] = None  # 前 5 个维度
+    sample_embedding: Optional[List[float]] = None  # before 5 dimensions
     latency_ms: Optional[int] = None
 
 
-# ============ 提供商配置 ============
+# ============ Provider configuration ============
 
 EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
     EmbeddingProvider(
         id="openai",
-        name="OpenAI (兼容 DeepSeek/Moonshot/智谱 等)",
-        description="OpenAI 官方或兼容 API，填写自定义端点可接入其他服务商",
+        name="OpenAI (Compatible DeepSeek/Moonshot/Wisdom spectrum Wait)",
+        description="OpenAI official or compatible API, fill in the custom endpoint to connect to other service providers",
         models=[
             "text-embedding-3-small",
             "text-embedding-3-large",
@@ -92,7 +92,7 @@ EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
     EmbeddingProvider(
         id="azure",
         name="Azure OpenAI",
-        description="Azure 托管的 OpenAI 嵌入模型",
+        description="Azure managed OpenAI embedded model",
         models=[
             "text-embedding-3-small",
             "text-embedding-3-large",
@@ -103,8 +103,8 @@ EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
     ),
     EmbeddingProvider(
         id="ollama",
-        name="Ollama (本地)",
-        description="本地运行的开源嵌入模型 (使用 /api/embed 端点)",
+        name="Ollama (local)",
+        description="Open source embedding model that runs locally (Use /api/embed endpoint)",
         models=[
             "nomic-embed-text",
             "mxbai-embed-large",
@@ -146,7 +146,7 @@ EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
     EmbeddingProvider(
         id="jina",
         name="Jina AI",
-        description="Jina AI 嵌入模型，代码嵌入效果好",
+        description="Jina AI Embed model, code embedding effect is good",
         models=[
             "jina-embeddings-v2-base-code",
             "jina-embeddings-v2-base-en",
@@ -158,7 +158,7 @@ EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
     EmbeddingProvider(
         id="qwen",
         name="Qwen (DashScope)",
-        description="阿里云 DashScope Qwen 嵌入模型，兼容 OpenAI embeddings 接口",
+        description="Alibaba Cloud DashScope Qwen Embed model, compatible OpenAI embeddings interface",
         models=[
             "text-embedding-v4",
             "text-embedding-v3",
@@ -170,13 +170,13 @@ EMBEDDING_PROVIDERS: List[EmbeddingProvider] = [
 ]
 
 
-# ============ 数据库持久化存储 (异步) ============
+# ============ Database persistent storage (asynchronous) ============
 
 EMBEDDING_CONFIG_KEY = "embedding_config"
 
 
 async def get_embedding_config_from_db(db: AsyncSession, user_id: str) -> EmbeddingConfig:
-    """从数据库获取嵌入配置（异步）"""
+    """Get embedded configuration from database (asynchronous)"""
     result = await db.execute(
         select(UserConfig).where(UserConfig.user_id == user_id)
     )
@@ -196,13 +196,13 @@ async def get_embedding_config_from_db(db: AsyncSession, user_id: str) -> Embedd
                     dimensions=embedding_data.get("dimensions"),
                     batch_size=embedding_data.get("batch_size", 100),
                 )
-                print(f"[EmbeddingConfig] 读取用户 {user_id} 的嵌入配置: provider={config.provider}, model={config.model}")
+                print(f"[EmbeddingConfig] Read user {user_id} embedded configuration: provider={config.provider}, model={config.model}")
                 return config
         except (json.JSONDecodeError, AttributeError) as e:
-            print(f"[EmbeddingConfig] 解析用户 {user_id} 配置失败: {e}")
+            print(f"[EmbeddingConfig] parse user {user_id} Configuration failed: {e}")
 
-    # 返回默认配置
-    print(f"[EmbeddingConfig] 用户 {user_id} 无保存配置，返回默认值")
+    # Return to default configuration
+    print(f"[EmbeddingConfig] User {user_id} No saved configuration, return to default value")
     return EmbeddingConfig(
         provider=settings.EMBEDDING_PROVIDER,
         model=settings.EMBEDDING_MODEL,
@@ -213,13 +213,13 @@ async def get_embedding_config_from_db(db: AsyncSession, user_id: str) -> Embedd
 
 
 async def save_embedding_config_to_db(db: AsyncSession, user_id: str, config: EmbeddingConfig) -> None:
-    """保存嵌入配置到数据库（异步）"""
+    """Save embedded configuration to database (asynchronous)"""
     result = await db.execute(
         select(UserConfig).where(UserConfig.user_id == user_id)
     )
     user_config = result.scalar_one_or_none()
 
-    # 准备嵌入配置数据
+    # Prepare to embed configuration data
     embedding_data = {
         "provider": config.provider,
         "model": config.model,
@@ -230,7 +230,7 @@ async def save_embedding_config_to_db(db: AsyncSession, user_id: str, config: Em
     }
 
     if user_config:
-        # 更新现有配置
+        # Update existing configuration
         try:
             other_config = json.loads(user_config.other_config) if user_config.other_config else {}
         except (json.JSONDecodeError, TypeError):
@@ -238,10 +238,10 @@ async def save_embedding_config_to_db(db: AsyncSession, user_id: str, config: Em
 
         other_config[EMBEDDING_CONFIG_KEY] = embedding_data
         user_config.other_config = json.dumps(other_config)
-        # 🔥 显式标记 other_config 字段已修改，确保 SQLAlchemy 检测到变化
+        #  Explicit tag other_config The field has been modified, make sure SQLAlchemy Change detected
         flag_modified(user_config, "other_config")
     else:
-        # 创建新配置
+        # Create new configuration
         user_config = UserConfig(
             id=str(uuid.uuid4()),
             user_id=user_id,
@@ -251,7 +251,7 @@ async def save_embedding_config_to_db(db: AsyncSession, user_id: str, config: Em
         db.add(user_config)
 
     await db.commit()
-    print(f"[EmbeddingConfig] 已保存用户 {user_id} 的嵌入配置: provider={config.provider}, model={config.model}")
+    print(f"[EmbeddingConfig] Saved user {user_id} embedded configuration: provider={config.provider}, model={config.model}")
 
 
 # ============ API Endpoints ============
@@ -261,7 +261,7 @@ async def list_embedding_providers(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取可用的嵌入模型提供商列表
+    Get a list of available embed model providers
     """
     return EMBEDDING_PROVIDERS
 
@@ -272,11 +272,11 @@ async def get_current_config(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取当前嵌入模型配置（从数据库读取）
+    Get the current embedded model configuration (read from database)
     """
     config = await get_embedding_config_from_db(db, current_user.id)
 
-    # 获取维度：优先使用用户配置的维度，否则使用默认值
+    # Get dimensions: User-configured dimensions are used first, otherwise the default values are used
     dimensions = config.dimensions if config.dimensions else _get_model_dimensions(config.provider, config.model)
 
     return EmbeddingConfigResponse(
@@ -296,25 +296,25 @@ async def update_config(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    更新嵌入模型配置（持久化到数据库）
+    Update embedded model configuration (persisted to database)
     """
-    # 验证提供商
+    # Authentication provider
     provider_ids = [p.id for p in EMBEDDING_PROVIDERS]
     if config.provider not in provider_ids:
-        raise HTTPException(status_code=400, detail=f"不支持的提供商: {config.provider}")
+        raise HTTPException(status_code=400, detail=f"Unsupported provider: {config.provider}")
 
-    # 获取提供商信息（用于检查 API Key 要求）
+    # Get provider information (for checking API Key requirements)
     provider = next((p for p in EMBEDDING_PROVIDERS if p.id == config.provider), None)
-    # 注意：不再强制验证模型名称，允许用户输入自定义模型
+    # Note: Validation of model names is no longer mandatory, allowing users to enter custom models
 
-    # 检查 API Key
+    # Check API Key
     if provider and provider.requires_api_key and not config.api_key:
-        raise HTTPException(status_code=400, detail=f"{config.provider} 需要 API Key")
+        raise HTTPException(status_code=400, detail=f"{config.provider} need API Key")
 
-    # 保存到数据库
+    # Save to database
     await save_embedding_config_to_db(db, current_user.id, config)
 
-    return {"message": "配置已保存", "provider": config.provider, "model": config.model}
+    return {"message": "Configuration saved", "provider": config.provider, "model": config.model}
 
 
 @router.post("/test", response_model=TestEmbeddingResponse)
@@ -323,9 +323,9 @@ async def test_embedding(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    测试嵌入模型配置
+    Test embedded model configuration
     """
-    FIXED_DURATION = 3.0  # 固定响应时间，防止SSRF时间侧信道攻击
+    FIXED_DURATION = 3.0  # Fixed response time to preventSSRFTime side channel attack
     start_time = time.time()
 
     try:
@@ -343,27 +343,27 @@ async def test_embedding(
         embedding = await service.embed(request.test_text)
 
         elapsed = time.time() - start_time
-        latency_ms = int(elapsed * 1000)  # 在sleep前计算实际延迟
+        latency_ms = int(elapsed * 1000)  # insleepCalculate the actual delay before
         if elapsed < FIXED_DURATION:
             await asyncio.sleep(FIXED_DURATION - elapsed)
         
         return TestEmbeddingResponse(
             success=True,
-            message=f"嵌入成功! 维度: {len(embedding)}",
+            message=f"Embed successfully! Dimensions: {len(embedding)}",
             dimensions=len(embedding),
-            sample_embedding=embedding[:5],  # 返回前 5 维
+            sample_embedding=embedding[:5],  # before return 5 dimension
             latency_ms=latency_ms,
         )
         
     except Exception as e:
-        # 发生异常时也同样等待，确保时间特征一致
+        # Also wait when an exception occurs to ensure consistent time characteristics
         elapsed = time.time() - start_time
         if elapsed < FIXED_DURATION:
             await asyncio.sleep(FIXED_DURATION - elapsed)
 
         return TestEmbeddingResponse(
             success=False,
-            message=f"嵌入失败: {str(e)}",
+            message=f"Embedding failed: {str(e)}",
         )
 
 
@@ -373,12 +373,12 @@ async def get_provider_models(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取指定提供商的模型列表
+    Get a list of models from a specified provider
     """
     provider_info = next((p for p in EMBEDDING_PROVIDERS if p.id == provider), None)
     
     if not provider_info:
-        raise HTTPException(status_code=404, detail=f"提供商不存在: {provider}")
+        raise HTTPException(status_code=404, detail=f"Provider does not exist: {provider}")
     
     return {
         "provider": provider,
@@ -389,7 +389,7 @@ async def get_provider_models(
 
 
 def _get_model_dimensions(provider: str, model: str) -> int:
-    """获取模型维度"""
+    """Get model dimensions"""
     dimensions_map = {
         # OpenAI
         "text-embedding-3-small": 1536,
@@ -402,7 +402,7 @@ def _get_model_dimensions(provider: str, model: str) -> int:
         "all-minilm": 384,
         "snowflake-arctic-embed": 1024,
         "bge-m3": 1024,
-        "qwen3-embedding": 1024,  # 默认值，8b版本为4096
+        "qwen3-embedding": 1024,  # default value,8bThe version is4096
 
         # Cohere
         "embed-english-v3.0": 1024,
@@ -426,9 +426,9 @@ def _get_model_dimensions(provider: str, model: str) -> int:
         "jina-embeddings-v2-small-en": 512,
 
         # Qwen (DashScope)
-        "text-embedding-v4": 1024,  # 支持维度: 2048, 1536, 1024(默认), 768, 512, 256, 128, 64
-        "text-embedding-v3": 1024,  # 支持维度: 1024(默认), 768, 512, 256, 128, 64
-        "text-embedding-v2": 1536,  # 支持维度: 1536
+        "text-embedding-v4": 1024,  # Support dimensions: 2048, 1536, 1024(Default), 768, 512, 256, 128, 64
+        "text-embedding-v3": 1024,  # Support dimensions: 1024(Default), 768, 512, 256, 128, 64
+        "text-embedding-v2": 1536,  # Support dimensions: 1536
     }
 
     return dimensions_map.get(model, 768)
