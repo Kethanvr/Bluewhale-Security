@@ -1,7 +1,7 @@
 """
-扫描完成工具
+Scan completion tool
 
-用于主Agent结束安全审计任务，确保所有子Agent已完成。
+for mainAgentEnd the security audit task and ensure that all sub-AgentCompleted.
 """
 
 import logging
@@ -16,30 +16,30 @@ logger = logging.getLogger(__name__)
 
 
 class FinishScanInput(BaseModel):
-    """扫描完成输入参数"""
+    """Scan completed input parameters"""
     content: str = Field(
         ..., 
-        description="最终扫描报告内容，包含所有发现的漏洞总结"
+        description="Final scan report content, including a summary of all discovered vulnerabilities"
     )
     success: bool = Field(
         default=True, 
-        description="扫描是否成功完成"
+        description="Did the scan complete successfully?"
     )
 
 
 class FinishScanTool(AgentTool):
     """
-    扫描完成工具
+    Scan completion tool
     
-    只有根Agent（主Agent）才能使用此工具来正式结束安全审计任务。
+    only rootAgent(LordAgent) to use this tool to officially end the security audit task.
     
-    使用前置条件：
-    1. 所有子Agent必须已完成（completed, failed, 或 stopped 状态）
-    2. 必须提供最终报告内容
+    Use preconditions:
+    1. All childrenAgentmust have been completed (completed, failed, or stopped status)
+    2. Final report content must be provided
     
-    使用约束：
-    - 子Agent必须使用 agent_finish 工具
-    - 根Agent必须使用此工具
+    Use constraints:
+    - sonAgentMust use agent_finish Tools
+    - rootAgentThis tool is required
     """
     
     def __init__(self, agent_id: str, agent_state=None, tracer=None):
@@ -54,25 +54,25 @@ class FinishScanTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """完成整个安全扫描并生成最终报告。
+        return """Complete the entire security scan and generate a final report.
 
-只有根Agent（主编排Agent）才能使用此工具。
+only rootAgent(Main arrangerAgent) to use this tool.
 
-使用条件：
-1. 所有子Agent必须已完成
-2. 必须提供完整的扫描总结
+Conditions of use:
+1. All childrenAgentmust have been completed
+2. A complete summary of the scan must be provided
 
-参数:
-- content: 最终扫描报告内容，包含：
-  - 扫描概述
-  - 发现的漏洞列表
-  - 风险评估
-  - 修复建议
-- success: 扫描是否成功完成
+parameters:
+- content: The final scan report content includes:
+  - Scan overview
+  - List of discovered vulnerabilities
+  - risk assessment
+  - Repair suggestions
+- success: Did the scan complete successfully?
 
-不要使用此工具:
-- 如果你是子Agent（请使用 agent_finish）
-- 如果还有子Agent正在运行"""
+Don't use this tool:
+- if you are a childAgent(please use agent_finish)
+- If there is still a childAgentRunning"""
     
     @property
     def args_schema(self):
@@ -84,23 +84,23 @@ class FinishScanTool(AgentTool):
         success: bool = True,
         **kwargs
     ) -> ToolResult:
-        """执行扫描完成"""
+        """Execution scan completed"""
         
-        # 验证是否为根Agent
+        # Verify if it is rootAgent
         validation_error = self._validate_root_agent()
         if validation_error:
             return validation_error
         
-        # 验证内容
+        # Verify content
         if not content or not content.strip():
-            return ToolResult(success=False, error="报告内容不能为空")
+            return ToolResult(success=False, error=")")
         
-        # 检查是否有活跃的子Agent
+        # Check if there is an active subAgent
         active_check = self._check_active_agents()
         if active_check:
             return active_check
         
-        # 更新状态
+        # update status
         final_result = {
             "scan_completed": True,
             "content": content.strip(),
@@ -108,12 +108,12 @@ class FinishScanTool(AgentTool):
             "completed_at": datetime.now(timezone.utc).isoformat(),
         }
         
-        # 收集所有发现
+        # Collect all findings
         all_findings = self._collect_all_findings()
         final_result["total_findings"] = len(all_findings)
         final_result["findings_summary"] = self._summarize_findings(all_findings)
         
-        # 更新Agent状态
+        # updateAgentStatus
         if self.agent_state:
             self.agent_state.set_completed(final_result)
         
@@ -123,7 +123,7 @@ class FinishScanTool(AgentTool):
             final_result,
         )
         
-        # 保存到追踪器
+        # Save to tracker
         if self.tracer:
             try:
                 self.tracer.set_final_scan_result(
@@ -133,14 +133,14 @@ class FinishScanTool(AgentTool):
             except Exception as e:
                 logger.warning(f"Failed to update tracer: {e}")
         
-        # 获取统计信息
+        # Get statistics
         stats = agent_registry.get_statistics()
         
         return ToolResult(
             success=True,
             data={
                 "scan_completed": True,
-                "message": "扫描已成功完成" if success else "扫描完成但有错误",
+                "message": "Scan completed successfully" if success else "Scan completed with errors",
                 "report_length": len(content),
                 "total_findings": len(all_findings),
                 "agent_statistics": stats,
@@ -149,28 +149,28 @@ class FinishScanTool(AgentTool):
         )
     
     def _validate_root_agent(self) -> Optional[ToolResult]:
-        """验证是否为根Agent"""
-        # 检查是否有父Agent
+        """Verify if it is rootAgent"""
+        # Check if there is a parentAgent
         parent_id = agent_registry.get_parent(self.agent_id)
         
         if parent_id is not None:
             return ToolResult(
                 success=False,
-                error="此工具只能由根Agent使用。子Agent请使用 agent_finish 工具。"
+                error="This tool can only be used by rootAgentUse. sonAgentPlease use agent_finish Tools."
             )
         
-        # 检查是否为注册的根Agent
+        # Check if it is a registered rootAgent
         root_id = agent_registry.get_root_agent_id()
         if root_id and root_id != self.agent_id:
             return ToolResult(
                 success=False,
-                error=f"当前Agent不是根Agent。根Agent ID: {root_id}"
+                error=f"currentAgentnot rootAgent. rootAgent ID: {root_id}"
             )
         
         return None
     
     def _check_active_agents(self) -> Optional[ToolResult]:
-        """检查是否有活跃的子Agent"""
+        """Check if there is an active subAgent"""
         try:
             tree = agent_registry.get_agent_tree()
             
@@ -179,7 +179,7 @@ class FinishScanTool(AgentTool):
             stopping_agents = []
             
             for agent_id, node in tree["nodes"].items():
-                # 跳过当前Agent
+                # skip currentAgent
                 if agent_id == self.agent_id:
                     continue
                 
@@ -203,25 +203,25 @@ class FinishScanTool(AgentTool):
                     })
             
             if running_agents or stopping_agents:
-                message_parts = ["无法完成扫描，还有活跃的子Agent:"]
+                message_parts = ["Unable to complete scan, there are active sub-Agent:"]
                 
                 if running_agents:
-                    message_parts.append("\n\n运行中的Agent:")
+                    message_parts.append("\n\nRunningAgent:")
                     for agent in running_agents:
                         message_parts.append(
                             f"  - {agent['name']} ({agent['id']}): {agent['task']}"
                         )
                 
                 if stopping_agents:
-                    message_parts.append("\n\n正在停止的Agent:")
+                    message_parts.append("\n\nStoppingAgent:")
                     for agent in stopping_agents:
                         message_parts.append(f"  - {agent['name']} ({agent['id']})")
                 
                 message_parts.extend([
-                    "\n\n建议操作:",
-                    "1. 使用 wait_for_message 等待所有Agent完成",
-                    "2. 使用 view_agent_graph 查看Agent状态",
-                    "3. 如果需要紧急结束，发送消息要求Agent完成",
+                    "\n\nRecommended Action:",
+                    "1. Use wait_for_message waiting for allAgentComplete",
+                    "2. Use view_agent_graph ViewAgentStatus",
+                    "3. If emergency termination is required, send a message requestingAgentComplete",
                 ])
                 
                 return ToolResult(
@@ -241,7 +241,7 @@ class FinishScanTool(AgentTool):
             return None
     
     def _collect_all_findings(self) -> List[Dict[str, Any]]:
-        """收集所有子Agent的发现"""
+        """collect all subAgentdiscovery"""
         all_findings = []
         
         try:
@@ -252,7 +252,7 @@ class FinishScanTool(AgentTool):
                 if not result:
                     continue
                 
-                # 从result中提取findings
+                # fromresultextracted fromfindings
                 if isinstance(result, dict):
                     findings = result.get("findings", [])
                     if isinstance(findings, list):
@@ -277,7 +277,7 @@ class FinishScanTool(AgentTool):
         return all_findings
     
     def _summarize_findings(self, findings: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """生成发现摘要"""
+        """Generate discovery summary"""
         severity_counts = {
             "critical": 0,
             "high": 0,
@@ -289,12 +289,12 @@ class FinishScanTool(AgentTool):
         type_counts = {}
         
         for finding in findings:
-            # 统计严重性
+            # statistical severity
             severity = finding.get("severity", "medium").lower()
             if severity in severity_counts:
                 severity_counts[severity] += 1
             
-            # 统计类型
+            # Statistics type
             vuln_type = finding.get("vulnerability_type", finding.get("type", "unknown"))
             type_counts[vuln_type] = type_counts.get(vuln_type, 0) + 1
         
