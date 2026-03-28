@@ -1,5 +1,5 @@
 """
-Agent 工具基类
+Agent Tool base class
 """
 
 from abc import ABC, abstractmethod
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ToolResult:
-    """工具执行结果"""
+    """Tool execution results"""
     success: bool
     data: Any = None
     error: Optional[str] = None
@@ -31,7 +31,7 @@ class ToolResult:
         }
     
     def to_string(self, max_length: int = 5000) -> str:
-        """转换为字符串（用于 LLM 输出）"""
+        """Convert to string (for LLM output)"""
         if not self.success:
             return f"Error: {self.error}"
         
@@ -51,8 +51,8 @@ class ToolResult:
 
 class AgentTool(ABC):
     """
-    Agent 工具基类
-    所有工具需要继承此类并实现必要的方法
+    Agent Tool base class
+    All tools need to inherit this class and implement the necessary methods
     """
     
     def __init__(self):
@@ -62,27 +62,27 @@ class AgentTool(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """工具名称"""
+        """Tool name"""
         pass
     
     @property
     @abstractmethod
     def description(self) -> str:
-        """工具描述（用于 Agent 理解工具功能）"""
+        """tool description (for Agent Understand tool functionality)"""
         pass
     
     @property
     def args_schema(self) -> Optional[Type[BaseModel]]:
-        """参数 Schema（Pydantic 模型）"""
+        """parameters Schema(Pydantic model)"""
         return None
     
     @abstractmethod
     async def _execute(self, **kwargs) -> ToolResult:
-        """执行工具（子类实现）"""
+        """Execution tool (subclass implementation)"""
         pass
     
     async def execute(self, **kwargs) -> ToolResult:
-        """执行工具（带计时和日志）"""
+        """Execution tools (with timing and logging)"""
         start_time = time.time()
         
         try:
@@ -94,7 +94,7 @@ class AgentTool(ABC):
             error_msg = str(e)
             result = ToolResult(
                 success=False,
-                data=f"工具执行异常: {error_msg}",  # 🔥 修复：设置 data 字段避免 None
+                data=f"Tool execution exception: {error_msg}",  #  Fix: Settings data field avoidance None
                 error=error_msg,
             )
         
@@ -109,12 +109,12 @@ class AgentTool(ABC):
         return result
     
     def get_langchain_tool(self):
-        """转换为 LangChain Tool"""
+        """Convert to LangChain Tool"""
         from langchain.tools import Tool, StructuredTool
         import asyncio
         
         def sync_wrapper(**kwargs):
-            """同步包装器"""
+            """Synchronization wrapper"""
             loop = asyncio.get_event_loop()
             if loop.is_running():
                 import concurrent.futures
@@ -126,7 +126,7 @@ class AgentTool(ABC):
             return result.to_string()
         
         async def async_wrapper(**kwargs):
-            """异步包装器"""
+            """Async wrapper"""
             result = await self.execute(**kwargs)
             return result.to_string()
         
@@ -148,7 +148,7 @@ class AgentTool(ABC):
     
     @property
     def stats(self) -> Dict[str, Any]:
-        """工具使用统计"""
+        """Tool usage statistics"""
         return {
             "name": self.name,
             "call_count": self._call_count,
