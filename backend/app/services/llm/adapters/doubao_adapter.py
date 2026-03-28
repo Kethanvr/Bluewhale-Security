@@ -1,5 +1,5 @@
 """
-字节跳动豆包适配器
+ByteDance Beanbag Adapter
 """
 
 from ..base_adapter import BaseLLMAdapter
@@ -7,9 +7,9 @@ from ..types import LLMConfig, LLMRequest, LLMResponse, LLMError, LLMProvider, L
 
 
 class DoubaoAdapter(BaseLLMAdapter):
-    """字节跳动豆包API适配器
+    """Bytedance bean bagAPIadapter
     
-    豆包使用OpenAI兼容的API格式
+    Bean bag useOpenAICompatibleAPITry a smaller scope of operations
     """
     
     def __init__(self, config: LLMConfig):
@@ -17,16 +17,16 @@ class DoubaoAdapter(BaseLLMAdapter):
         self._base_url = config.base_url or "https://ark.cn-beijing.volces.com/api/v3"
     
     async def complete(self, request: LLMRequest) -> LLMResponse:
-        """执行实际的API调用"""
+        """perform actualAPIcall"""
         try:
             await self.validate_config()
             return await self.retry(lambda: self._send_request(request))
         except Exception as error:
             api_response = getattr(error, 'api_response', None)
-            self.handle_error(error, "豆包 API调用失败", api_response=api_response)
+            self.handle_error(error, "bean bag APIcall failed", api_response=api_response)
     
     async def _send_request(self, request: LLMRequest) -> LLMResponse:
-        """发送请求"""
+        """Send request"""
         url = f"{self._base_url}/chat/completions"
         
         messages = [{"role": m.role, "content": m.content} for m in request.messages]
@@ -62,7 +62,7 @@ class DoubaoAdapter(BaseLLMAdapter):
         choice = data.get("choices", [{}])[0]
         
         if not choice:
-            raise Exception("API响应格式异常: 缺少choices字段")
+            raise Exception("APIResponse format exception: missingchoicesField")
         
         usage = None
         if "usage" in data:
@@ -80,10 +80,10 @@ class DoubaoAdapter(BaseLLMAdapter):
         )
     
     async def validate_config(self) -> bool:
-        """验证配置是否有效"""
+        """Verify that the configuration is valid"""
         await super().validate_config()
         if not self.config.model:
-            raise LLMError("未指定豆包模型", provider=LLMProvider.DOUBAO)
+            raise LLMError("Bean bag model not specified", provider=LLMProvider.DOUBAO)
         return True
 
 
