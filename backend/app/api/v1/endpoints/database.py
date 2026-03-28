@@ -1,6 +1,6 @@
 """
-数据库管理API端点
-提供数据导出、导入、清空等功能
+Database managementAPIendpoint
+Provides data export, import, clearing and other functions
 """
 
 from typing import Any, Dict, List
@@ -24,7 +24,7 @@ router = APIRouter()
 
 
 class DatabaseExportResponse(BaseModel):
-    """数据库导出响应"""
+    """Database export response"""
     export_date: str
     user_id: str
     data: Dict[str, Any]
@@ -39,11 +39,11 @@ async def export_database(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    导出当前用户的所有数据
-    包括：项目、任务、问题、即时分析、用户配置
+    Export all data of current user
+    Includes: projects, tasks, problems, real-time analysis, user configuration
     """
     try:
-        # 1. 获取用户的所有项目
+        # 1. Get all items of user
         projects_result = await db.execute(
             select(Project)
             .where(Project.owner_id == current_user.id)
@@ -51,7 +51,7 @@ async def export_database(
         )
         projects = projects_result.scalars().all()
         
-        # 2. 获取用户的所有任务
+        # 2. Get all tasks of user
         tasks_result = await db.execute(
             select(AuditTask)
             .where(AuditTask.created_by == current_user.id)
@@ -59,7 +59,7 @@ async def export_database(
         )
         tasks = tasks_result.scalars().all()
         
-        # 3. 获取用户的所有问题（通过任务关联）
+        # 3. Get all the user's questions (via task association)
         task_ids = [task.id for task in tasks]
         issues = []
         if task_ids:
@@ -69,21 +69,21 @@ async def export_database(
             )
             issues = issues_result.scalars().all()
         
-        # 4. 获取用户的即时分析记录
+        # 4. Get users instant analysis records
         analyses_result = await db.execute(
             select(InstantAnalysis)
             .where(InstantAnalysis.user_id == current_user.id)
         )
         analyses = analyses_result.scalars().all()
         
-        # 5. 获取用户的配置
+        # 5. Get user configuration
         config_result = await db.execute(
             select(UserConfig)
             .where(UserConfig.user_id == current_user.id)
         )
         config = config_result.scalar_one_or_none()
         
-        # 6. 获取用户参与的项目（作为成员）
+        # 6. Get the projects the user participated in (as a member)
         members_result = await db.execute(
             select(ProjectMember)
             .where(ProjectMember.user_id == current_user.id)
@@ -91,7 +91,7 @@ async def export_database(
         )
         members = members_result.scalars().all()
         
-        # 7. 构建导出数据
+        # 7. Build export data
         export_data = {
             "version": "1.0.0",
             "export_date": datetime.now(timezone.utc).isoformat(),
@@ -189,12 +189,12 @@ async def export_database(
         )
         
     except Exception as e:
-        print(f"导出数据失败: {e}")
-        raise HTTPException(status_code=500, detail=f"导出数据失败: {str(e)}")
+        print(f"Failed to export data: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to export data: {str(e)}")
 
 
 class DatabaseImportRequest(BaseModel):
-    """数据库导入请求"""
+    """Database import request"""
     data: Dict[str, Any]
 
 
@@ -205,22 +205,22 @@ async def import_database(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    从 JSON 文件导入数据
-    注意：导入会合并数据，不会删除现有数据
+    from JSON File import data
+    Note: Importing will merge data and will not delete existing data
     """
     try:
-        # 读取文件内容
+        # Read file contents
         content = await file.read()
         import_data = json.loads(content.decode('utf-8'))
         
         if not isinstance(import_data, dict) or "data" not in import_data:
-            raise HTTPException(status_code=400, detail="无效的导入文件格式")
+            raise HTTPException(status_code=400, detail="Invalid import file format")
         
         data = import_data["data"]
         
-        # 验证用户ID（只能导入自己的数据）
+        # Authenticate userID(You can only import your own data)
         if data.get("user", {}).get("id") != current_user.id:
-            raise HTTPException(status_code=403, detail="只能导入自己的数据")
+            raise HTTPException(status_code=403, detail="You can only import your own data")
         
         imported_count = {
             "projects": 0,
@@ -230,7 +230,7 @@ async def import_database(
             "config": 0,
         }
         
-        # 1. 导入项目（跳过已存在的）
+        # 1. Import projects (skip existing ones)
         if "projects" in data:
             for p_data in data["projects"]:
                 existing = await db.get(Project, p_data.get("id"))
@@ -252,12 +252,12 @@ async def import_database(
         
         await db.commit()
         
-        # 2. 导入任务（需要先有项目）
+        # 2. Import tasks (need to have a project first)
         if "tasks" in data:
             for t_data in data["tasks"]:
                 existing = await db.get(AuditTask, t_data.get("id"))
                 if not existing:
-                    # 检查项目是否存在
+                    # Check if the item exists
                     project = await db.get(Project, t_data.get("project_id"))
                     if project:
                         task = AuditTask(
@@ -280,12 +280,12 @@ async def import_database(
         
         await db.commit()
         
-        # 3. 导入问题（需要先有任务）
+        # 3. Import issues (need to have tasks first)
         if "issues" in data:
             for i_data in data["issues"]:
                 existing = await db.get(AuditIssue, i_data.get("id"))
                 if not existing:
-                    # 检查任务是否存在
+                    # Check if the task exists
                     task = await db.get(AuditTask, i_data.get("task_id"))
                     if task:
                         issue = AuditIssue(
@@ -309,7 +309,7 @@ async def import_database(
         
         await db.commit()
         
-        # 4. 导入即时分析
+        # 4. Import instant analysis
         if "instant_analyses" in data:
             for a_data in data["instant_analyses"]:
                 existing = await db.get(InstantAnalysis, a_data.get("id"))
@@ -329,7 +329,7 @@ async def import_database(
         
         await db.commit()
         
-        # 5. 导入用户配置（合并）
+        # 5. Import user configuration (merge)
         if "user_config" in data and data["user_config"]:
             config_result = await db.execute(
                 select(UserConfig)
@@ -345,7 +345,7 @@ async def import_database(
                 )
                 db.add(config)
             else:
-                # 合并配置
+                # Merge configuration
                 existing_llm = json.loads(config.llm_config) if config.llm_config else {}
                 existing_other = json.loads(config.other_config) if config.other_config else {}
                 existing_llm.update(data["user_config"].get("llm_config", {}))
@@ -358,16 +358,16 @@ async def import_database(
         await db.commit()
         
         return {
-            "message": "数据导入成功",
+            "message": "Data import successful",
             "imported": imported_count
         }
         
     except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="无效的 JSON 文件格式")
+        raise HTTPException(status_code=400, detail="Invalid JSON File format")
     except Exception as e:
-        print(f"导入数据失败: {e}")
+        print(f"Import data failed: {e}")
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"导入数据失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Import data failed: {str(e)}")
 
 
 @router.delete("/clear")
@@ -376,8 +376,8 @@ async def clear_database(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    清空当前用户的所有数据
-    注意：此操作不可恢复，请谨慎使用
+    Clear all data of the current user
+    Note: This operation is not reversible, please use it with caution
     """
     try:
         deleted_count = {
@@ -388,7 +388,7 @@ async def clear_database(
             "config": 0,
         }
         
-        # 1. 删除用户的所有问题（通过任务）
+        # 1. Delete all questions for user (via task)
         tasks_result = await db.execute(
             select(AuditTask)
             .where(AuditTask.created_by == current_user.id)
@@ -406,12 +406,12 @@ async def clear_database(
                 await db.delete(issue)
             deleted_count["issues"] = len(issues)
         
-        # 2. 删除用户的所有任务
+        # 2. Delete all tasks for user
         for task in tasks:
             await db.delete(task)
         deleted_count["tasks"] = len(tasks)
         
-        # 3. 删除用户的所有项目
+        # 3. Delete all projects for user
         projects_result = await db.execute(
             select(Project)
             .where(Project.owner_id == current_user.id)
@@ -421,7 +421,7 @@ async def clear_database(
             await db.delete(project)
         deleted_count["projects"] = len(projects)
         
-        # 4. 删除用户的即时分析
+        # 4. Delete user's instant analysis
         analyses_result = await db.execute(
             select(InstantAnalysis)
             .where(InstantAnalysis.user_id == current_user.id)
@@ -431,7 +431,7 @@ async def clear_database(
             await db.delete(analysis)
         deleted_count["analyses"] = len(analyses)
         
-        # 5. 删除用户配置
+        # 5. Delete user configuration
         config_result = await db.execute(
             select(UserConfig)
             .where(UserConfig.user_id == current_user.id)
@@ -441,7 +441,7 @@ async def clear_database(
             await db.delete(config)
             deleted_count["config"] = 1
         
-        # 6. 删除用户的项目成员关系（作为成员）
+        # 6. Remove a user's project membership (as a member)
         members_result = await db.execute(
             select(ProjectMember)
             .where(ProjectMember.user_id == current_user.id)
@@ -453,18 +453,18 @@ async def clear_database(
         await db.commit()
         
         return {
-            "message": "数据已清空",
+            "message": "Data has been cleared",
             "deleted": deleted_count
         }
         
     except Exception as e:
-        print(f"清空数据失败: {e}")
+        print(f"Failed to clear data: {e}")
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"清空数据失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to clear data: {str(e)}")
 
 
 class DatabaseStatsResponse(BaseModel):
-    """数据库统计信息响应"""
+    """Database statistics response"""
     total_projects: int
     active_projects: int
     total_tasks: int
@@ -490,10 +490,10 @@ async def get_database_stats(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取当前用户的数据库统计信息
+    Get database statistics for the current user
     """
     try:
-        # 1. 项目统计
+        # 1. Project Statistics
         projects_result = await db.execute(
             select(Project)
             .where(Project.owner_id == current_user.id)
@@ -502,7 +502,7 @@ async def get_database_stats(
         total_projects = len(projects)
         active_projects = len([p for p in projects if p.is_active])
         
-        # 2. 任务统计
+        # 2. Task statistics
         tasks_result = await db.execute(
             select(AuditTask)
             .where(AuditTask.created_by == current_user.id)
@@ -514,7 +514,7 @@ async def get_database_stats(
         running_tasks = len([t for t in tasks if t.status == "running"])
         failed_tasks = len([t for t in tasks if t.status == "failed"])
         
-        # 3. 问题统计
+        # 3. Problem statistics
         task_ids = [task.id for task in tasks]
         total_issues = 0
         open_issues = 0
@@ -538,7 +538,7 @@ async def get_database_stats(
             medium_issues = len([i for i in issues if i.severity == "medium"])
             low_issues = len([i for i in issues if i.severity == "low"])
         
-        # 4. 即时分析统计
+        # 4. Real-time analysis statistics
         analyses_result = await db.execute(
             select(InstantAnalysis)
             .where(InstantAnalysis.user_id == current_user.id)
@@ -546,7 +546,7 @@ async def get_database_stats(
         analyses = analyses_result.scalars().all()
         total_analyses = len(analyses)
         
-        # 5. 项目成员统计
+        # 5. Project member statistics
         members_result = await db.execute(
             select(ProjectMember)
             .where(ProjectMember.user_id == current_user.id)
@@ -554,7 +554,7 @@ async def get_database_stats(
         members = members_result.scalars().all()
         total_members = len(members)
         
-        # 6. 配置检查
+        # 6. Configuration check
         config_result = await db.execute(
             select(UserConfig)
             .where(UserConfig.user_id == current_user.id)
@@ -582,12 +582,12 @@ async def get_database_stats(
         )
         
     except Exception as e:
-        print(f"获取统计信息失败: {e}")
-        raise HTTPException(status_code=500, detail=f"获取统计信息失败: {str(e)}")
+        print(f"Failed to obtain statistics: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to obtain statistics: {str(e)}")
 
 
 class DatabaseHealthResponse(BaseModel):
-    """数据库健康检查响应"""
+    """Database health check response"""
     status: str  # healthy, warning, error
     database_connected: bool
     total_records: int
@@ -602,7 +602,7 @@ async def check_database_health(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    检查数据库健康状态
+    Check database health status
     """
     try:
         issues = []
@@ -611,15 +611,15 @@ async def check_database_health(
         total_records = 0
         last_backup_date = None
         
-        # 1. 检查数据库连接
+        # 1. Check database connection
         try:
             await db.execute(select(1))
         except Exception as e:
             database_connected = False
-            issues.append(f"数据库连接失败: {str(e)}")
+            issues.append(f"Database connection failed: {str(e)}")
         
         if database_connected:
-            # 2. 统计总记录数
+            # 2. Statistics total number of records
             try:
                 projects_count = len((await db.execute(
                     select(Project).where(Project.owner_id == current_user.id)
@@ -635,11 +635,11 @@ async def check_database_health(
                 
                 total_records = projects_count + tasks_count + analyses_count
             except Exception as e:
-                warnings.append(f"统计记录数时出错: {str(e)}")
+                warnings.append(f"An error occurred while counting records: {str(e)}")
             
-            # 3. 检查数据完整性
+            # 3. Check data integrity
             try:
-                # 检查孤立的任务（项目不存在）
+                # Check for orphaned tasks (project does not exist)
                 tasks_result = await db.execute(
                     select(AuditTask).where(AuditTask.created_by == current_user.id)
                 )
@@ -651,9 +651,9 @@ async def check_database_health(
                         orphan_tasks += 1
                 
                 if orphan_tasks > 0:
-                    warnings.append(f"发现 {orphan_tasks} 个孤立任务（关联的项目不存在）")
+                    warnings.append(f"discover {orphan_tasks} Orphaned tasks (the associated project does not exist)")
                 
-                # 检查孤立的问题（任务不存在）
+                # Check for orphaned issues (task does not exist)
                 if tasks:
                     task_ids = [task.id for task in tasks]
                     issues_result = await db.execute(
@@ -667,11 +667,11 @@ async def check_database_health(
                             orphan_issues += 1
                     
                     if orphan_issues > 0:
-                        warnings.append(f"发现 {orphan_issues} 个孤立问题（关联的任务不存在）")
+                        warnings.append(f"discover {orphan_issues} an isolated problem (the associated task does not exist)")
             except Exception as e:
-                warnings.append(f"数据完整性检查时出错: {str(e)}")
+                warnings.append(f"Error occurred during data integrity check: {str(e)}")
         
-        # 4. 确定健康状态
+        # 4. Determine health status
         if not database_connected or issues:
             status = "error"
         elif warnings:
@@ -689,6 +689,6 @@ async def check_database_health(
         )
         
     except Exception as e:
-        print(f"健康检查失败: {e}")
-        raise HTTPException(status_code=500, detail=f"健康检查失败: {str(e)}")
+        print(f"Health check failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Health check failed: {str(e)}")
 
