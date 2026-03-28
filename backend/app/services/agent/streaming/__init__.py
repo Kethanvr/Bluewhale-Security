@@ -1,6 +1,6 @@
 """
-Agent 流式输出模块
-支持 LLM Token 流式输出、工具调用展示、思考过程展示
+Agent Streaming output module
+support LLM Token Streaming output, tool call display, thinking process display
 """
 
 from .stream_handler import StreamHandler, StreamEvent, StreamEventType
