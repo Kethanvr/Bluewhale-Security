@@ -1,5 +1,5 @@
 """
-反序列化漏洞知识
+Deserialization vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,63 +14,63 @@ INSECURE_DESERIALIZATION = KnowledgeDocument(
     cwe_ids=["CWE-502"],
     owasp_ids=["A08:2021"],
     content="""
-不安全的反序列化可能导致远程代码执行、拒绝服务或权限提升。
+Insecure deserialization can lead to remote code execution, denial of service, or privilege escalation.
 
-## 危险模式
+## danger mode
 
 ### Python Pickle
 ```python
-# 危险 - 反序列化不可信数据
+# danger - Deserialize untrusted data
 import pickle
 data = pickle.loads(user_data)
 data = pickle.load(open(user_file, 'rb'))
 
-# 危险 - 通过网络接收
+# danger - Receive via network
 data = pickle.loads(request.data)
 ```
 
 ### Python YAML
 ```python
-# 危险 - 不安全的yaml.load
+# danger - unsafeyaml.load
 import yaml
-data = yaml.load(user_input)  # 不带Loader参数
-data = yaml.load(user_input, Loader=yaml.Loader)  # 不安全的Loader
+data = yaml.load(user_input)  # WithoutLoaderparameters
+data = yaml.load(user_input, Loader=yaml.Loader)  # unsafeLoader
 ```
 
 ### Python Marshal
 ```python
-# 危险
+# danger
 import marshal
 code = marshal.loads(user_data)
 ```
 
 ### Java
 ```java
-// 危险 - ObjectInputStream
+// danger - ObjectInputStream
 ObjectInputStream ois = new ObjectInputStream(userInput);
 Object obj = ois.readObject();
 
-// 危险 - XMLDecoder
+// danger - XMLDecoder
 XMLDecoder decoder = new XMLDecoder(userInput);
 Object obj = decoder.readObject();
 ```
 
 ### PHP
 ```php
-// 危险
+// danger
 $data = unserialize($_POST['data']);
 ```
 
 ### Node.js
 ```javascript
-// 危险 - node-serialize
+// danger - node-serialize
 var serialize = require('node-serialize');
 var obj = serialize.unserialize(userInput);
 ```
 
-## 攻击原理
+## Attack principle
 ```python
-# Pickle RCE示例
+# Pickle RCEExample
 import pickle
 import os
 
@@ -79,33 +79,33 @@ class Exploit:
         return (os.system, ('id',))
 
 payload = pickle.dumps(Exploit())
-# 反序列化时执行os.system('id')
+# Executed during deserializationos.system('id')
 ```
 
-## 检测要点
-1. 搜索pickle.loads, yaml.load, unserialize
-2. 检查数据来源是否可信
-3. 检查是否有签名验证
-4. 关注网络接收的序列化数据
+## Detection points
+1. Searchpickle.loads, yaml.load, unserialize
+2. Check if the data source is trustworthy
+3. Check if there is signature verification
+4. Pay attention to the serialized data received by the network
 
-## 安全实践
-1. 避免反序列化不可信数据
-2. 使用安全的序列化格式（JSON）
-3. 使用yaml.safe_load()
-4. 实现完整性检查（HMAC签名）
-5. 使用白名单限制可反序列化的类
+## safety practices
+1. Avoid deserializing untrusted data
+2. Use a safe serialization format (JSON)
+3. Useyaml.safe_load()
+4. Implement integrity checks (HMACsignature)
+5. Use a whitelist to limit the classes that can be deserialized
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 使用JSON
+# safe - UseJSON
 import json
 data = json.loads(user_input)
 
-# 安全 - 使用safe_load
+# safe - Usesafe_load
 import yaml
 data = yaml.safe_load(user_input)
 
-# 安全 - 签名验证
+# safe - Signature verification
 import hmac
 import pickle
 
