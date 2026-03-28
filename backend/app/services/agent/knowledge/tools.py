@@ -1,7 +1,7 @@
 """
-知识查询工具 - 让Agent可以在运行时查询安全知识
+Knowledge query tool - letAgentSecurity knowledge can be queried at runtime
 
-基于RAG的知识检索工具
+Based onRAGknowledge retrieval tools
 """
 
 import logging
@@ -15,20 +15,20 @@ logger = logging.getLogger(__name__)
 
 
 class SecurityKnowledgeQueryInput(BaseModel):
-    """安全知识查询输入"""
-    query: str = Field(..., description="搜索查询，如漏洞类型、技术名称、安全概念等")
+    """Security knowledge query input"""
+    query: str = Field(..., description="Search queries such as vulnerability types, technical names, security concepts, etc.")
     category: Optional[str] = Field(
         None,
-        description="知识类别过滤: vulnerability, best_practice, remediation, code_pattern, compliance"
+        description="Knowledge category filtering: vulnerability, best_practice, remediation, code_pattern, compliance"
     )
-    top_k: int = Field(3, description="返回结果数量", ge=1, le=10)
+    top_k: int = Field(3, description="Number of results returned", ge=1, le=10)
 
 
 class SecurityKnowledgeQueryTool(AgentTool):
     """
-    安全知识查询工具
+    Security knowledge query tool
     
-    用于查询安全漏洞知识、最佳实践、修复建议等
+    Used to query security vulnerability knowledge, best practices, repair suggestions, etc.
     """
     
     @property
@@ -37,15 +37,15 @@ class SecurityKnowledgeQueryTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """查询安全知识库，获取漏洞类型、检测方法、修复建议等专业知识。
+        return """Query the security knowledge base to obtain professional knowledge such as vulnerability types, detection methods, and repair suggestions.
 
-使用场景：
-- 需要了解某种漏洞类型的详细信息
-- 查找安全最佳实践
-- 获取修复建议
-- 了解特定技术的安全考量
+Usage scenarios:
+- Need to know more about a vulnerability type
+- Find security best practices
+- Get fix suggestions
+- Understand the security considerations of specific technologies
 
-示例查询：
+Example query:
 - "SQL injection detection methods"
 - "XSS prevention best practices"
 - "SSRF vulnerability patterns"
@@ -62,9 +62,9 @@ class SecurityKnowledgeQueryTool(AgentTool):
         category: Optional[str] = None,
         top_k: int = 3,
     ) -> ToolResult:
-        """执行知识查询"""
+        """Perform knowledge queries"""
         try:
-            # 转换类别
+            # Conversion category
             knowledge_category = None
             if category:
                 try:
@@ -72,7 +72,7 @@ class SecurityKnowledgeQueryTool(AgentTool):
                 except ValueError:
                     pass
             
-            # 执行搜索
+            # Perform a search
             results = await security_knowledge_rag.search(
                 query=query,
                 category=knowledge_category,
@@ -82,25 +82,25 @@ class SecurityKnowledgeQueryTool(AgentTool):
             if not results:
                 return ToolResult(
                     success=True,
-                    data="未找到相关的安全知识。请尝试使用不同的关键词。",
+                    data="No relevant security knowledge was found. Please try using different keywords.",
                     metadata={"query": query, "results_count": 0},
                 )
             
-            # 格式化结果
+            # Format results
             formatted_results = []
             for i, result in enumerate(results, 1):
-                formatted = f"### 结果 {i}"
+                formatted = f"### result {i}"
                 if result.get("title"):
                     formatted += f": {result['title']}"
-                formatted += f"\n相关度: {result.get('score', 0):.2f}\n"
+                formatted += f"\nRelevance: {result.get('score', 0):.2f}\n"
                 if result.get("tags"):
-                    formatted += f"标签: {', '.join(result['tags'])}\n"
+                    formatted += f"label: {', '.join(result['tags'])}\n"
                 if result.get("cwe_ids"):
                     formatted += f"CWE: {', '.join(result['cwe_ids'])}\n"
                 formatted += f"\n{result.get('content', '')}"
                 formatted_results.append(formatted)
             
-            output = f"找到 {len(results)} 条相关知识:\n\n" + "\n\n---\n\n".join(formatted_results)
+            output = f"found {len(results)} pieces of relevant knowledge:\n\n" + "\n\n---\n\n".join(formatted_results)
             
             return ToolResult(
                 success=True,
@@ -116,27 +116,27 @@ class SecurityKnowledgeQueryTool(AgentTool):
             logger.error(f"Knowledge query failed: {e}")
             return ToolResult(
                 success=False,
-                error=f"知识查询失败: {str(e)}",
+                error=f"Knowledge query failed: {str(e)}",
             )
 
 
 class VulnerabilityKnowledgeInput(BaseModel):
-    """漏洞知识查询输入"""
+    """Vulnerability knowledge query input"""
     vulnerability_type: str = Field(
         ...,
-        description="漏洞类型，如: sql_injection, xss, command_injection, path_traversal, ssrf, deserialization, hardcoded_secrets, auth_bypass"
+        description="Vulnerability type, such as: sql_injection, xss, command_injection, path_traversal, ssrf, deserialization, hardcoded_secrets, auth_bypass"
     )
     project_language: Optional[str] = Field(
         None,
-        description="目标项目的主要编程语言（如 python, php, javascript, rust, go），用于过滤相关示例"
+        description="The primary programming language of the target project (e.g. python, php, javascript, rust, go), used to filter related examples"
     )
 
 
 class GetVulnerabilityKnowledgeTool(AgentTool):
     """
-    获取特定漏洞类型的完整知识
+    Gain complete knowledge of specific vulnerability types
     
-    返回该漏洞类型的检测方法、危险模式、修复建议等完整信息
+    Returns complete information such as detection methods, dangerous modes, and repair suggestions for this vulnerability type.
     """
     
     @property
@@ -145,24 +145,24 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """获取特定漏洞类型的完整专业知识。
+        return """Get complete expertise on specific vulnerability types.
 
-支持的漏洞类型：
-- sql_injection: SQL注入
-- xss: 跨站脚本攻击
-- command_injection: 命令注入
-- path_traversal: 路径遍历
-- ssrf: 服务端请求伪造
-- deserialization: 不安全的反序列化
-- hardcoded_secrets: 硬编码凭证
-- auth_bypass: 认证绕过
+Supported vulnerability types:
+- sql_injection: SQLInject
+- xss: Cross-site scripting attack
+- command_injection: command injection
+- path_traversal: path traversal
+- ssrf: Server request forgery
+- deserialization: Unsafe deserialization
+- hardcoded_secrets: Hardcoded credentials
+- auth_bypass: Authentication bypass
 
-返回内容包括：
-- 漏洞概述和危害
-- 危险代码模式
-- 检测方法
-- 安全实践
-- 修复示例
+The returned content includes:
+- Vulnerability overview and harm
+- Dangerous code patterns
+- Detection method
+- safety practices
+- Fix example
 """
     
     @property
@@ -170,7 +170,7 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
         return VulnerabilityKnowledgeInput
     
     async def _execute(self, vulnerability_type: str, project_language: Optional[str] = None) -> ToolResult:
-        """获取漏洞知识"""
+        """Gain knowledge about vulnerabilities"""
         try:
             knowledge = await security_knowledge_rag.get_vulnerability_knowledge(
                 vulnerability_type
@@ -180,14 +180,14 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
                 available = security_knowledge_rag.get_all_vulnerability_types()
                 return ToolResult(
                     success=True,
-                    data=f"未找到漏洞类型 '{vulnerability_type}' 的知识。\n\n可用的漏洞类型: {', '.join(available)}",
+                    data=f"Vulnerability type not found '{vulnerability_type}' knowledge.\n\nAvailable vulnerability types: {', '.join(available)}",
                     metadata={"available_types": available},
                 )
 
-            # 格式化输出
+            # Formatted output
             output_parts = [
                 f"# {knowledge.get('title', vulnerability_type)}",
-                f"严重程度: {knowledge.get('severity', 'N/A')}",
+                f"Severity: {knowledge.get('severity', 'N/A')}",
             ]
 
             if knowledge.get("cwe_ids"):
@@ -195,7 +195,7 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
             if knowledge.get("owasp_ids"):
                 output_parts.append(f"OWASP: {', '.join(knowledge['owasp_ids'])}")
 
-            # 🔥 v2.2: 添加语言不匹配警告
+            #  v2.2: Add language mismatch warning
             content = knowledge.get("content", "")
             knowledge_lang = self._detect_code_language(content)
 
@@ -204,23 +204,23 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
                 if knowledge_lang.lower() != project_lang_lower:
                     output_parts.append("")
                     output_parts.append("=" * 60)
-                    output_parts.append(f"⚠️ **重要警告**: 以下示例代码是 {knowledge_lang.upper()} 语言")
-                    output_parts.append(f"   你正在审计的项目是 {project_language.upper()} 项目")
-                    output_parts.append("   **这些代码示例仅供概念参考，不要直接套用到目标项目！**")
-                    output_parts.append("   请在目标项目中查找该语言特有的等效漏洞模式。")
+                    output_parts.append(f" **Important warning**: The following sample code is {knowledge_lang.upper()} language")
+                    output_parts.append(f"   The project you are auditing is {project_language.upper()} Project")
+                    output_parts.append("   **These code examples are for conceptual reference only and should not be directly applied to the target project!**")
+                    output_parts.append("   Please look for equivalent vulnerability patterns specific to the language in the target project.")
                     output_parts.append("=" * 60)
 
             output_parts.append("")
             output_parts.append(content)
 
-            # 🔥 v2.2: 添加使用指南
+            #  v2.2: Add usage guide
             output_parts.append("")
             output_parts.append("---")
-            output_parts.append("📌 **使用指南**:")
-            output_parts.append("1. 以上知识仅供参考，你必须在实际代码中验证漏洞是否存在")
-            output_parts.append("2. 不要假设项目中存在示例中的代码模式")
-            output_parts.append("3. 只有在 read_file 读取到的代码中确实存在问题时才报告漏洞")
-            output_parts.append("4. 如果示例语言与项目语言不同，请查找该语言的等效漏洞模式")
+            output_parts.append(" **User Guide**:")
+            output_parts.append("1. The above knowledge is for reference only, you must verify whether the vulnerability exists in the actual code")
+            output_parts.append("2. Do not assume that the code patterns in the examples exist in your project")
+            output_parts.append("3. only in read_file Only report vulnerabilities when there is indeed a problem in the code you read.")
+            output_parts.append("4. If the sample language is different from the project language, find the equivalent vulnerability pattern in that language")
 
             return ToolResult(
                 success=True,
@@ -236,23 +236,23 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
             logger.error(f"Get vulnerability knowledge failed: {e}")
             return ToolResult(
                 success=False,
-                error=f"获取漏洞知识失败: {str(e)}",
+                error=f"Failed to obtain vulnerability knowledge: {str(e)}",
             )
 
     def _detect_code_language(self, content: str) -> Optional[str]:
-        """检测知识内容中的主要代码语言"""
-        # 检测代码块中的语言标记
+        """Detect primary coding languages in knowledge content"""
+        # Detect language tags in code blocks
         import re
         code_blocks = re.findall(r'```(\w+)', content)
         if code_blocks:
-            # 统计最常见的语言
+            # Most common languages for statistics
             from collections import Counter
             lang_counts = Counter(code_blocks)
             most_common = lang_counts.most_common(1)
             if most_common:
                 return most_common[0][0]
 
-        # 基于内容特征检测
+        # Detection based on content features
         if "def " in content or "import " in content or "@app.route" in content:
             return "python"
         if "<?php" in content or "$_GET" in content or "$_POST" in content:
@@ -270,16 +270,16 @@ class GetVulnerabilityKnowledgeTool(AgentTool):
 
 
 class ListKnowledgeModulesInput(BaseModel):
-    """列出知识模块输入"""
+    """List knowledge module inputs"""
     category: Optional[str] = Field(
         None,
-        description="按类别过滤: vulnerability, best_practice, remediation"
+        description="Filter by category: vulnerability, best_practice, remediation"
     )
 
 
 class ListKnowledgeModulesTool(AgentTool):
     """
-    列出所有可用的知识模块
+    List all available knowledge modules
     """
     
     @property
@@ -288,19 +288,19 @@ class ListKnowledgeModulesTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return "列出所有可用的安全知识模块，包括漏洞类型、最佳实践等"
+        return "List all available security knowledge modules, including vulnerability types, best practices, etc."
     
     @property
     def args_schema(self) -> Type[BaseModel]:
         return ListKnowledgeModulesInput
     
     async def _execute(self, category: Optional[str] = None) -> ToolResult:
-        """列出知识模块"""
+        """List knowledge modules"""
         try:
             modules = security_knowledge_rag.get_all_vulnerability_types()
             
-            output = "可用的安全知识模块:\n\n"
-            output += "## 漏洞类型\n"
+            output = "Available security knowledge modules:\n\n"
+            output += "## Vulnerability type\n"
             for module in modules:
                 output += f"- {module}\n"
             
@@ -314,5 +314,5 @@ class ListKnowledgeModulesTool(AgentTool):
             logger.error(f"List knowledge modules failed: {e}")
             return ToolResult(
                 success=False,
-                error=f"列出知识模块失败: {str(e)}",
+                error=f"Failed to list knowledge modules: {str(e)}",
             )
