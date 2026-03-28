@@ -33,8 +33,8 @@ async def list_prompt_templates(
     template_type: Optional[str] = Query(None, description="模板类型过滤"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """获取提示词模板列表"""
     query = select(PromptTemplate)
     
@@ -99,8 +99,8 @@ async def list_prompt_templates(
 async def get_prompt_template(
     template_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """获取单个提示词模板"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
@@ -143,8 +143,8 @@ async def get_prompt_template(
 async def create_prompt_template(
     template_in: PromptTemplateCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """创建提示词模板"""
     template = PromptTemplate(
         name=template_in.name,
@@ -187,8 +187,8 @@ async def update_prompt_template(
     template_id: str,
     template_in: PromptTemplateUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """更新提示词模板"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
@@ -249,8 +249,8 @@ async def update_prompt_template(
 async def delete_prompt_template(
     template_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """删除提示词模板"""
     result = await db.execute(
         select(PromptTemplate).where(PromptTemplate.id == template_id)
@@ -276,8 +276,8 @@ async def delete_prompt_template(
 async def test_prompt_template(
     request: PromptTestRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """测试提示词效果"""
     from app.services.llm.service import LLMService
     from app.models.user_config import UserConfig
@@ -341,8 +341,8 @@ async def test_prompt_template(
 async def set_default_template(
     template_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """设置默认模板（仅管理员）"""
     if not current_user.is_superuser:
         raise HTTPException(status_code=403, detail="仅管理员可设置默认模板")
