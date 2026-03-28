@@ -1,11 +1,11 @@
 """
-Agent 状态管理模块
+Agent Status management module
 
-提供完整的Agent状态管理，支持：
-- 完整的生命周期管理
-- 状态序列化和持久化
-- 暂停和恢复
-- 动态Agent树结构
+Provide completeAgentStatus management supports:
+- Complete lifecycle management
+- State serialization and persistence
+- Pause and resume
+- DynamicAgenttree structure
 """
 
 import uuid
@@ -16,133 +16,133 @@ from pydantic import BaseModel, Field
 
 
 def _generate_agent_id() -> str:
-    """生成唯一的Agent ID"""
+    """generate uniqueAgent ID"""
     return f"agent_{uuid.uuid4().hex[:8]}"
 
 
 class AgentStatus(str, Enum):
-    """Agent 运行状态"""
-    CREATED = "created"          # 已创建，未开始
-    RUNNING = "running"          # 运行中
-    WAITING = "waiting"          # 等待中（等待消息或输入）
-    PAUSED = "paused"            # 已暂停
-    COMPLETED = "completed"      # 已完成
-    FAILED = "failed"            # 失败
-    STOPPED = "stopped"          # 被停止
-    STOPPING = "stopping"        # 正在停止
+    """Agent Running status"""
+    CREATED = "created"          # Created, not started
+    RUNNING = "running"          # Running
+    WAITING = "waiting"          # Waiting (waiting for message or input)
+    PAUSED = "paused"            # Suspended
+    COMPLETED = "completed"      # Completed
+    FAILED = "failed"            # failed
+    STOPPED = "stopped"          # stopped
+    STOPPING = "stopping"        # Stopping
 
 
 class AgentState(BaseModel):
     """
-    Agent 状态模型
+    Agent state model
     
-    包含Agent执行所需的所有状态信息，支持：
-    - 完整的生命周期管理
-    - 状态序列化和持久化
-    - 暂停和恢复
-    - 动态Agent树结构
+    containsAgentAll state information required for execution, supporting:
+    - Complete lifecycle management
+    - State serialization and persistence
+    - Pause and resume
+    - DynamicAgenttree structure
     """
     
-    # ============ 基本信息 ============
+    # ============ Basic information ============
     agent_id: str = Field(default_factory=_generate_agent_id)
     agent_name: str = "BlueWhale Agent"
     agent_type: str = "generic"  # recon, analysis, verification, specialist
-    parent_id: Optional[str] = None  # 父Agent ID（用于动态Agent树）
+    parent_id: Optional[str] = None  # fatherAgent ID(for dynamicAgenttree)
     
-    # ============ 任务信息 ============
+    # ============ Mission information ============
     task: str = ""
     task_context: Dict[str, Any] = Field(default_factory=dict)
-    inherited_context: Dict[str, Any] = Field(default_factory=dict)  # 从父Agent继承的上下文
+    inherited_context: Dict[str, Any] = Field(default_factory=dict)  # from fatherAgentInherited context
     
-    # ============ 知识模块 ============
-    knowledge_modules: List[str] = Field(default_factory=list)  # 加载的知识模块名称
+    # ============ Knowledge module ============
+    knowledge_modules: List[str] = Field(default_factory=list)  # Loaded knowledge module name
     
-    # ============ 执行状态 ============
+    # ============ Execution status ============
     status: AgentStatus = AgentStatus.CREATED
     iteration: int = 0
     max_iterations: int = 50
     
-    # ============ 对话历史 ============
+    # ============ Conversation history ============
     messages: List[Dict[str, Any]] = Field(default_factory=list)
     system_prompt: str = ""
     
-    # ============ 执行记录 ============
+    # ============ Execution record ============
     actions_taken: List[Dict[str, Any]] = Field(default_factory=list)
     observations: List[Dict[str, Any]] = Field(default_factory=list)
     errors: List[str] = Field(default_factory=list)
     
-    # ============ 发现列表 ============
+    # ============ discovery list ============
     findings: List[Dict[str, Any]] = Field(default_factory=list)
     
-    # ============ 时间戳 ============
+    # ============ Timestamp ============
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     started_at: Optional[str] = None
     last_updated: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     finished_at: Optional[str] = None
     
-    # ============ 等待状态 ============
+    # ============ waiting state ============
     waiting_for_input: bool = False
     waiting_start_time: Optional[datetime] = None
     waiting_reason: str = ""
-    waiting_timeout_seconds: int = 600  # 10分钟超时
+    waiting_timeout_seconds: int = 600  # 10minutes timeout
     
-    # ============ 最终结果 ============
+    # ============ final result ============
     final_result: Optional[Dict[str, Any]] = None
     
-    # ============ 统计信息 ============
+    # ============ Statistics ============
     total_tokens: int = 0
     tool_calls: int = 0
     
-    # ============ 标志位 ============
+    # ============ Flag bit ============
     stop_requested: bool = False
     max_iterations_warning_sent: bool = False
     
     class Config:
         use_enum_values = True
     
-    # ============ 状态管理方法 ============
+    # ============ State management methods ============
     
     def start(self) -> None:
-        """开始执行"""
+        """Start execution"""
         self.status = AgentStatus.RUNNING
         self.started_at = datetime.now(timezone.utc).isoformat()
         self._update_timestamp()
     
     def increment_iteration(self) -> None:
-        """增加迭代次数"""
+        """Increase the number of iterations"""
         self.iteration += 1
         self._update_timestamp()
     
     def set_completed(self, final_result: Optional[Dict[str, Any]] = None) -> None:
-        """标记为完成"""
+        """Mark as complete"""
         self.status = AgentStatus.COMPLETED
         self.final_result = final_result
         self.finished_at = datetime.now(timezone.utc).isoformat()
         self._update_timestamp()
     
     def set_failed(self, error: str) -> None:
-        """标记为失败"""
+        """Mark as failed"""
         self.status = AgentStatus.FAILED
         self.add_error(error)
         self.finished_at = datetime.now(timezone.utc).isoformat()
         self._update_timestamp()
     
     def request_stop(self) -> None:
-        """请求停止"""
+        """Request to stop"""
         self.stop_requested = True
         self.status = AgentStatus.STOPPING
         self._update_timestamp()
     
     def set_stopped(self) -> None:
-        """标记为已停止"""
+        """Mark as stopped"""
         self.status = AgentStatus.STOPPED
         self.finished_at = datetime.now(timezone.utc).isoformat()
         self._update_timestamp()
     
-    # ============ 等待状态管理 ============
+    # ============ Waiting state management ============
     
-    def enter_waiting_state(self, reason: str = "等待消息") -> None:
-        """进入等待状态"""
+    def enter_waiting_state(self, reason: str = "waiting for news") -> None:
+        """Enter waiting state"""
         self.waiting_for_input = True
         self.waiting_start_time = datetime.now(timezone.utc)
         self.waiting_reason = reason
@@ -150,7 +150,7 @@ class AgentState(BaseModel):
         self._update_timestamp()
     
     def resume_from_waiting(self, new_task: Optional[str] = None) -> None:
-        """从等待状态恢复"""
+        """Resume from waiting state"""
         self.waiting_for_input = False
         self.waiting_start_time = None
         self.waiting_reason = ""
@@ -161,7 +161,7 @@ class AgentState(BaseModel):
         self._update_timestamp()
     
     def has_waiting_timeout(self) -> bool:
-        """检查等待是否超时"""
+        """Check if the wait times out"""
         if not self.waiting_for_input or not self.waiting_start_time:
             return False
         
@@ -172,13 +172,13 @@ class AgentState(BaseModel):
         return elapsed > self.waiting_timeout_seconds
     
     def is_waiting_for_input(self) -> bool:
-        """是否在等待输入"""
+        """Are you waiting for input?"""
         return self.waiting_for_input
     
-    # ============ 执行控制 ============
+    # ============ executive control ============
     
     def should_stop(self) -> bool:
-        """是否应该停止"""
+        """should it stop"""
         return (
             self.stop_requested or 
             self.status in [AgentStatus.COMPLETED, AgentStatus.FAILED, AgentStatus.STOPPED] or
@@ -186,17 +186,17 @@ class AgentState(BaseModel):
         )
     
     def has_reached_max_iterations(self) -> bool:
-        """是否达到最大迭代次数"""
+        """Whether the maximum number of iterations has been reached"""
         return self.iteration >= self.max_iterations
     
     def is_approaching_max_iterations(self, threshold: float = 0.85) -> bool:
-        """是否接近最大迭代次数"""
+        """Is it close to the maximum number of iterations?"""
         return self.iteration >= int(self.max_iterations * threshold)
     
-    # ============ 消息管理 ============
+    # ============ Message management ============
     
     def add_message(self, role: str, content: Any) -> None:
-        """添加消息"""
+        """Add message"""
         self.messages.append({
             "role": role,
             "content": content,
@@ -205,13 +205,13 @@ class AgentState(BaseModel):
         self._update_timestamp()
     
     def get_conversation_history(self) -> List[Dict[str, Any]]:
-        """获取对话历史（不含时间戳，用于LLM调用）"""
+        """Get conversation history (without timestamp, forLLMcall)"""
         return [{"role": m["role"], "content": m["content"]} for m in self.messages]
     
-    # ============ 执行记录 ============
+    # ============ Execution record ============
     
     def add_action(self, action: Dict[str, Any]) -> None:
-        """记录执行的动作"""
+        """Record actions performed"""
         self.actions_taken.append({
             "iteration": self.iteration,
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -221,7 +221,7 @@ class AgentState(BaseModel):
         self._update_timestamp()
     
     def add_observation(self, observation: Dict[str, Any]) -> None:
-        """记录观察结果"""
+        """Record observations"""
         self.observations.append({
             "iteration": self.iteration,
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -230,38 +230,38 @@ class AgentState(BaseModel):
         self._update_timestamp()
     
     def add_error(self, error: str) -> None:
-        """记录错误"""
+        """Log errors"""
         self.errors.append(f"Iteration {self.iteration}: {error}")
         self._update_timestamp()
     
     def add_finding(self, finding: Dict[str, Any]) -> None:
-        """添加发现"""
+        """Add discovery"""
         finding["discovered_at"] = datetime.now(timezone.utc).isoformat()
         finding["discovered_by"] = self.agent_id
         self.findings.append(finding)
         self._update_timestamp()
     
-    # ============ 上下文管理 ============
+    # ============ context management ============
     
     def update_context(self, key: str, value: Any) -> None:
-        """更新任务上下文"""
+        """Update task context"""
         self.task_context[key] = value
         self._update_timestamp()
     
     def inherit_context(self, parent_context: Dict[str, Any]) -> None:
-        """继承父Agent的上下文"""
+        """inherit from parentAgentcontext"""
         self.inherited_context = parent_context.copy()
         self._update_timestamp()
     
-    # ============ 统计和摘要 ============
+    # ============ Statistics and summaries ============
     
     def add_tokens(self, tokens: int) -> None:
-        """添加token使用量"""
+        """addtokenUsage"""
         self.total_tokens += tokens
         self._update_timestamp()
     
     def get_execution_summary(self) -> Dict[str, Any]:
-        """获取执行摘要"""
+        """Get executive summary"""
         return {
             "agent_id": self.agent_id,
             "agent_name": self.agent_name,
@@ -283,7 +283,7 @@ class AgentState(BaseModel):
         }
     
     def _calculate_duration(self) -> Optional[float]:
-        """计算执行时长"""
+        """Calculate execution time"""
         if not self.started_at:
             return None
         
@@ -293,5 +293,5 @@ class AgentState(BaseModel):
         return (end - start).total_seconds()
     
     def _update_timestamp(self) -> None:
-        """更新最后修改时间"""
+        """Update last modified time"""
         self.last_updated = datetime.now(timezone.utc).isoformat()
