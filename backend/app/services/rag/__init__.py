@@ -1,11 +1,11 @@
 """
-RAG (Retrieval-Augmented Generation) 系统
-用于代码索引和语义检索
+RAG (Retrieval-Augmented Generation) system
+For code indexing and semantic retrieval
 
-🔥 v2.0 改进：
-- 支持嵌入模型变更检测和自动重建
-- 支持增量索引更新（基于文件 hash）
-- 支持索引版本控制和状态查询
+ v2.0 Improvements:
+- Supports embedded model change detection and automatic reconstruction
+- Supports incremental index updates (file-based hash)
+- Support index version control and status query
 """
 
 from .splitter import CodeSplitter, CodeChunk
