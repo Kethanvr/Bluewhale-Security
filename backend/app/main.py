@@ -8,18 +8,18 @@ from app.api.v1.api import api_router
 from app.db.session import AsyncSessionLocal
 from app.db.init_db import init_db
 
-# 配置日志
+# Configuration log
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# 禁用 uvicorn access log 和 LiteLLM INFO 日志
+# Disable uvicorn access log and LiteLLM INFO log
 logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 logging.getLogger("LiteLLM").setLevel(logging.WARNING)
 logging.getLogger("litellm").setLevel(logging.WARNING)
 
 
 async def check_agent_services():
-    """检查可选的 Agent 依赖服务可用性"""
+    """Check optional Agent Depends on service availability"""
     issues = []
 
     if settings.SANDBOX_ENABLED:
@@ -28,13 +28,13 @@ async def check_agent_services():
 
             client = docker.from_env()
             client.ping()
-            logger.info("  - Docker 服务可用")
+            logger.info("  - Docker Service available")
         except ImportError:
-            issues.append("Docker Python 库未安装 (pip install docker)")
+            issues.append("Docker Python Library not installed (pip install docker)")
         except Exception as e:
-            issues.append(f"Docker 服务不可用: {e}")
+            issues.append(f"Docker Service unavailable: {e}")
     else:
-        logger.info("  - Sandbox 已禁用，跳过 Docker 检查")
+        logger.info("  - Sandbox Disabled, skipped Docker examine")
 
     return issues
 
@@ -42,48 +42,48 @@ async def check_agent_services():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
-    应用生命周期管理
-    启动时初始化数据库（创建默认账户等）
+    Application life cycle management
+    Initialize the database on startup (create default accounts, etc.)
     """
-    logger.info("BlueWhale 后端服务启动中...")
+    logger.info("BlueWhale Backend service starting...")
 
-    # 初始化数据库（创建默认账户）
-    # 注意：需要先运行 alembic upgrade head 创建表结构
+    # Initialize database (create default account)
+    # Note: Need to run first alembic upgrade head Create table structure
     try:
         async with AsyncSessionLocal() as db:
             await init_db(db)
-        logger.info("  - 数据库初始化完成")
+        logger.info("  - Database initialized")
     except Exception as e:
-        # 表不存在时静默跳过，等待用户运行数据库迁移
+        # Silently skip if the table does not exist and wait for the user to run database migration
         error_msg = str(e)
         if "does not exist" in error_msg or "UndefinedTableError" in error_msg:
-            logger.info("数据库表未创建，请先运行: alembic upgrade head")
+            logger.info("The database table has not been created, please run first: alembic upgrade head")
         else:
-            logger.warning(f"数据库初始化跳过: {e}")
+            logger.warning(f"Database initialization skipped: {e}")
 
-    # 检查 Agent 服务
-    logger.info("检查 Agent 依赖服务...")
+    # examine Agent Serve
+    logger.info("examine Agent Dependent services...")
     issues = await check_agent_services()
     if issues:
         logger.warning("=" * 50)
-        logger.warning("Agent 服务检查发现问题:")
+        logger.warning("Agent Service check found problem:")
         for issue in issues:
             logger.warning(f"  - {issue}")
-        logger.warning("部分功能可能不可用，请检查配置")
+        logger.warning("Some functions may not be available, please check the configuration")
         logger.warning("=" * 50)
     else:
-        logger.info("  - Agent 核心服务检查通过")
+        logger.info("  - Agent Core service check passed")
 
     logger.info("=" * 50)
-    logger.info("BlueWhale 后端服务已启动")
-    logger.info(f"API 文档: http://localhost:8000/docs")
+    logger.info("BlueWhale Backend service started")
+    logger.info(f"API document: http://localhost:8000/docs")
     logger.info("=" * 50)
-    logger.info("演示账户: demo@example.com / demo123")
+    logger.info("Demo account: demo@example.com / demo123")
     logger.info("=" * 50)
 
     yield
 
-    logger.info("BlueWhale 后端服务已关闭")
+    logger.info("BlueWhale Backend service is down")
 
 
 app = FastAPI(
