@@ -1,6 +1,6 @@
 """
-多语言代码测试工具
-支持 PHP, Python, JavaScript, Java, Go, Ruby 等语言的沙箱测试
+Multilingual code testing tool
+support PHP, Python, JavaScript, Java, Go, Ruby Sandbox testing for other languages
 """
 
 import asyncio
@@ -18,19 +18,19 @@ from .sandbox_tool import SandboxManager
 logger = logging.getLogger(__name__)
 
 
-# ============ 通用语言测试基类 ============
+# ============ Common language testing base class ============
 
 class LanguageTestInput(BaseModel):
-    """语言测试通用输入"""
-    code: Optional[str] = Field(default=None, description="要执行的代码（与 file_path 二选一）")
-    file_path: Optional[str] = Field(default=None, description="项目中的文件路径（与 code 二选一）")
-    params: Optional[Dict[str, str]] = Field(default=None, description="模拟的请求参数")
-    env_vars: Optional[Dict[str, str]] = Field(default=None, description="环境变量")
-    timeout: int = Field(default=30, description="超时时间（秒）")
+    """Universal Input for Language Testing"""
+    code: Optional[str] = Field(default=None, description="code to execute (with file_path Choose one of the two)")
+    file_path: Optional[str] = Field(default=None, description="File path in the project (with code Choose one of the two)")
+    params: Optional[Dict[str, str]] = Field(default=None, description="Simulated request parameters")
+    env_vars: Optional[Dict[str, str]] = Field(default=None, description="environment variables")
+    timeout: int = Field(default=30, description="Timeout (seconds)")
 
 
 class BaseLanguageTestTool(AgentTool):
-    """语言测试工具基类"""
+    """Language testing tool base class"""
 
     LANGUAGE_NAME = "unknown"
     LANGUAGE_CMD = "echo"
@@ -46,7 +46,7 @@ class BaseLanguageTestTool(AgentTool):
         return LanguageTestInput
 
     def _read_file(self, file_path: str) -> Optional[str]:
-        """读取文件内容"""
+        """Read file contents"""
         full_path = os.path.join(self.project_root, file_path)
         if not os.path.exists(full_path):
             return None
@@ -54,51 +54,51 @@ class BaseLanguageTestTool(AgentTool):
             return f.read()
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]]) -> str:
-        """构建包装代码 - 子类实现"""
+        """Build wrapper code - Subclass implementation"""
         raise NotImplementedError
 
     def _build_command(self, code: str) -> str:
-        """构建执行命令 - 子类实现"""
+        """Build execution command - Subclass implementation"""
         raise NotImplementedError
 
     def _analyze_output(self, result: Dict[str, Any], params: Optional[Dict[str, str]]) -> Dict[str, Any]:
-        """分析输出结果"""
+        """Analyze output results"""
         is_vulnerable = False
         evidence = None
 
         if result["exit_code"] == 0 and result.get("stdout"):
             stdout = result["stdout"].strip().lower()
 
-            # 通用漏洞特征检测
+            # General vulnerability signature detection
             vuln_indicators = [
-                ("uid=", "命令执行成功 (uid)"),
-                ("root:", "命令执行成功 (passwd)"),
-                ("www-data", "命令执行成功 (www-data)"),
-                ("nobody", "命令执行成功 (nobody)"),
-                ("daemon", "命令执行成功 (daemon)"),
-                ("/bin/", "路径泄露"),
-                ("/etc/", "敏感路径访问"),
-                ("sql syntax", "SQL 错误"),
-                ("mysql", "数据库信息泄露"),
-                ("postgresql", "数据库信息泄露"),
-                ("sqlite", "数据库信息泄露"),
-                ("syntax error", "代码执行错误"),
-                ("stack trace", "堆栈跟踪泄露"),
-                ("exception", "异常信息泄露"),
+                ("uid=", "Command execution successful (uid)"),
+                ("root:", "Command execution successful (passwd)"),
+                ("www-data", "Command execution successful (www-data)"),
+                ("nobody", "Command execution successful (nobody)"),
+                ("daemon", "Command execution successful (daemon)"),
+                ("/bin/", "Path leakage"),
+                ("/etc/", "Sensitive path access"),
+                ("sql syntax", "SQL Error"),
+                ("mysql", "Database information leakage"),
+                ("postgresql", "Database information leakage"),
+                ("sqlite", "Database information leakage"),
+                ("syntax error", "code execution error"),
+                ("stack trace", "Stack trace leak"),
+                ("exception", "Abnormal information leakage"),
             ]
 
             for indicator, desc in vuln_indicators:
                 if indicator in stdout:
                     is_vulnerable = True
-                    evidence = f"{desc}: 输出包含 '{indicator}'"
+                    evidence = f"{desc}: The output contains '{indicator}'"
                     break
 
-            # 检查参数是否被执行
+            # Check whether the parameters are executed
             if params and not is_vulnerable:
                 for key, value in params.items():
                     if value.lower() in stdout:
                         is_vulnerable = True
-                        evidence = f"参数 '{key}' 的值出现在输出中"
+                        evidence = f"parameters '{key}' The value of appears in the output"
                         break
 
         return {
@@ -115,7 +115,7 @@ class BaseLanguageTestTool(AgentTool):
         timeout: int = 30,
         **kwargs
     ) -> ToolResult:
-        """执行语言测试"""
+        """Perform language testing"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -124,62 +124,62 @@ class BaseLanguageTestTool(AgentTool):
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker Unavailable)",
+                error="Sandbox environment is not available (Docker Unavailable)",
             )
 
-        # 获取代码
+        # Get code
         if file_path:
             code = self._read_file(file_path)
             if code is None:
                 return ToolResult(
                     success=False,
-                    error=f"文件不存在: {file_path}",
+                    error=f"File does not exist: {file_path}",
                 )
 
         if not code:
             return ToolResult(
                 success=False,
-                error="必须提供 code 或 file_path",
+                error="required code or file_path",
             )
 
-        # 构建包装代码
+        # Build wrapper code
         wrapped_code = self._build_wrapper_code(code, params)
 
-        # 构建命令
+        # Build command
         command = self._build_command(wrapped_code)
 
-        # 执行
+        # execute
         result = await self.sandbox_manager.execute_command(
             command=command,
             timeout=timeout,
             env=env_vars,
         )
 
-        # 分析结果
+        # Analyze results
         analysis = self._analyze_output(result, params)
 
-        # 格式化输出
-        output_parts = [f"🔬 {self.LANGUAGE_NAME} 测试结果\n"]
+        # Formatted output
+        output_parts = [f" {self.LANGUAGE_NAME} Test results\n"]
 
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
             stdout = result["stdout"][:3000]
-            output_parts.append(f"\n输出:\n```\n{stdout}\n```")
+            output_parts.append(f"\noutput:\n```\n{stdout}\n```")
 
         if result["stderr"]:
             stderr = result["stderr"][:1000]
-            output_parts.append(f"\n错误:\n```\n{stderr}\n```")
+            output_parts.append(f"\nError:\n```\n{stderr}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -193,10 +193,10 @@ class BaseLanguageTestTool(AgentTool):
         )
 
 
-# ============ PHP 测试工具 ============
+# ============ PHP testing tools ============
 
 class PhpTestTool(BaseLanguageTestTool):
-    """PHP 代码测试工具"""
+    """PHP Code testing tools"""
 
     LANGUAGE_NAME = "PHP"
     LANGUAGE_CMD = "php"
@@ -208,26 +208,26 @@ class PhpTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 PHP 代码，支持模拟 $_GET/$_POST/$_REQUEST 参数。
+        return """Test in sandbox PHP Code, supports simulation $_GET/$_POST/$_REQUEST parameters.
 
-输入:
-- code: PHP 代码（与 file_path 二选一）
-- file_path: 项目中的 PHP 文件路径
-- params: 模拟参数，如 {"cmd": "whoami", "id": "1"}
-- timeout: 超时秒数
+input:
+- code: PHP code (with file_path Choose one of the two)
+- file_path: in the project PHP file path
+- params: Simulation parameters such as {"cmd": "whoami", "id": "1"}
+- timeout: Timeout seconds
 
-示例:
-1. 测试文件: {"file_path": "vuln.php", "params": {"cmd": "whoami"}}
-2. 测试代码: {"code": "<?php echo shell_exec($_GET['cmd']); ?>", "params": {"cmd": "id"}}"""
+Example:
+1. test file: {"file_path": "vuln.php", "params": {"cmd": "whoami"}}
+2. test code: {"code": "<?php echo shell_exec($_GET['cmd']); ?>", "params": {"cmd": "id"}}"""
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]]) -> str:
-        """构建 PHP 包装代码
+        """build PHP wrapper code
 
-        注意: php -r 不需要 <?php 标签，所以这里生成的是纯 PHP 代码
+        Note: php -r No need <?php tag, so what is generated here is pure PHP code
         """
         wrapper_parts = []
 
-        # 模拟超全局变量
+        # Simulate superglobal variables
         if params:
             for key, value in params.items():
                 escaped_value = value.replace("'", "\\'")
@@ -235,7 +235,7 @@ class PhpTestTool(BaseLanguageTestTool):
                 wrapper_parts.append(f"$_POST['{key}'] = '{escaped_value}';")
                 wrapper_parts.append(f"$_REQUEST['{key}'] = '{escaped_value}';")
 
-        # 清理原代码的 PHP 标签（因为 php -r 不需要它们）
+        # Clean up the original code PHP tag (because php -r don't need them)
         clean_code = code.strip()
         if clean_code.startswith("<?php"):
             clean_code = clean_code[5:].strip()
@@ -249,21 +249,21 @@ class PhpTestTool(BaseLanguageTestTool):
         return "\n".join(wrapper_parts)
 
     def _build_command(self, code: str) -> str:
-        """构建 PHP 执行命令"""
+        """build PHP execute command"""
         escaped_code = code.replace("'", "'\"'\"'")
         return f"php -r '{escaped_code}'"
 
 
-# ============ Python 测试工具 ============
+# ============ Python testing tools ============
 
 class PythonTestInput(LanguageTestInput):
-    """Python 测试输入"""
-    flask_mode: bool = Field(default=False, description="是否模拟 Flask 请求环境")
-    django_mode: bool = Field(default=False, description="是否模拟 Django 请求环境")
+    """Python test input"""
+    flask_mode: bool = Field(default=False, description="Whether to simulate Flask request environment")
+    django_mode: bool = Field(default=False, description="Whether to simulate Django request environment")
 
 
 class PythonTestTool(BaseLanguageTestTool):
-    """Python 代码测试工具"""
+    """Python Code testing tools"""
 
     LANGUAGE_NAME = "Python"
     LANGUAGE_CMD = "python3"
@@ -275,19 +275,19 @@ class PythonTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 Python 代码，支持模拟 Flask/Django 请求参数。
+        return """Test in sandbox Python Code, supports simulation Flask/Django Request parameters.
 
-输入:
-- code: Python 代码（与 file_path 二选一）
-- file_path: 项目中的 Python 文件路径
-- params: 模拟参数，如 {"cmd": "whoami", "user_id": "1"}
-- flask_mode: 是否模拟 Flask request.args/form
-- django_mode: 是否模拟 Django request.GET/POST
-- timeout: 超时秒数
+input:
+- code: Python code (with file_path Choose one of the two)
+- file_path: in the project Python file path
+- params: Simulation parameters such as {"cmd": "whoami", "user_id": "1"}
+- flask_mode: Whether to simulate Flask request.args/form
+- django_mode: Whether to simulate Django request.GET/POST
+- timeout: Timeout seconds
 
-示例:
-1. Flask 模式: {"file_path": "app.py", "params": {"cmd": "id"}, "flask_mode": true}
-2. 命令行参数: {"code": "import os; os.system(input())", "params": {"input": "whoami"}}"""
+Example:
+1. Flask mode: {"file_path": "app.py", "params": {"cmd": "id"}, "flask_mode": true}
+2. Command line parameters: {"code": "import os; os.system(input())", "params": {"input": "whoami"}}"""
 
     @property
     def args_schema(self):
@@ -295,12 +295,12 @@ class PythonTestTool(BaseLanguageTestTool):
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]],
                            flask_mode: bool = False, django_mode: bool = False) -> str:
-        """构建 Python 包装代码"""
+        """build Python wrapper code"""
         wrapper_parts = []
 
         if params:
             if flask_mode:
-                # 模拟 Flask request
+                # Simulation Flask request
                 wrapper_parts.append("""
 class MockMultiDict(dict):
     def get(self, key, default=None, type=None):
@@ -335,7 +335,7 @@ sys.modules['flask'] = type(sys)('flask')
                 wrapper_parts.append(f"request = MockRequest({params_str})")
 
             elif django_mode:
-                # 模拟 Django request
+                # Simulation Django request
                 wrapper_parts.append("""
 class MockQueryDict(dict):
     def get(self, key, default=None):
@@ -356,7 +356,7 @@ class MockRequest:
                 params_str = json.dumps(params)
                 wrapper_parts.append(f"request = MockRequest({params_str})")
             else:
-                # 普通模式：设置命令行参数和环境变量
+                # Normal mode: Set command line parameters and environment variables
                 wrapper_parts.append("import sys, os")
                 args = ["script.py"] + list(params.values())
                 wrapper_parts.append(f"sys.argv = {args}")
@@ -367,7 +367,7 @@ class MockRequest:
         return "\n".join(wrapper_parts)
 
     def _build_command(self, code: str) -> str:
-        """构建 Python 执行命令"""
+        """build Python execute command"""
         escaped_code = code.replace("'", "'\"'\"'")
         return f"python3 -c '{escaped_code}'"
 
@@ -382,22 +382,22 @@ class MockRequest:
         django_mode: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行 Python 测试"""
+        """execute Python test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
             logger.warning(f"Sandbox init failed: {e}")
 
         if not self.sandbox_manager.is_available:
-            return ToolResult(success=False, error="沙箱环境不可用")
+            return ToolResult(success=False, error="Sandbox environment is not available")
 
         if file_path:
             code = self._read_file(file_path)
             if code is None:
-                return ToolResult(success=False, error=f"文件不存在: {file_path}")
+                return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         if not code:
-            return ToolResult(success=False, error="必须提供 code 或 file_path")
+            return ToolResult(success=False, error="required code or file_path")
 
         wrapped_code = self._build_wrapper_code(code, params, flask_mode, django_mode)
         command = self._build_command(wrapped_code)
@@ -410,27 +410,27 @@ class MockRequest:
 
         analysis = self._analyze_output(result, params)
 
-        output_parts = [f"🐍 Python 测试结果\n"]
+        output_parts = [f" Python Test results\n"]
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if flask_mode:
-            output_parts.append("模式: Flask")
+            output_parts.append("mode: Flask")
         elif django_mode:
-            output_parts.append("模式: Django")
+            output_parts.append("mode: Django")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
-            output_parts.append(f"\n输出:\n```\n{result['stdout'][:3000]}\n```")
+            output_parts.append(f"\noutput:\n```\n{result['stdout'][:3000]}\n```")
         if result["stderr"]:
-            output_parts.append(f"\n错误:\n```\n{result['stderr'][:1000]}\n```")
+            output_parts.append(f"\nError:\n```\n{result['stderr'][:1000]}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -444,15 +444,15 @@ class MockRequest:
         )
 
 
-# ============ JavaScript/Node.js 测试工具 ============
+# ============ JavaScript/Node.js testing tools ============
 
 class JavaScriptTestInput(LanguageTestInput):
-    """JavaScript 测试输入"""
-    express_mode: bool = Field(default=False, description="是否模拟 Express.js 请求环境")
+    """JavaScript test input"""
+    express_mode: bool = Field(default=False, description="Whether to simulate Express.js request environment")
 
 
 class JavaScriptTestTool(BaseLanguageTestTool):
-    """JavaScript/Node.js 代码测试工具"""
+    """JavaScript/Node.js Code testing tools"""
 
     LANGUAGE_NAME = "JavaScript"
     LANGUAGE_CMD = "node"
@@ -464,18 +464,18 @@ class JavaScriptTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 JavaScript/Node.js 代码，支持模拟 Express.js 请求。
+        return """Test in sandbox JavaScript/Node.js Code, supports simulation Express.js request.
 
-输入:
-- code: JavaScript 代码（与 file_path 二选一）
-- file_path: 项目中的 JS 文件路径
-- params: 模拟参数，如 {"cmd": "whoami", "id": "1"}
-- express_mode: 是否模拟 Express req 对象
-- timeout: 超时秒数
+input:
+- code: JavaScript code (with file_path Choose one of the two)
+- file_path: in the project JS file path
+- params: Simulation parameters such as {"cmd": "whoami", "id": "1"}
+- express_mode: Whether to simulate Express req object
+- timeout: Timeout seconds
 
-示例:
-1. Express 模式: {"file_path": "route.js", "params": {"cmd": "id"}, "express_mode": true}
-2. 普通模式: {"code": "require('child_process').execSync(process.argv[2])", "params": {"arg": "whoami"}}"""
+Example:
+1. Express mode: {"file_path": "route.js", "params": {"cmd": "id"}, "express_mode": true}
+2. Normal mode: {"code": "require('child_process').execSync(process.argv[2])", "params": {"arg": "whoami"}}"""
 
     @property
     def args_schema(self):
@@ -483,12 +483,12 @@ class JavaScriptTestTool(BaseLanguageTestTool):
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]],
                            express_mode: bool = False) -> str:
-        """构建 JavaScript 包装代码"""
+        """build JavaScript wrapper code"""
         wrapper_parts = []
 
         if params:
             if express_mode:
-                # 模拟 Express request 对象
+                # Simulation Express request object
                 params_json = json.dumps(params)
                 wrapper_parts.append(f"""
 const req = {{
@@ -509,7 +509,7 @@ const res = {{
 }};
 """)
             else:
-                # 普通模式：设置进程参数
+                # Normal mode: Set process parameters
                 wrapper_parts.append("const params = " + json.dumps(params) + ";")
                 args = ["node", "script.js"] + list(params.values())
                 wrapper_parts.append(f"process.argv = {json.dumps(args)};")
@@ -518,7 +518,7 @@ const res = {{
         return "\n".join(wrapper_parts)
 
     def _build_command(self, code: str) -> str:
-        """构建 Node.js 执行命令"""
+        """build Node.js execute command"""
         escaped_code = code.replace("'", "'\"'\"'")
         return f"node -e '{escaped_code}'"
 
@@ -532,22 +532,22 @@ const res = {{
         express_mode: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行 JavaScript 测试"""
+        """execute JavaScript test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
             logger.warning(f"Sandbox init failed: {e}")
 
         if not self.sandbox_manager.is_available:
-            return ToolResult(success=False, error="沙箱环境不可用")
+            return ToolResult(success=False, error="Sandbox environment is not available")
 
         if file_path:
             code = self._read_file(file_path)
             if code is None:
-                return ToolResult(success=False, error=f"文件不存在: {file_path}")
+                return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         if not code:
-            return ToolResult(success=False, error="必须提供 code 或 file_path")
+            return ToolResult(success=False, error="required code or file_path")
 
         wrapped_code = self._build_wrapper_code(code, params, express_mode)
         command = self._build_command(wrapped_code)
@@ -560,25 +560,25 @@ const res = {{
 
         analysis = self._analyze_output(result, params)
 
-        output_parts = [f"📜 JavaScript 测试结果\n"]
+        output_parts = [f" JavaScript Test results\n"]
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if express_mode:
-            output_parts.append("模式: Express.js")
+            output_parts.append("mode: Express.js")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
-            output_parts.append(f"\n输出:\n```\n{result['stdout'][:3000]}\n```")
+            output_parts.append(f"\noutput:\n```\n{result['stdout'][:3000]}\n```")
         if result["stderr"]:
-            output_parts.append(f"\n错误:\n```\n{result['stderr'][:1000]}\n```")
+            output_parts.append(f"\nError:\n```\n{result['stderr'][:1000]}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -592,10 +592,10 @@ const res = {{
         )
 
 
-# ============ Java 测试工具 ============
+# ============ Java testing tools ============
 
 class JavaTestTool(BaseLanguageTestTool):
-    """Java 代码测试工具"""
+    """Java Code testing tools"""
 
     LANGUAGE_NAME = "Java"
     FILE_EXTENSION = ".java"
@@ -606,26 +606,26 @@ class JavaTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 Java 代码，支持模拟 Servlet 请求参数。
+        return """Test in sandbox Java Code, supports simulation Servlet Request parameters.
 
-输入:
-- code: Java 代码（与 file_path 二选一）
-- file_path: 项目中的 Java 文件路径
-- params: 模拟参数，如 {"cmd": "whoami"}
-- timeout: 超时秒数
+input:
+- code: Java code (with file_path Choose one of the two)
+- file_path: in the project Java file path
+- params: Simulation parameters such as {"cmd": "whoami"}
+- timeout: Timeout seconds
 
-示例:
+Example:
 {"code": "Runtime.getRuntime().exec(args[0])", "params": {"arg": "whoami"}}
 
-注意: Java 代码会被包装在 main 方法中执行。"""
+Note: Java The code will be wrapped in main executed in the method."""
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]]) -> str:
-        """构建 Java 包装代码"""
-        # 检测是否是完整类
+        """build Java wrapper code"""
+        # Check whether it is a complete class
         if "class " in code and "public static void main" in code:
             return code
 
-        # 构建模拟请求参数
+        # Build mock request parameters
         param_init = ""
         if params:
             params_entries = ", ".join([f'"{k}", "{v}"' for k, v in params.items()])
@@ -650,8 +650,8 @@ public class Test {{
         return wrapper
 
     def _build_command(self, code: str) -> str:
-        """构建 Java 执行命令"""
-        # Java 需要先编译再执行
+        """build Java execute command"""
+        # Java Need to compile first and then execute
         escaped_code = code.replace("'", "'\"'\"'").replace("\\", "\\\\")
         return f"echo '{escaped_code}' > /tmp/Test.java && javac /tmp/Test.java && java -cp /tmp Test"
 
@@ -661,25 +661,25 @@ public class Test {{
         file_path: Optional[str] = None,
         params: Optional[Dict[str, str]] = None,
         env_vars: Optional[Dict[str, str]] = None,
-        timeout: int = 60,  # Java 编译需要更长时间
+        timeout: int = 60,  # Java Compilation takes longer
         **kwargs
     ) -> ToolResult:
-        """执行 Java 测试"""
+        """execute Java test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
             logger.warning(f"Sandbox init failed: {e}")
 
         if not self.sandbox_manager.is_available:
-            return ToolResult(success=False, error="沙箱环境不可用")
+            return ToolResult(success=False, error="Sandbox environment is not available")
 
         if file_path:
             code = self._read_file(file_path)
             if code is None:
-                return ToolResult(success=False, error=f"文件不存在: {file_path}")
+                return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         if not code:
-            return ToolResult(success=False, error="必须提供 code 或 file_path")
+            return ToolResult(success=False, error="required code or file_path")
 
         wrapped_code = self._build_wrapper_code(code, params)
         command = self._build_command(wrapped_code)
@@ -692,23 +692,23 @@ public class Test {{
 
         analysis = self._analyze_output(result, params)
 
-        output_parts = [f"☕ Java 测试结果\n"]
+        output_parts = [f" Java Test results\n"]
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
-            output_parts.append(f"\n输出:\n```\n{result['stdout'][:3000]}\n```")
+            output_parts.append(f"\noutput:\n```\n{result['stdout'][:3000]}\n```")
         if result["stderr"]:
-            output_parts.append(f"\n错误:\n```\n{result['stderr'][:1000]}\n```")
+            output_parts.append(f"\nError:\n```\n{result['stderr'][:1000]}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -722,10 +722,10 @@ public class Test {{
         )
 
 
-# ============ Go 测试工具 ============
+# ============ Go testing tools ============
 
 class GoTestTool(BaseLanguageTestTool):
-    """Go 代码测试工具"""
+    """Go Code testing tools"""
 
     LANGUAGE_NAME = "Go"
     FILE_EXTENSION = ".go"
@@ -736,20 +736,20 @@ class GoTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 Go 代码。
+        return """Test in sandbox Go code.
 
-输入:
-- code: Go 代码（与 file_path 二选一）
-- file_path: 项目中的 Go 文件路径
-- params: 模拟参数（作为命令行参数或环境变量）
-- timeout: 超时秒数
+input:
+- code: Go code (with file_path Choose one of the two)
+- file_path: in the project Go file path
+- params: Simulation parameters (as command line arguments or environment variables)
+- timeout: Timeout seconds
 
-示例:
+Example:
 {"code": "exec.Command(os.Args[1]).Output()", "params": {"cmd": "whoami"}}"""
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]]) -> str:
-        """构建 Go 包装代码"""
-        # 检测是否是完整包
+        """build Go wrapper code"""
+        # Check if it is a complete package
         if "package main" in code and "func main()" in code:
             return code
 
@@ -763,7 +763,7 @@ class GoTestTool(BaseLanguageTestTool):
 
         imports_str = "\n".join([f'    "{imp}"' for imp in imports])
 
-        # 模拟参数
+        # Simulation parameters
         param_code = ""
         if params:
             args = ["program"] + list(params.values())
@@ -787,7 +787,7 @@ func main() {{
         return wrapper
 
     def _build_command(self, code: str) -> str:
-        """构建 Go 执行命令"""
+        """build Go execute command"""
         escaped_code = code.replace("'", "'\"'\"'").replace("\\", "\\\\")
         return f"echo '{escaped_code}' > /tmp/main.go && go run /tmp/main.go"
 
@@ -800,22 +800,22 @@ func main() {{
         timeout: int = 60,
         **kwargs
     ) -> ToolResult:
-        """执行 Go 测试"""
+        """execute Go test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
             logger.warning(f"Sandbox init failed: {e}")
 
         if not self.sandbox_manager.is_available:
-            return ToolResult(success=False, error="沙箱环境不可用")
+            return ToolResult(success=False, error="Sandbox environment is not available")
 
         if file_path:
             code = self._read_file(file_path)
             if code is None:
-                return ToolResult(success=False, error=f"文件不存在: {file_path}")
+                return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         if not code:
-            return ToolResult(success=False, error="必须提供 code 或 file_path")
+            return ToolResult(success=False, error="required code or file_path")
 
         wrapped_code = self._build_wrapper_code(code, params)
         command = self._build_command(wrapped_code)
@@ -828,23 +828,23 @@ func main() {{
 
         analysis = self._analyze_output(result, params)
 
-        output_parts = [f"🔵 Go 测试结果\n"]
+        output_parts = [f" Go Test results\n"]
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
-            output_parts.append(f"\n输出:\n```\n{result['stdout'][:3000]}\n```")
+            output_parts.append(f"\noutput:\n```\n{result['stdout'][:3000]}\n```")
         if result["stderr"]:
-            output_parts.append(f"\n错误:\n```\n{result['stderr'][:1000]}\n```")
+            output_parts.append(f"\nError:\n```\n{result['stderr'][:1000]}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -858,15 +858,15 @@ func main() {{
         )
 
 
-# ============ Ruby 测试工具 ============
+# ============ Ruby testing tools ============
 
 class RubyTestInput(LanguageTestInput):
-    """Ruby 测试输入"""
-    rails_mode: bool = Field(default=False, description="是否模拟 Rails 请求环境")
+    """Ruby test input"""
+    rails_mode: bool = Field(default=False, description="Whether to simulate Rails request environment")
 
 
 class RubyTestTool(BaseLanguageTestTool):
-    """Ruby 代码测试工具"""
+    """Ruby Code testing tools"""
 
     LANGUAGE_NAME = "Ruby"
     LANGUAGE_CMD = "ruby"
@@ -878,18 +878,18 @@ class RubyTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 Ruby 代码，支持模拟 Rails 请求参数。
+        return """Test in sandbox Ruby Code, supports simulation Rails Request parameters.
 
-输入:
-- code: Ruby 代码（与 file_path 二选一）
-- file_path: 项目中的 Ruby 文件路径
-- params: 模拟参数，如 {"cmd": "whoami"}
-- rails_mode: 是否模拟 Rails params
-- timeout: 超时秒数
+input:
+- code: Ruby code (with file_path Choose one of the two)
+- file_path: in the project Ruby file path
+- params: Simulation parameters such as {"cmd": "whoami"}
+- rails_mode: Whether to simulate Rails params
+- timeout: Timeout seconds
 
-示例:
-1. Rails 模式: {"file_path": "controller.rb", "params": {"cmd": "id"}, "rails_mode": true}
-2. 普通模式: {"code": "system(ARGV[0])", "params": {"cmd": "whoami"}}"""
+Example:
+1. Rails mode: {"file_path": "controller.rb", "params": {"cmd": "id"}, "rails_mode": true}
+2. Normal mode: {"code": "system(ARGV[0])", "params": {"cmd": "whoami"}}"""
 
     @property
     def args_schema(self):
@@ -897,12 +897,12 @@ class RubyTestTool(BaseLanguageTestTool):
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]],
                            rails_mode: bool = False) -> str:
-        """构建 Ruby 包装代码"""
+        """build Ruby wrapper code"""
         wrapper_parts = []
 
         if params:
             if rails_mode:
-                # 模拟 Rails params
+                # Simulation Rails params
                 params_ruby = "{ " + ", ".join([f'"{k}" => "{v}"' for k, v in params.items()]) + " }"
                 wrapper_parts.append(f"""
 class HashWithIndifferentAccess < Hash
@@ -927,7 +927,7 @@ end
 request = Request.new(params)
 """)
             else:
-                # 普通模式
+                # Normal mode
                 for i, (key, value) in enumerate(params.items()):
                     wrapper_parts.append(f'ARGV[{i}] = "{value}"')
                     wrapper_parts.append(f'ENV["{key.upper()}"] = "{value}"')
@@ -936,7 +936,7 @@ request = Request.new(params)
         return "\n".join(wrapper_parts)
 
     def _build_command(self, code: str) -> str:
-        """构建 Ruby 执行命令"""
+        """build Ruby execute command"""
         escaped_code = code.replace("'", "'\"'\"'")
         return f"ruby -e '{escaped_code}'"
 
@@ -950,22 +950,22 @@ request = Request.new(params)
         rails_mode: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行 Ruby 测试"""
+        """execute Ruby test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
             logger.warning(f"Sandbox init failed: {e}")
 
         if not self.sandbox_manager.is_available:
-            return ToolResult(success=False, error="沙箱环境不可用")
+            return ToolResult(success=False, error="Sandbox environment is not available")
 
         if file_path:
             code = self._read_file(file_path)
             if code is None:
-                return ToolResult(success=False, error=f"文件不存在: {file_path}")
+                return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         if not code:
-            return ToolResult(success=False, error="必须提供 code 或 file_path")
+            return ToolResult(success=False, error="required code or file_path")
 
         wrapped_code = self._build_wrapper_code(code, params, rails_mode)
         command = self._build_command(wrapped_code)
@@ -978,25 +978,25 @@ request = Request.new(params)
 
         analysis = self._analyze_output(result, params)
 
-        output_parts = [f"💎 Ruby 测试结果\n"]
+        output_parts = [f" Ruby Test results\n"]
         if file_path:
-            output_parts.append(f"文件: {file_path}")
+            output_parts.append(f"File: {file_path}")
         if rails_mode:
-            output_parts.append("模式: Rails")
+            output_parts.append("mode: Rails")
         if params:
-            output_parts.append(f"参数: {json.dumps(params, ensure_ascii=False)}")
+            output_parts.append(f"parameters: {json.dumps(params, ensure_ascii=False)}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
-            output_parts.append(f"\n输出:\n```\n{result['stdout'][:3000]}\n```")
+            output_parts.append(f"\noutput:\n```\n{result['stdout'][:3000]}\n```")
         if result["stderr"]:
-            output_parts.append(f"\n错误:\n```\n{result['stderr'][:1000]}\n```")
+            output_parts.append(f"\nError:\n```\n{result['stderr'][:1000]}\n```")
 
         if analysis["is_vulnerable"]:
-            output_parts.append(f"\n🔴 **漏洞确认**: {analysis['evidence']}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {analysis['evidence']}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞")
+            output_parts.append(f"\n Unable to confirm vulnerability")
 
         return ToolResult(
             success=True,
@@ -1010,10 +1010,10 @@ request = Request.new(params)
         )
 
 
-# ============ Bash/Shell 测试工具 ============
+# ============ Bash/Shell testing tools ============
 
 class ShellTestTool(BaseLanguageTestTool):
-    """Shell/Bash 脚本测试工具"""
+    """Shell/Bash Script testing tool"""
 
     LANGUAGE_NAME = "Shell"
     LANGUAGE_CMD = "bash"
@@ -1025,26 +1025,26 @@ class ShellTestTool(BaseLanguageTestTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 Shell/Bash 脚本。
+        return """Test in sandbox Shell/Bash script.
 
-输入:
-- code: Shell 代码（与 file_path 二选一）
-- file_path: 项目中的 Shell 脚本路径
-- params: 模拟参数（作为位置参数 $1, $2... 或环境变量）
-- timeout: 超时秒数
+input:
+- code: Shell code (with file_path Choose one of the two)
+- file_path: in the project Shell script path
+- params: simulation parameters (as positional parameters $1, $2... or environment variables)
+- timeout: Timeout seconds
 
-示例:
+Example:
 {"code": "eval $1", "params": {"1": "whoami"}}"""
 
     def _build_wrapper_code(self, code: str, params: Optional[Dict[str, str]]) -> str:
-        """构建 Shell 包装代码"""
+        """build Shell wrapper code"""
         wrapper_parts = ["#!/bin/bash"]
 
         if params:
             for key, value in params.items():
-                # 设置位置参数和环境变量
+                # Set positional parameters and environment variables
                 if key.isdigit():
-                    # 位置参数需要特殊处理
+                    # Positional parameters require special handling
                     pass
                 else:
                     wrapper_parts.append(f'export {key.upper()}="{value}"')
@@ -1053,32 +1053,32 @@ class ShellTestTool(BaseLanguageTestTool):
         return "\n".join(wrapper_parts)
 
     def _build_command(self, code: str) -> str:
-        """构建 Shell 执行命令"""
+        """build Shell execute command"""
         escaped_code = code.replace("'", "'\"'\"'")
         return f"bash -c '{escaped_code}'"
 
 
-# ============ 通用多语言测试工具 ============
+# ============ Universal multilingual testing tool ============
 
 class UniversalCodeTestInput(BaseModel):
-    """通用代码测试输入"""
-    language: str = Field(..., description="编程语言: php, python, javascript, java, go, ruby, shell")
-    code: Optional[str] = Field(default=None, description="要执行的代码")
-    file_path: Optional[str] = Field(default=None, description="文件路径")
-    params: Optional[Dict[str, str]] = Field(default=None, description="模拟参数")
-    framework_mode: Optional[str] = Field(default=None, description="框架模式: flask, django, express, rails")
-    timeout: int = Field(default=30, description="超时秒数")
+    """Generic code test input"""
+    language: str = Field(..., description="programming language: php, python, javascript, java, go, ruby, shell")
+    code: Optional[str] = Field(default=None, description="code to execute")
+    file_path: Optional[str] = Field(default=None, description="file path")
+    params: Optional[Dict[str, str]] = Field(default=None, description="Simulation parameters")
+    framework_mode: Optional[str] = Field(default=None, description="frame pattern: flask, django, express, rails")
+    timeout: int = Field(default=30, description="Timeout seconds")
 
 
 class UniversalCodeTestTool(AgentTool):
-    """通用多语言代码测试工具 - 自动选择合适的语言测试器"""
+    """Universal multi-language code testing tool - Automatically select the appropriate language tester"""
 
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None, project_root: str = "."):
         super().__init__()
         self.sandbox_manager = sandbox_manager or SandboxManager()
         self.project_root = project_root
 
-        # 初始化所有语言测试器
+        # Initialize all language testers
         self._testers = {
             "php": PhpTestTool(sandbox_manager, project_root),
             "python": PythonTestTool(sandbox_manager, project_root),
@@ -1100,19 +1100,19 @@ class UniversalCodeTestTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """通用多语言代码测试工具，支持 PHP, Python, JavaScript, Java, Go, Ruby, Shell。
+        return """Universal multi-language code testing tool, supporting PHP, Python, JavaScript, Java, Go, Ruby, Shell.
 
-自动根据语言选择合适的测试环境，支持各种框架的请求模拟。
+Automatically select an appropriate test environment based on the language and support request simulation of various frameworks.
 
-输入:
-- language: 编程语言 (php, python, javascript, java, go, ruby, shell)
-- code: 代码内容（与 file_path 二选一）
-- file_path: 文件路径
-- params: 模拟参数
-- framework_mode: 框架模式 (flask, django, express, rails)
-- timeout: 超时秒数
+input:
+- language: programming language (php, python, javascript, java, go, ruby, shell)
+- code: code content (with file_path Choose one of the two)
+- file_path: file path
+- params: Simulation parameters
+- framework_mode: frame pattern (flask, django, express, rails)
+- timeout: Timeout seconds
 
-示例:
+Example:
 1. PHP: {"language": "php", "file_path": "vuln.php", "params": {"cmd": "id"}}
 2. Python Flask: {"language": "python", "code": "os.system(request.args.get('cmd'))", "params": {"cmd": "whoami"}, "framework_mode": "flask"}
 3. Node.js: {"language": "javascript", "code": "require('child_process').execSync(req.query.cmd)", "params": {"cmd": "id"}, "framework_mode": "express"}"""
@@ -1131,17 +1131,17 @@ class UniversalCodeTestTool(AgentTool):
         timeout: int = 30,
         **kwargs
     ) -> ToolResult:
-        """执行通用代码测试"""
+        """Perform common code testing"""
         language = language.lower().strip()
 
         tester = self._testers.get(language)
         if not tester:
             return ToolResult(
                 success=False,
-                error=f"不支持的语言: {language}。支持: {list(self._testers.keys())}",
+                error=f"Unsupported language: {language}. support: {list(self._testers.keys())}",
             )
 
-        # 构建测试参数
+        # Build test parameters
         test_kwargs = {
             "code": code,
             "file_path": file_path,
@@ -1149,7 +1149,7 @@ class UniversalCodeTestTool(AgentTool):
             "timeout": timeout,
         }
 
-        # 处理框架模式
+        # Handle frame pattern
         if framework_mode:
             fm = framework_mode.lower()
             if fm == "flask":
