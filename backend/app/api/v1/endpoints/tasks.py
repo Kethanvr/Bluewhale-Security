@@ -89,8 +89,8 @@ class AuditTaskSchema(BaseModel):
 async def list_tasks(
     project_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     List tasks for current user's projects.
     """
@@ -114,8 +114,8 @@ async def list_tasks(
 async def read_task(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get task status by ID.
     """
@@ -139,8 +139,8 @@ async def read_task(
 async def cancel_task(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Cancel a running task.
     """
@@ -171,8 +171,8 @@ async def cancel_task(
 async def read_task_issues(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Get issues for a specific task.
     """
@@ -206,8 +206,8 @@ async def update_issue(
     issue_id: str,
     issue_update: IssueUpdateSchema,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Update issue status (e.g., resolve, mark as false positive).
     """
@@ -234,8 +234,8 @@ async def update_issue(
 async def export_task_report_pdf(
     id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     Export task audit report as PDF.
     """
