@@ -1,5 +1,5 @@
 """
-Flask 框架安全知识
+Flask Correct verification
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -11,21 +11,21 @@ FLASK_SECURITY = KnowledgeDocument(
     category=KnowledgeCategory.FRAMEWORK,
     tags=["flask", "python", "web", "jinja2"],
     content="""
-Flask 是一个轻量级框架，安全性很大程度上取决于开发者的实现。
+Flask It is a lightweight framework, and its security depends largely on the developer's implementation.
 
-## 常见漏洞模式
+## Common vulnerability patterns
 
-### 模板注入 (SSTI)
+### template injection (SSTI)
 ```python
-# 危险 - 用户输入作为模板
+# danger - User input as template
 from flask import render_template_string
 @app.route('/hello')
 def hello():
     name = request.args.get('name')
     return render_template_string(f'Hello {name}!')
-    # 攻击: ?name={{config}}
+    # attack: ?name={{config}}
 
-# 安全 - 使用参数
+# safe - Use parameters
 @app.route('/hello')
 def hello():
     name = request.args.get('name')
@@ -34,51 +34,51 @@ def hello():
 
 ### XSS
 ```python
-# 危险 - 禁用转义
+# danger - Disable escaping
 from markupsafe import Markup
 return Markup(user_input)
 
-# 模板中
+# in template
 {{ user_input|safe }}
 
-# 安全 - 默认转义
+# safe - Default escape
 return render_template('page.html', content=user_input)
 ```
 
-### SQL注入
+### SQLInject
 ```python
-# 危险 - 字符串拼接
+# danger - String concatenation
 @app.route('/user/<name>')
 def get_user(name):
     cursor.execute(f"SELECT * FROM users WHERE name = '{name}'")
 
-# 安全 - 参数化
+# safe - parameterization
 @app.route('/user/<name>')
 def get_user(name):
     cursor.execute("SELECT * FROM users WHERE name = ?", (name,))
 ```
 
-### 会话安全
+### session security
 ```python
-# 危险 - 弱密钥
+# danger - weak key
 app.secret_key = 'dev'
 
-# 危险 - 硬编码密钥
+# danger - hardcoded key
 app.secret_key = 'super-secret-key-12345'
 
-# 安全
+# safe
 app.secret_key = os.environ.get('FLASK_SECRET_KEY')
 ```
 
-### 文件上传
+### File upload
 ```python
-# 危险 - 不验证文件
+# danger - Do not verify file
 @app.route('/upload', methods=['POST'])
 def upload():
     file = request.files['file']
     file.save(f'/uploads/{file.filename}')
 
-# 安全 - 验证和安全文件名
+# safe - Authentication and secure filenames
 from werkzeug.utils import secure_filename
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'pdf'}
 
@@ -94,39 +94,39 @@ def upload():
         file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
 ```
 
-### 开放重定向
+### open redirect
 ```python
-# 危险 - 未验证的重定向
+# danger - Unvalidated redirect
 @app.route('/redirect')
 def redirect_url():
     url = request.args.get('url')
     return redirect(url)
 
-# 安全 - 验证URL
+# safe - VerifyURL
 from urllib.parse import urlparse
 
 @app.route('/redirect')
 def redirect_url():
     url = request.args.get('url', '/')
-    # 只允许相对路径或同域名
+    # Add tool call information
     parsed = urlparse(url)
     if parsed.netloc and parsed.netloc != request.host:
         return redirect('/')
     return redirect(url)
 ```
 
-### Debug模式
+### Debugmode
 ```python
-# 危险 - 生产环境开启debug
+# danger - Start production environmentdebug
 if __name__ == '__main__':
-    app.run(debug=True)  # 可能导致RCE
+    app.run(debug=True)  # may causeRCE
 
-# 安全
+# safe
 if __name__ == '__main__':
     app.run(debug=os.environ.get('FLASK_DEBUG', 'False') == 'True')
 ```
 
-## 安全配置
+## Security configuration
 ```python
 app.config.update(
     SECRET_KEY=os.environ.get('SECRET_KEY'),
