@@ -62,7 +62,7 @@ async def get_project_members(
     # Verify project exists
     project = await db.get(Project, project_id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     result = await db.execute(
         select(ProjectMember)
@@ -86,16 +86,16 @@ async def add_project_member(
     # Verify project exists
     project = await db.get(Project, project_id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     # Check if user is project owner or admin
     if project.owner_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=403, detail="权限不足")
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     # Check if user exists
     user = await db.get(User, member_in.user_id)
     if not user:
-        raise HTTPException(status_code=404, detail="用户不存在")
+        raise HTTPException(status_code=404, detail="User does not exist")
     
     # Check if already a member
     existing = await db.execute(
@@ -106,7 +106,7 @@ async def add_project_member(
         )
     )
     if existing.scalars().first():
-        raise HTTPException(status_code=400, detail="用户已是项目成员")
+        raise HTTPException(status_code=400, detail="The user is already a project member")
     
     # Create member
     member = ProjectMember(
@@ -142,11 +142,11 @@ async def update_project_member(
     # Verify project exists
     project = await db.get(Project, project_id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     # Check permissions
     if project.owner_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=403, detail="权限不足")
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     # Get member
     result = await db.execute(
@@ -155,7 +155,7 @@ async def update_project_member(
     )
     member = result.scalars().first()
     if not member:
-        raise HTTPException(status_code=404, detail="成员不存在")
+        raise HTTPException(status_code=404, detail="member does not exist")
     
     # Update fields
     if member_update.role:
@@ -188,11 +188,11 @@ async def remove_project_member(
     # Verify project exists
     project = await db.get(Project, project_id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     # Check permissions
     if project.owner_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=403, detail="权限不足")
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     # Get member
     result = await db.execute(
@@ -201,12 +201,12 @@ async def remove_project_member(
     )
     member = result.scalars().first()
     if not member:
-        raise HTTPException(status_code=404, detail="成员不存在")
+        raise HTTPException(status_code=404, detail="member does not exist")
     
     await db.delete(member)
     await db.commit()
     
-    return {"message": "成员已移除"}
+    return {"message": "Member removed"}
 
 
 
