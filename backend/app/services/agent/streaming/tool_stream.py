@@ -1,6 +1,6 @@
 """
-工具调用流式处理器
-展示工具调用的输入、执行过程和输出
+Tool calls stream processor
+Show the input, execution process and output of tool calls
 """
 
 import asyncio
@@ -15,37 +15,37 @@ logger = logging.getLogger(__name__)
 
 
 class ToolCallState(str, Enum):
-    """工具调用状态"""
-    PENDING = "pending"       # 等待执行
-    RUNNING = "running"       # 执行中
-    SUCCESS = "success"       # 成功
-    ERROR = "error"          # 错误
-    TIMEOUT = "timeout"      # 超时
+    """Tool call status"""
+    PENDING = "pending"       # Waiting for execution
+    RUNNING = "running"       # Executing
+    SUCCESS = "success"       # success
+    ERROR = "error"          # Error
+    TIMEOUT = "timeout"      # timeout
 
 
 @dataclass
 class ToolCallEvent:
-    """工具调用事件"""
+    """Tool call event"""
     tool_name: str
     state: ToolCallState
     
-    # 输入输出
+    # Input and output
     input_params: Dict[str, Any] = field(default_factory=dict)
     output_data: Optional[Any] = None
     error_message: Optional[str] = None
     
-    # 时间
+    # time
     start_time: Optional[float] = None
     end_time: Optional[float] = None
     duration_ms: int = 0
     
-    # 元数据
+    # Metadata
     call_id: Optional[str] = None
     sequence: int = 0
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     
     def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
+        """Convert to dictionary"""
         return {
             "tool_name": self.tool_name,
             "state": self.state.value,
@@ -59,7 +59,7 @@ class ToolCallEvent:
         }
     
     def _truncate(self, data: Any, max_length: int = 500) -> Any:
-        """截断数据"""
+        """Truncate data"""
         if data is None:
             return None
         if isinstance(data, str):
@@ -76,13 +76,13 @@ class ToolCallEvent:
 
 class ToolStreamHandler:
     """
-    工具调用流式处理器
+    Tool calls stream processor
     
-    功能:
-    1. 跟踪工具调用状态
-    2. 记录输入参数
-    3. 流式输出执行过程
-    4. 记录输出和执行时间
+    Function:
+    1. Track tool call status
+    2. Record input parameters
+    3. Streaming output execution process
+    4. Log output and execution time
     """
     
     def __init__(
@@ -95,12 +95,12 @@ class ToolStreamHandler:
         self._history: List[ToolCallEvent] = []
     
     def _next_sequence(self) -> int:
-        """获取下一个序列号"""
+        """Get next serial number"""
         self._sequence += 1
         return self._sequence
     
     def _generate_call_id(self) -> str:
-        """生成调用 ID"""
+        """generate call ID"""
         import uuid
         return str(uuid.uuid4())[:8]
     
@@ -111,15 +111,15 @@ class ToolStreamHandler:
         call_id: Optional[str] = None,
     ) -> ToolCallEvent:
         """
-        发射工具开始事件
+        Launch tool start event
         
         Args:
-            tool_name: 工具名称
-            input_params: 输入参数
-            call_id: 调用 ID
+            tool_name: Tool name
+            input_params: input parameters
+            call_id: call ID
             
         Returns:
-            工具调用事件
+            Tool call event
         """
         call_id = call_id or self._generate_call_id()
         
@@ -147,16 +147,16 @@ class ToolStreamHandler:
         error_message: Optional[str] = None,
     ) -> ToolCallEvent:
         """
-        发射工具结束事件
+        Launch tool end event
         
         Args:
-            call_id: 调用 ID
-            output_data: 输出数据
-            is_error: 是否错误
-            error_message: 错误消息
+            call_id: call ID
+            output_data: Output data
+            is_error: Is it wrong?
+            error_message: error message
             
         Returns:
-            工具调用事件
+            Tool call event
         """
         if call_id not in self._active_calls:
             logger.warning(f"Unknown tool call: {call_id}")
@@ -174,7 +174,7 @@ class ToolStreamHandler:
         else:
             event.state = ToolCallState.SUCCESS
         
-        # 移动到历史记录
+        # Move to history
         del self._active_calls[call_id]
         self._history.append(event)
         
@@ -184,7 +184,7 @@ class ToolStreamHandler:
         return event
     
     async def emit_tool_timeout(self, call_id: str, timeout_seconds: int) -> ToolCallEvent:
-        """发射工具超时事件"""
+        """Launch tool timeout event"""
         if call_id not in self._active_calls:
             return None
         
@@ -210,20 +210,20 @@ class ToolStreamHandler:
         timeout: Optional[int] = None,
     ) -> Callable:
         """
-        包装工具函数以自动跟踪
+        Wrap tool functions for automatic tracking
         
         Args:
-            tool_func: 工具函数
-            tool_name: 工具名称
-            timeout: 超时时间（秒）
+            tool_func: Utility function
+            tool_name: Tool name
+            timeout: Timeout (seconds)
             
         Returns:
-            包装后的函数
+            Wrapped function
         """
         async def wrapped(*args, **kwargs):
             call_id = self._generate_call_id()
             
-            # 发射开始事件
+            # launch start event
             await self.emit_tool_start(
                 tool_name=tool_name,
                 input_params={"args": args, "kwargs": kwargs},
@@ -231,7 +231,7 @@ class ToolStreamHandler:
             )
             
             try:
-                # 执行工具
+                # Execution tool
                 if asyncio.iscoroutinefunction(tool_func):
                     if timeout:
                         result = await asyncio.wait_for(
@@ -249,7 +249,7 @@ class ToolStreamHandler:
                     else:
                         result = tool_func(*args, **kwargs)
                 
-                # 发射结束事件
+                # launch end event
                 await self.emit_tool_end(call_id, result)
                 
                 return result
@@ -265,15 +265,15 @@ class ToolStreamHandler:
         return wrapped
     
     def get_active_calls(self) -> List[ToolCallEvent]:
-        """获取活跃的调用"""
+        """Get active calls"""
         return list(self._active_calls.values())
     
     def get_history(self, limit: int = 100) -> List[ToolCallEvent]:
-        """获取历史记录"""
+        """Get history"""
         return self._history[-limit:]
     
     def get_stats(self) -> Dict[str, Any]:
-        """获取统计信息"""
+        """Get statistics"""
         total_calls = len(self._history)
         success_calls = sum(1 for e in self._history if e.state == ToolCallState.SUCCESS)
         error_calls = sum(1 for e in self._history if e.state == ToolCallState.ERROR)
@@ -282,7 +282,7 @@ class ToolStreamHandler:
         total_duration = sum(e.duration_ms for e in self._history)
         avg_duration = total_duration / total_calls if total_calls > 0 else 0
         
-        # 按工具统计
+        # Statistics by tool
         tool_stats = {}
         for event in self._history:
             if event.tool_name not in tool_stats:
@@ -312,7 +312,7 @@ class ToolStreamHandler:
         }
     
     def clear(self):
-        """清空记录"""
+        """clear record"""
         self._active_calls.clear()
         self._history.clear()
         self._sequence = 0
