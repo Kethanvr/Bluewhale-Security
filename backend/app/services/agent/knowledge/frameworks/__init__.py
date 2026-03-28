@@ -1,7 +1,7 @@
 """
-框架安全知识模块
+Framework security knowledge module
 
-包含各种框架的安全特性和常见漏洞模式
+Contains security features and common vulnerability patterns of various frameworks
 """
 
 from .fastapi import FASTAPI_SECURITY
@@ -11,7 +11,7 @@ from .express import EXPRESS_SECURITY
 from .react import REACT_SECURITY
 from .supabase import SUPABASE_SECURITY
 
-# 所有框架知识文档
+# All framework knowledge documents
 ALL_FRAMEWORK_DOCS = [
     FASTAPI_SECURITY,
     DJANGO_SECURITY,
