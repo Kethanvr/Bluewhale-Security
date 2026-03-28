@@ -1,11 +1,11 @@
 """
-Agent 状态持久化模块
+Agent State persistence module
 
-提供 Agent 状态的持久化和恢复功能：
-- Agent 状态序列化和反序列化
-- 检查点保存和恢复
-- 消息历史持久化
-- 执行记录持久化
+provide Agent State persistence and recovery functions:
+- Agent State serialization and deserialization
+- Checkpoint save and restore
+- Message history persistence
+- Perform record persistence
 """
 
 import json
@@ -23,12 +23,12 @@ logger = logging.getLogger(__name__)
 
 class AgentStatePersistence:
     """
-    Agent 状态持久化管理器
+    Agent State persistence manager
     
-    支持：
-    - 文件系统持久化
-    - 数据库持久化（可选）
-    - 检查点机制
+    Support:
+    - File system persistence
+    - Database persistence (optional)
+    - Checkpoint mechanism
     """
     
     def __init__(
@@ -38,34 +38,34 @@ class AgentStatePersistence:
         db_session_factory=None,
     ):
         """
-        初始化持久化管理器
+        Initialize the persistence manager
         
         Args:
-            persist_dir: 持久化目录
-            use_database: 是否使用数据库持久化
-            db_session_factory: 数据库会话工厂
+            persist_dir: persistence directory
+            use_database: Whether to use database persistence
+            db_session_factory: Database session factory
         """
         self.persist_dir = Path(persist_dir)
         self.use_database = use_database
         self.db_session_factory = db_session_factory
         
-        # 确保目录存在
+        # Make sure the directory exists
         self.persist_dir.mkdir(parents=True, exist_ok=True)
     
-    # ============ 文件系统持久化 ============
+    # ============ File system persistence ============
     
     def save_state(self, state: AgentState, checkpoint_name: Optional[str] = None) -> str:
         """
-        保存 Agent 状态到文件
+        save Agent status to file
         
         Args:
-            state: Agent 状态
-            checkpoint_name: 检查点名称（可选）
+            state: Agent Status
+            checkpoint_name: Checkpoint name (optional)
             
         Returns:
-            保存的文件路径
+            Saved file path
         """
-        # 生成文件名
+        # Generate file name
         if checkpoint_name:
             filename = f"{state.agent_id}_{checkpoint_name}.json"
         else:
@@ -74,10 +74,10 @@ class AgentStatePersistence:
         
         filepath = self.persist_dir / filename
         
-        # 序列化状态
+        # serialization status
         state_dict = self._serialize_state(state)
         
-        # 保存到文件
+        # save to file
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(state_dict, f, ensure_ascii=False, indent=2)
         
@@ -86,13 +86,13 @@ class AgentStatePersistence:
     
     def load_state(self, filepath: str) -> Optional[AgentState]:
         """
-        从文件加载 Agent 状态
+        Load from file Agent Status
         
         Args:
-            filepath: 文件路径
+            filepath: file path
             
         Returns:
-            Agent 状态，如果加载失败返回 None
+            Agent Status, returned if loading fails None
         """
         try:
             with open(filepath, "r", encoding="utf-8") as f:
@@ -108,15 +108,15 @@ class AgentStatePersistence:
     
     def load_latest_checkpoint(self, agent_id: str) -> Optional[AgentState]:
         """
-        加载指定 Agent 的最新检查点
+        load specified Agent latest checkpoint
         
         Args:
             agent_id: Agent ID
             
         Returns:
-            Agent 状态
+            Agent Status
         """
-        # 查找所有匹配的检查点文件
+        # Find all matching checkpoint files
         pattern = f"{agent_id}_*.json"
         checkpoints = list(self.persist_dir.glob(pattern))
         
@@ -124,19 +124,19 @@ class AgentStatePersistence:
             logger.warning(f"No checkpoints found for agent {agent_id}")
             return None
         
-        # 按修改时间排序，取最新的
+        # Sort by modification time, take the latest
         latest = max(checkpoints, key=lambda p: p.stat().st_mtime)
         return self.load_state(str(latest))
     
     def list_checkpoints(self, agent_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
-        列出检查点
+        List checkpoints
         
         Args:
-            agent_id: Agent ID（可选，不指定则列出所有）
+            agent_id: Agent ID(optional, list all if not specified)
             
         Returns:
-            检查点信息列表
+            Checkpoint information list
         """
         if agent_id:
             pattern = f"{agent_id}_*.json"
@@ -154,19 +154,19 @@ class AgentStatePersistence:
                 "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
             })
         
-        # 按修改时间排序
+        # Sort by modification time
         checkpoints.sort(key=lambda x: x["modified_at"], reverse=True)
         return checkpoints
     
     def delete_checkpoint(self, filepath: str) -> bool:
         """
-        删除检查点
+        Delete checkpoint
         
         Args:
-            filepath: 文件路径
+            filepath: file path
             
         Returns:
-            是否删除成功
+            Is deletion successful?
         """
         try:
             os.remove(filepath)
@@ -182,21 +182,21 @@ class AgentStatePersistence:
         keep_count: int = 5,
     ) -> int:
         """
-        清理旧的检查点，只保留最新的几个
+        Clean old checkpoints and keep only the latest ones
         
         Args:
             agent_id: Agent ID
-            keep_count: 保留的检查点数量
+            keep_count: Number of checkpoints to keep
             
         Returns:
-            删除的检查点数量
+            Number of checkpoints deleted
         """
         checkpoints = self.list_checkpoints(agent_id)
         
         if len(checkpoints) <= keep_count:
             return 0
         
-        # 删除旧的检查点
+        # Delete old checkpoints
         to_delete = checkpoints[keep_count:]
         deleted = 0
         
@@ -206,10 +206,10 @@ class AgentStatePersistence:
         
         return deleted
     
-    # ============ 序列化/反序列化 ============
+    # ============ serialization/Deserialization ============
     
     def _serialize_state(self, state: AgentState) -> Dict[str, Any]:
-        """序列化 Agent 状态"""
+        """serialization Agent Status"""
         return {
             "version": "1.0",
             "serialized_at": datetime.now(timezone.utc).isoformat(),
@@ -217,18 +217,18 @@ class AgentStatePersistence:
         }
     
     def _deserialize_state(self, data: Dict[str, Any]) -> AgentState:
-        """反序列化 Agent 状态"""
+        """Deserialization Agent Status"""
         version = data.get("version", "1.0")
         state_data = data.get("state", data)
         
-        # 处理版本兼容性
+        # Handle version compatibility
         if version == "1.0":
             return AgentState(**state_data)
         else:
             logger.warning(f"Unknown state version: {version}, attempting to load anyway")
             return AgentState(**state_data)
     
-    # ============ 数据库持久化 ============
+    # ============ Database persistence ============
     
     async def save_state_to_db(
         self,
@@ -236,14 +236,14 @@ class AgentStatePersistence:
         task_id: str,
     ) -> bool:
         """
-        保存 Agent 状态到数据库
+        save Agent status to database
         
         Args:
-            state: Agent 状态
-            task_id: 关联的任务 ID
+            state: Agent Status
+            task_id: associated tasks ID
             
         Returns:
-            是否保存成功
+            Is the save successful?
         """
         if not self.use_database or not self.db_session_factory:
             logger.warning("Database persistence not configured")
@@ -280,14 +280,14 @@ class AgentStatePersistence:
         agent_id: Optional[str] = None,
     ) -> Optional[AgentState]:
         """
-        从数据库加载 Agent 状态
+        Load from database Agent Status
         
         Args:
-            task_id: 任务 ID
-            agent_id: Agent ID（可选）
+            task_id: Task ID
+            agent_id: Agent ID(optional)
             
         Returns:
-            Agent 状态
+            Agent Status
         """
         if not self.use_database or not self.db_session_factory:
             logger.warning("Database persistence not configured")
@@ -323,18 +323,18 @@ class AgentStatePersistence:
 
 class CheckpointManager:
     """
-    检查点管理器
+    Checkpoint Manager
     
-    提供自动检查点功能：
-    - 定期保存检查点
-    - 错误恢复
-    - 状态回滚
+    Provides automatic checkpoint functionality:
+    - Save checkpoints regularly
+    - error recovery
+    - State rollback
     """
     
     def __init__(
         self,
         persistence: AgentStatePersistence,
-        auto_checkpoint_interval: int = 5,  # 每 N 次迭代自动保存
+        auto_checkpoint_interval: int = 5,  # every N Iterations are automatically saved
     ):
         self.persistence = persistence
         self.auto_checkpoint_interval = auto_checkpoint_interval
@@ -343,13 +343,13 @@ class CheckpointManager:
     
     def should_checkpoint(self, state: AgentState) -> bool:
         """
-        判断是否应该创建检查点
+        Determine whether a checkpoint should be created
         
         Args:
-            state: Agent 状态
+            state: Agent Status
             
         Returns:
-            是否应该创建检查点
+            Whether checkpoints should be created
         """
         last_iteration = self._last_checkpoint_iteration.get(state.agent_id, 0)
         return state.iteration - last_iteration >= self.auto_checkpoint_interval
@@ -360,14 +360,14 @@ class CheckpointManager:
         checkpoint_name: Optional[str] = None,
     ) -> str:
         """
-        创建检查点
+        Create checkpoint
         
         Args:
-            state: Agent 状态
-            checkpoint_name: 检查点名称
+            state: Agent Status
+            checkpoint_name: Checkpoint name
             
         Returns:
-            检查点文件路径
+            Checkpoint file path
         """
         filepath = self.persistence.save_state(state, checkpoint_name)
         self._last_checkpoint_iteration[state.agent_id] = state.iteration
@@ -375,13 +375,13 @@ class CheckpointManager:
     
     def auto_checkpoint(self, state: AgentState) -> Optional[str]:
         """
-        自动检查点（如果需要）
+        Automatic checkpoints (if needed)
         
         Args:
-            state: Agent 状态
+            state: Agent Status
             
         Returns:
-            检查点文件路径，如果没有创建则返回 None
+            Checkpoint file path, returned if not created None
         """
         if self.should_checkpoint(state):
             return self.create_checkpoint(state)
@@ -393,14 +393,14 @@ class CheckpointManager:
         checkpoint_filepath: Optional[str] = None,
     ) -> Optional[AgentState]:
         """
-        从检查点恢复
+        Restore from checkpoint
         
         Args:
             agent_id: Agent ID
-            checkpoint_filepath: 检查点文件路径（可选，不指定则使用最新的）
+            checkpoint_filepath: Checkpoint file path (optional, if not specified, the latest one will be used)
             
         Returns:
-            恢复的 Agent 状态
+            restored Agent Status
         """
         if checkpoint_filepath:
             return self.persistence.load_state(checkpoint_filepath)
@@ -408,6 +408,6 @@ class CheckpointManager:
             return self.persistence.load_latest_checkpoint(agent_id)
 
 
-# 全局持久化管理器
+# Global persistence manager
 agent_persistence = AgentStatePersistence()
 checkpoint_manager = CheckpointManager(agent_persistence)
