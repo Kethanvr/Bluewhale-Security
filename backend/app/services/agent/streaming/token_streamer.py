@@ -1,6 +1,6 @@
 """
-LLM Token 流式输出处理器
-支持多种 LLM 提供商的流式输出
+LLM Token Streaming output processor
+Support multiple LLM Provider's streaming output
 """
 
 import asyncio
@@ -14,26 +14,26 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class TokenChunk:
-    """Token 块"""
+    """Token block"""
     content: str
     token_count: int = 1
     finish_reason: Optional[str] = None
     model: Optional[str] = None
     
-    # 统计信息
+    # Statistics
     accumulated_content: str = ""
     total_tokens: int = 0
 
 
 class TokenStreamer:
     """
-    LLM Token 流式输出处理器
+    LLM Token Streaming output processor
     
-    最佳实践:
-    1. 使用 LiteLLM 的流式 API
-    2. 实时发送每个 Token
-    3. 跟踪累积内容和 Token 使用
-    4. 支持中断和超时
+    best practices:
+    1. Use LiteLLM of streaming API
+    2. Send each in real time Token
+    3. Track cumulative content and Token Use
+    4. Support interrupts and timeouts
     """
     
     def __init__(
@@ -53,7 +53,7 @@ class TokenStreamer:
         self._total_tokens = 0
     
     def cancel(self):
-        """取消流式输出"""
+        """Cancel streaming output"""
         self._cancelled = True
     
     async def stream_completion(
@@ -63,15 +63,15 @@ class TokenStreamer:
         max_tokens: int = 4096,
     ) -> AsyncGenerator[TokenChunk, None]:
         """
-        流式调用 LLM
+        Streaming call LLM
         
         Args:
-            messages: 消息列表
-            temperature: 温度
-            max_tokens: 最大 Token 数
+            messages: Message list
+            temperature: temperature
+            max_tokens: maximum Token number
             
         Yields:
-            TokenChunk: Token 块
+            TokenChunk: Token block
         """
         try:
             import litellm
@@ -83,14 +83,14 @@ class TokenStreamer:
                 max_tokens=max_tokens,
                 api_key=self.api_key,
                 base_url=self.base_url,
-                stream=True,  # 启用流式输出
+                stream=True,  # Enable streaming output
             )
             
             async for chunk in response:
                 if self._cancelled:
                     break
                 
-                # 提取内容
+                # Extract content
                 content = ""
                 finish_reason = None
                 
@@ -113,13 +113,13 @@ class TokenStreamer:
                         total_tokens=self._total_tokens,
                     )
                     
-                    # 回调
+                    # callback
                     if self.on_token:
                         self.on_token(token_chunk)
                     
                     yield token_chunk
                 
-                # 检查是否完成
+                # Check if completed
                 if finish_reason:
                     break
                     
@@ -139,16 +139,16 @@ class TokenStreamer:
         max_tokens: int = 4096,
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
-        带工具调用的流式输出
+        Streaming output with tool calls
         
         Args:
-            messages: 消息列表
-            tools: 工具定义列表
-            temperature: 温度
-            max_tokens: 最大 Token 数
+            messages: Message list
+            tools: tool definition list
+            temperature: temperature
+            max_tokens: maximum Token number
             
         Yields:
-            包含 token 或 tool_call 的字典
+            contains token or tool_call dictionary
         """
         try:
             import litellm
@@ -164,7 +164,7 @@ class TokenStreamer:
                 stream=True,
             )
             
-            # 工具调用累积器
+            # tool call accumulator
             tool_calls_accumulator: Dict[int, Dict] = {}
             
             async for chunk in response:
@@ -179,7 +179,7 @@ class TokenStreamer:
                 finish_reason = getattr(choice, "finish_reason", None)
                 
                 if delta:
-                    # 处理文本内容
+                    # Process text content
                     content = getattr(delta, "content", "") or ""
                     if content:
                         self._accumulated_content += content
@@ -192,7 +192,7 @@ class TokenStreamer:
                             "total_tokens": self._total_tokens,
                         }
                     
-                    # 处理工具调用
+                    # Handling tool calls
                     tool_calls = getattr(delta, "tool_calls", None) or []
                     for tool_call in tool_calls:
                         idx = tool_call.index
@@ -216,7 +216,7 @@ class TokenStreamer:
                             "tool_call": tool_calls_accumulator[idx],
                         }
                 
-                # 完成时发送最终工具调用
+                # Send final tool call on completion
                 if finish_reason == "tool_calls":
                     for idx, tool_call in tool_calls_accumulator.items():
                         yield {
@@ -246,15 +246,15 @@ class TokenStreamer:
             }
     
     def get_accumulated_content(self) -> str:
-        """获取累积内容"""
+        """Get cumulative content"""
         return self._accumulated_content
     
     def get_total_tokens(self) -> int:
-        """获取总 Token 数"""
+        """Get total Token number"""
         return self._total_tokens
     
     def reset(self):
-        """重置状态"""
+        """reset state"""
         self._cancelled = False
         self._accumulated_content = ""
         self._total_tokens = 0
