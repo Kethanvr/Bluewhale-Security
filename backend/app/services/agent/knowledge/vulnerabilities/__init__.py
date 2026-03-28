@@ -1,7 +1,7 @@
 """
-漏洞类型知识模块
+Vulnerability type knowledge module
 
-包含各种漏洞类型的专业知识
+Contains expertise across various vulnerability types
 """
 
 from .injection import SQL_INJECTION, NOSQL_INJECTION, COMMAND_INJECTION, CODE_INJECTION
@@ -17,28 +17,28 @@ from .csrf import CSRF
 from .business_logic import BUSINESS_LOGIC, RATE_LIMITING
 from .open_redirect import OPEN_REDIRECT
 
-# 所有漏洞知识文档
+# All vulnerability knowledge documents
 ALL_VULNERABILITY_DOCS = [
-    # 注入类
+    # Injection class
     SQL_INJECTION,
     NOSQL_INJECTION,
     COMMAND_INJECTION,
     CODE_INJECTION,
-    # XSS类
+    # XSSclass
     XSS_REFLECTED,
     XSS_STORED,
     XSS_DOM,
-    # 认证授权类
+    # Authentication and authorization
     AUTH_BYPASS,
     IDOR,
     BROKEN_ACCESS_CONTROL,
-    # 加密类
+    # Encryption class
     WEAK_CRYPTO,
     HARDCODED_SECRETS,
-    # 请求伪造
+    # Request forgery
     CSRF,
     SSRF,
-    # 其他
+    # Others
     INSECURE_DESERIALIZATION,
     PATH_TRAVERSAL,
     XXE,
@@ -50,26 +50,26 @@ ALL_VULNERABILITY_DOCS = [
 
 __all__ = [
     "ALL_VULNERABILITY_DOCS",
-    # 注入类
+    # Injection class
     "SQL_INJECTION",
     "NOSQL_INJECTION", 
     "COMMAND_INJECTION",
     "CODE_INJECTION",
-    # XSS类
+    # XSSclass
     "XSS_REFLECTED",
     "XSS_STORED",
     "XSS_DOM",
-    # 认证授权类
+    # Authentication and authorization
     "AUTH_BYPASS",
     "IDOR",
     "BROKEN_ACCESS_CONTROL",
-    # 加密类
+    # Encryption class
     "WEAK_CRYPTO",
     "HARDCODED_SECRETS",
-    # 请求伪造
+    # Request forgery
     "CSRF",
     "SSRF",
-    # 其他
+    # Others
     "INSECURE_DESERIALIZATION",
     "PATH_TRAVERSAL",
     "XXE",
