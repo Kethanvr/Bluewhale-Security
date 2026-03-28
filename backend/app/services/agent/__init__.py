@@ -1,35 +1,35 @@
 """
-BlueWhale Agent 服务模块
-基于动态 Agent 树架构的 AI 代码安全审计
+BlueWhale Agent service module
+Based on dynamics Agent tree-structured AI Code security audit
 
-架构:
-- OrchestratorAgent 作为编排层，动态调度子 Agent
-- ReconAgent 负责侦察和文件分析
-- AnalysisAgent 负责漏洞分析
+Architecture:
+- OrchestratorAgent As an orchestration layer, dynamic scheduler Agent
+- ReconAgent Responsible for reconnaissance and document analysis
+- AnalysisAgent Responsible for vulnerability analysis
 
-工作流:
-    START → Orchestrator → [Recon/Analysis] → Report → END
+Workflow:
+    START  Orchestrator  [Recon/Analysis]  Report  END
 
-    支持动态创建子Agent进行专业化分析
+    Support dynamic creation of subAgentPerform professional analysis
 """
 
-# 事件管理
+# event management
 from .event_manager import EventManager, AgentEventEmitter
 
-# Agent 类
+# Agent class
 from .agents import (
     BaseAgent, AgentConfig, AgentResult,
     OrchestratorAgent, ReconAgent, AnalysisAgent,
 )
 
-# 核心模块（状态管理、注册表、消息）
+# Core modules (status management, registry, messages)
 from .core import (
     AgentState, AgentStatus,
     AgentRegistry, agent_registry,
     AgentMessage, MessageType, MessagePriority, MessageBus,
 )
 
-# 知识模块系统（基于RAG）
+# Knowledge module system (based onRAG)
 from .knowledge import (
     KnowledgeLoader, knowledge_loader,
     get_available_modules, get_module_content,
@@ -37,7 +37,7 @@ from .knowledge import (
     SecurityKnowledgeQueryTool, GetVulnerabilityKnowledgeTool,
 )
 
-# 协作工具
+# Collaboration tools
 from .tools import (
     ThinkTool, ReflectTool,
     CreateVulnerabilityReportTool,
@@ -46,16 +46,16 @@ from .tools import (
     WaitForMessageTool, AgentFinishTool,
 )
 
-# 遥测模块
+# telemetry module
 from .telemetry import Tracer, get_global_tracer, set_global_tracer
 
 
 __all__ = [
-    # 事件管理
+    # event management
     "EventManager",
     "AgentEventEmitter",
 
-    # Agent 类
+    # Agent class
     "BaseAgent",
     "AgentConfig",
     "AgentResult",
@@ -63,7 +63,7 @@ __all__ = [
     "ReconAgent",
     "AnalysisAgent",
 
-    # 核心模块
+    # core module
     "AgentState",
     "AgentStatus",
     "AgentRegistry",
@@ -73,7 +73,7 @@ __all__ = [
     "MessagePriority",
     "MessageBus",
 
-    # 知识模块（基于RAG）
+    # Knowledge module (based onRAG)
     "KnowledgeLoader",
     "knowledge_loader",
     "get_available_modules",
@@ -83,7 +83,7 @@ __all__ = [
     "SecurityKnowledgeQueryTool",
     "GetVulnerabilityKnowledgeTool",
 
-    # 协作工具
+    # Collaboration tools
     "ThinkTool",
     "ReflectTool",
     "CreateVulnerabilityReportTool",
@@ -94,7 +94,7 @@ __all__ = [
     "WaitForMessageTool",
     "AgentFinishTool",
 
-    # 遥测模块
+    # telemetry module
     "Tracer",
     "get_global_tracer",
     "set_global_tracer",
