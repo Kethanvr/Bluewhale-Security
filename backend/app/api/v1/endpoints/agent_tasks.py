@@ -1,6 +1,6 @@
 """
-BlueWhale Agent 审计任务 API
-基于 LangGraph 的 Agent 审计
+BlueWhale Agent Audit tasks API
+Based on LangGraph of Agent audit
 """
 
 import asyncio
@@ -40,51 +40,51 @@ from app.core.encryption import decrypt_sensitive_data
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# 运行中的任务（兼容旧接口）
+# Running tasks (compatible with old interface)
 _running_tasks: Dict[str, Any] = {}
 
-# 🔥 运行中的 asyncio Tasks（用于强制取消）
+#  Running asyncio Tasks(for forced cancellation)
 _running_asyncio_tasks: Dict[str, asyncio.Task] = {}
 
 
 # ============ Schemas ============
 
 class AgentTaskCreate(BaseModel):
-    """创建 Agent 任务请求"""
-    project_id: str = Field(..., description="项目 ID")
-    name: Optional[str] = Field(None, description="任务名称")
-    description: Optional[str] = Field(None, description="任务描述")
+    """create Agent task request"""
+    project_id: str = Field(..., description="Project ID")
+    name: Optional[str] = Field(None, description="Task name")
+    description: Optional[str] = Field(None, description="Task description")
     
-    # 审计配置
-    audit_scope: Optional[dict] = Field(None, description="审计范围")
+    # Audit configuration
+    audit_scope: Optional[dict] = Field(None, description="Audit scope")
     target_vulnerabilities: Optional[List[str]] = Field(
         default=["sql_injection", "xss", "command_injection", "path_traversal", "ssrf"],
-        description="目标漏洞类型"
+        description="Target vulnerability type"
     )
     verification_level: str = Field(
         "analysis_only", 
-        description="验证级别: analysis_only, sandbox, generate_poc"
+        description="Verification level: analysis_only, sandbox, generate_poc"
     )
     
-    # 分支
-    branch_name: Optional[str] = Field(None, description="分支名称")
+    # branch
+    branch_name: Optional[str] = Field(None, description="branch name")
     
-    # 排除模式
+    # exclude pattern
     exclude_patterns: Optional[List[str]] = Field(
         default=["node_modules", "__pycache__", ".git", "*.min.js"],
-        description="排除模式"
+        description="exclude pattern"
     )
     
-    # 文件范围
-    target_files: Optional[List[str]] = Field(None, description="指定扫描的文件")
+    # file range
+    target_files: Optional[List[str]] = Field(None, description="Specify files to scan")
     
-    # Agent 配置
-    max_iterations: int = Field(50, ge=1, le=200, description="最大迭代次数")
-    timeout_seconds: int = Field(1800, ge=60, le=7200, description="超时时间（秒）")
+    # Agent Configuration
+    max_iterations: int = Field(50, ge=1, le=200, description="Maximum number of iterations")
+    timeout_seconds: int = Field(1800, ge=60, le=7200, description="Timeout (seconds)")
 
 
 class AgentTaskResponse(BaseModel):
-    """Agent 任务响应 - 包含所有前端需要的字段"""
+    """Agent task response - Contains all fields required by the front end"""
     id: str
     project_id: str
     name: Optional[str]
@@ -94,50 +94,50 @@ class AgentTaskResponse(BaseModel):
     current_phase: Optional[str]
     current_step: Optional[str] = None
     
-    # 进度统计
+    # progress statistics
     total_files: int = 0
     indexed_files: int = 0
     analyzed_files: int = 0
     total_chunks: int = 0
     
-    # Agent 统计
+    # Agent statistics
     total_iterations: int = 0
     tool_calls_count: int = 0
     tokens_used: int = 0
     
-    # 发现统计（兼容两种命名）
+    # Discovery statistics (compatible with both naming types)
     findings_count: int = 0
-    total_findings: int = 0  # 兼容字段
+    total_findings: int = 0  # Compatible fields
     verified_count: int = 0
-    verified_findings: int = 0  # 兼容字段
+    verified_findings: int = 0  # Compatible fields
     false_positive_count: int = 0
     
-    # 严重程度统计
+    # Severity Statistics
     critical_count: int = 0
     high_count: int = 0
     medium_count: int = 0
     low_count: int = 0
     
-    # 评分
+    # Rating
     quality_score: float = 0.0
     security_score: Optional[float] = None
     
-    # 进度百分比
+    # progress percentage
     progress_percentage: float = 0.0
     
-    # 时间
+    # time
     created_at: datetime
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     
-    # 配置
+    # Configuration
     audit_scope: Optional[dict] = None
     target_vulnerabilities: Optional[List[str]] = None
     verification_level: Optional[str] = None
     exclude_patterns: Optional[List[str]] = None
     target_files: Optional[List[str]] = None
     
-    # 错误信息
+    # error message
     error_message: Optional[str] = None
     
     class Config:
@@ -145,38 +145,38 @@ class AgentTaskResponse(BaseModel):
 
 
 class AgentEventResponse(BaseModel):
-    """Agent 事件响应"""
+    """Agent incident response"""
     id: str
     task_id: str
     event_type: str
     phase: Optional[str]
     message: Optional[str] = None
     sequence: int
-    # 🔥 ORM 字段名是 created_at，序列化为 timestamp
+    #  ORM The field name is created_at, serialized as timestamp
     created_at: datetime = Field(serialization_alias="timestamp")
 
-    # 工具相关字段
+    # Tool related fields
     tool_name: Optional[str] = None
     tool_input: Optional[Dict[str, Any]] = None
     tool_output: Optional[Dict[str, Any]] = None
     tool_duration_ms: Optional[int] = None
 
-    # 其他字段
+    # Other fields
     progress_percent: Optional[float] = None
     finding_id: Optional[str] = None
     tokens_used: Optional[int] = None
-    # 🔥 ORM 字段名是 event_metadata，序列化为 metadata
+    #  ORM The field name is event_metadata, serialized as metadata
     event_metadata: Optional[Dict[str, Any]] = Field(default=None, serialization_alias="metadata")
 
     model_config = {
         "from_attributes": True,
         "populate_by_name": True,
-        "by_alias": True,  # 🔥 关键：确保序列化时使用别名
+        "by_alias": True,  #  Key: Make sure to use aliases when serializing
     }
 
 
 class AgentFindingResponse(BaseModel):
-    """Agent 发现响应"""
+    """Agent Discovery response"""
     id: str
     task_id: str
     vulnerability_type: str
@@ -189,7 +189,7 @@ class AgentFindingResponse(BaseModel):
     code_snippet: Optional[str]
     
     is_verified: bool
-    # 🔥 FIX: Map from ai_confidence in ORM, make Optional with default
+    #  FIX: Map from ai_confidence in ORM, make Optional with default
     confidence: Optional[float] = Field(default=0.5, validation_alias="ai_confidence")
     status: str
     
@@ -205,7 +205,7 @@ class AgentFindingResponse(BaseModel):
 
 
 class TaskSummaryResponse(BaseModel):
-    """任务摘要响应"""
+    """Task summary response"""
     task_id: str
     status: str
     security_score: Optional[int]
@@ -220,26 +220,26 @@ class TaskSummaryResponse(BaseModel):
     phases_completed: List[str]
 
 
-# ============ 后台任务执行 ============
+# ============ Background task execution ============
 
-# 运行中的动态执行器
+# Running dynamic executor
 _running_orchestrators: Dict[str, Any] = {}
-# 运行中的事件管理器（用于 SSE 流）
+# Running event manager (for SSE stream)
 _running_event_managers: Dict[str, EventManager] = {}
-# 🔥 已取消的任务集合（用于前置操作的取消检查）
+#  Collection of canceled tasks (cancellation check for predecessor operations)
 _cancelled_tasks: Set[str] = set()
 
 
 def is_task_cancelled(task_id: str) -> bool:
-    """检查任务是否已被取消"""
+    """Check if the task has been canceled"""
     return task_id in _cancelled_tasks
 
 
 async def _execute_agent_task(task_id: str):
     """
-    在后台执行 Agent 任务 - 使用动态 Agent 树架构
+    Execute in background Agent Task - Use dynamics Agent tree structure
     
-    架构：OrchestratorAgent 作为大脑，动态调度子 Agent
+    Architecture:OrchestratorAgent As the brain, the dynamic scheduler Agent
     """
     from app.services.agent.agents import OrchestratorAgent, ReconAgent, AnalysisAgent
     from app.services.agent.event_manager import EventManager, AgentEventEmitter
@@ -249,16 +249,16 @@ async def _execute_agent_task(task_id: str):
     from app.core.config import settings
     import time
     
-    logger.info(f"🚀 Starting execution for task {task_id}")
+    logger.info(f" Starting execution for task {task_id}")
     sandbox_manager = None
     if settings.SANDBOX_ENABLED:
         sandbox_manager = SandboxManager()
         await sandbox_manager.initialize()
-        logger.info(f"🐳 Global Sandbox Manager initialized (Available: {sandbox_manager.is_available})")
+        logger.info(f" Global Sandbox Manager initialized (Available: {sandbox_manager.is_available})")
     else:
-        logger.info("🧪 Sandbox is disabled for MVP mode")
+        logger.info(" Sandbox is disabled for MVP mode")
 
-    # 🔥 提前创建事件管理器，以便在克隆仓库和索引时发送实时日志
+    #  Create event managers ahead of time to send live logs as repositories and indexes are cloned
     from app.services.agent.event_manager import EventManager, AgentEventEmitter
     event_manager = EventManager(db_session_factory=async_session_factory)
     event_manager.create_queue(task_id)
@@ -270,65 +270,65 @@ async def _execute_agent_task(task_id: str):
         start_time = time.time()
 
         try:
-            # 获取任务
+            # Get tasks
             task = await db.get(AgentTask, task_id, options=[selectinload(AgentTask.project)])
             if not task:
                 logger.error(f"Task {task_id} not found")
                 return
 
-            # 获取项目
+            # Get project
             project = task.project
             if not project:
                 logger.error(f"Project not found for task {task_id}")
                 return
 
-            # 🔥 发送任务开始事件 - 使用 phase_start 让前端知道进入准备阶段
-            await event_emitter.emit_phase_start("preparation", f"🚀 任务开始执行: {project.name}")
+            #  Send task start event - Use phase_start Let the front end know that it is entering the preparation stage
+            await event_emitter.emit_phase_start("preparation", f" Task starts execution: {project.name}")
 
-            # 更新任务阶段为准备中
+            # Update task stage to Preparing
             task.status = AgentTaskStatus.RUNNING
             task.started_at = datetime.now(timezone.utc)
-            task.current_phase = AgentTaskPhase.PLANNING  # preparation 对应 PLANNING
+            task.current_phase = AgentTaskPhase.PLANNING  # preparation Correspond PLANNING
             await db.commit()
 
-            # 获取用户配置（需要在获取项目根目录之前，以便传递 token）
+            # Get the user configuration (needs to be passed before getting the project root directory token)
             user_config = await _get_user_config(db, task.created_by)
 
-            # 从用户配置中提取 token和SSH密钥（用于私有仓库克隆）
+            # Extracted from user configuration tokenandSSHKey (for private repository cloning)
             other_config = (user_config or {}).get('otherConfig', {})
             github_token = other_config.get('githubToken') or settings.GITHUB_TOKEN
             gitlab_token = other_config.get('gitlabToken') or settings.GITLAB_TOKEN
             gitea_token = other_config.get('giteaToken') or settings.GITEA_TOKEN
 
-            # 解密SSH私钥
+            # DecryptSSHprivate key
             ssh_private_key = None
             if 'sshPrivateKey' in other_config:
                 try:
                     encrypted_key = other_config['sshPrivateKey']
                     ssh_private_key = decrypt_sensitive_data(encrypted_key)
-                    logger.info("成功解密SSH私钥")
+                    logger.info("Decrypted successfullySSHprivate key")
                 except Exception as e:
-                    logger.warning(f"解密SSH私钥失败: {e}")
+                    logger.warning(f"DecryptSSHPrivate key failed: {e}")
 
-            # 获取项目根目录（传递任务指定的分支和认证 token/SSH密钥）
-            # 🔥 传递 event_emitter 以发送克隆进度
+            # Get the project root directory (pass the branch and certification specified by the task token/SSHkey)
+            #  pass on event_emitter to send cloning progress
             project_root = await _get_project_root(
                 project,
                 task_id,
                 task.branch_name,
                 github_token=github_token,
                 gitlab_token=gitlab_token,
-                gitea_token=gitea_token,  # 🔥 新增
-                ssh_private_key=ssh_private_key,  # 🔥 新增SSH密钥
-                event_emitter=event_emitter,  # 🔥 新增
+                gitea_token=gitea_token,  #  New
+                ssh_private_key=ssh_private_key,  #  NewSSHkey
+                event_emitter=event_emitter,  #  New
             )
 
-            # 🔥 自动修正 target_files 路径
-            # 如果发生了目录调整（例如 ZIP 解压后只有一层目录，root 被下移），
-            # 原有的 target_files (如 "Prefix/file.php") 可能无法匹配。
-            # 我们需要检测并移除这些无效的前缀。
+            #  automatic correction target_files path
+            # If a directory adjustment occurs (e.g. ZIP After decompression, there is only one layer of directories.root was moved down),
+            # original target_files (Such as "Prefix/file.php") May not match.
+            # We need to detect and remove these invalid prefixes.
             if task.target_files and len(task.target_files) > 0:
-                # 1. 检查是否存在不匹配的文件
+                # 1. Check for unmatched files
                 all_exist = True
                 for tf in task.target_files:
                     if not os.path.exists(os.path.join(project_root, tf)):
@@ -337,15 +337,15 @@ async def _execute_agent_task(task_id: str):
                 
                 if not all_exist:
                     logger.info(f"Target files path mismatch detected in {project_root}")
-                    # 尝试通过路径匹配来修复
-                    # 获取当前根目录的名称
+                    # Try fixing by path matching
+                    # Get the name of the current root directory
                     root_name = os.path.basename(project_root)
                     
                     new_target_files = []
                     fixed_count = 0
                     
                     for tf in task.target_files:
-                        # 检查文件是否以 root_name 开头（例如 "PHP-Project/index.php" 而 root 是 ".../PHP-Project"）
+                        # Check if the file ends with root_name beginning (e.g. "PHP-Project/index.php" And root Yes ".../PHP-Project")
                         if tf.startswith(root_name + "/"):
                             fixed_path = tf[len(root_name)+1:]
                             if os.path.exists(os.path.join(project_root, fixed_path)):
@@ -353,54 +353,54 @@ async def _execute_agent_task(task_id: str):
                                 fixed_count += 1
                                 continue
                         
-                        # 如果上面的没匹配，尝试暴力搜索（只针对未找到的文件）
-                        # 这种情况比较少见，先保留原样或标记为丢失
+                        # If the above does not match, try a brute force search (only for files not found)
+                        # This situation is relatively rare. Leave it as is or mark it as lost.
                         if os.path.exists(os.path.join(project_root, tf)):
                             new_target_files.append(tf)
                         else:
-                            # 尝试查看 tf 的 basename 是否在根目录直接存在（针对常见的最简情况）
+                            # try to view tf of basename Operation result
                             basename = os.path.basename(tf)
                             if os.path.exists(os.path.join(project_root, basename)):
                                 new_target_files.append(basename)
                                 fixed_count += 1
                             else:
-                                # 实在找不到，保留原样，让后续流程报错或忽略
+                                # If you really cant find it, leave it as is and let the subsequent process report an error or ignore it.
                                 new_target_files.append(tf)
                     
                     if fixed_count > 0:
-                        logger.info(f"🔧 Auto-fixed {fixed_count} target file paths")
-                        await event_emitter.emit_info(f"🔧 自动修正了 {fixed_count} 个目标文件的路径")
+                        logger.info(f" Auto-fixed {fixed_count} target file paths")
+                        await event_emitter.emit_info(f" Automatically corrected {fixed_count} path to target file")
                         task.target_files = new_target_files
                         
-            # 🔥 重新验证修正后的文件
+            #  Revalidate the corrected file
             valid_target_files = []
             if task.target_files:
                 for tf in task.target_files:
                     if os.path.exists(os.path.join(project_root, tf)):
                         valid_target_files.append(tf)
                     else:
-                        logger.warning(f"⚠️ Target file not found: {tf}")
+                        logger.warning(f" Target file not found: {tf}")
                 
                 if not valid_target_files:
-                    logger.warning("❌ No valid target files found after adjustment!")
-                    await event_emitter.emit_warning("⚠️ 警告：无法找到指定的目标文件，将扫描所有文件")
-                    task.target_files = None  # 回退到全量扫描
+                    logger.warning(" No valid target files found after adjustment!")
+                    await event_emitter.emit_warning(" Warning: The specified target file cannot be found, all files will be scanned")
+                    task.target_files = None  # Fall back to full scan
                 elif len(valid_target_files) < len(task.target_files):
-                    logger.warning(f"⚠️ Partial target files missing. Found {len(valid_target_files)}/{len(task.target_files)}")
+                    logger.warning(f" Partial target files missing. Found {len(valid_target_files)}/{len(task.target_files)}")
                     task.target_files = valid_target_files
 
-            logger.info(f"🚀 Task {task_id} started with Dynamic Agent Tree architecture")
+            logger.info(f" Task {task_id} started with Dynamic Agent Tree architecture")
 
-            # 🔥 获取项目根目录后检查取消
+            #  Check for cancellation after getting the project root directory
             if is_task_cancelled(task_id):
                 logger.info(f"[Cancel] Task {task_id} cancelled after project preparation")
-                raise asyncio.CancelledError("任务已取消")
+                raise asyncio.CancelledError("Task canceled")
 
-            # 创建 LLM 服务
+            # create LLM service
             llm_service = LLMService(user_config=user_config)
 
-            # 初始化工具集 - 传递排除模式和目标文件以及预初始化的 sandbox_manager
-            # 🔥 传递 event_emitter 以发送索引进度，传递 task_id 以支持取消
+            # Initialization toolset - Passing exclude patterns and target files as well as pre-initialized sandbox_manager
+            #  pass on event_emitter To send indexing progress, pass task_id to support cancellation
             tools = await _initialize_tools(
                 project_root,
                 llm_service,
@@ -408,17 +408,17 @@ async def _execute_agent_task(task_id: str):
                 sandbox_manager=sandbox_manager,
                 exclude_patterns=task.exclude_patterns,
                 target_files=task.target_files,
-                project_id=str(project.id),  # 🔥 传递 project_id 用于 RAG
-                event_emitter=event_emitter,  # 🔥 新增
-                task_id=task_id,  # 🔥 新增：用于取消检查
+                project_id=str(project.id),  #  pass on project_id used for RAG
+                event_emitter=event_emitter,  #  New
+                task_id=task_id,  #  New: Used to cancel checks
             )
 
-            # 🔥 初始化工具后检查取消
+            #  Check for cancellation after initializing tool
             if is_task_cancelled(task_id):
                 logger.info(f"[Cancel] Task {task_id} cancelled after tools initialization")
-                raise asyncio.CancelledError("任务已取消")
+                raise asyncio.CancelledError("Task canceled")
 
-            # 创建子 Agent
+            # Create child Agent
             recon_agent = ReconAgent(
                 llm_service=llm_service,
                 tools=tools.get("recon", {}),
@@ -431,7 +431,7 @@ async def _execute_agent_task(task_id: str):
                 event_emitter=event_emitter,
             )
 
-            # 创建 Orchestrator Agent
+            # create Orchestrator Agent
             orchestrator = OrchestratorAgent(
                 llm_service=llm_service,
                 tools=tools.get("orchestrator", {}),
@@ -442,32 +442,32 @@ async def _execute_agent_task(task_id: str):
                 },
             )
 
-            # 🔥 设置外部取消检查回调
-            # 这确保即使 runner.cancel() 失败，Agent 也能通过 checking 全局标志感知取消
+            #  Set external cancel check callback
+            # This ensures that even runner.cancel() failed,Agent can also pass checking Global flag aware cancellation
             def check_global_cancel():
                 return is_task_cancelled(task_id)
 
             orchestrator.set_cancel_callback(check_global_cancel)
-            # 同时也为子 Agent 设置（虽然 Orchestrator 会传播）
+            # Also a son Agent settings (although Orchestrator will spread)
             recon_agent.set_cancel_callback(check_global_cancel)
             analysis_agent.set_cancel_callback(check_global_cancel)
 
-            # 注册到全局
+            # Register globally
             _running_orchestrators[task_id] = orchestrator
-            _running_tasks[task_id] = orchestrator  # 兼容旧的取消逻辑
-            _running_event_managers[task_id] = event_manager  # 用于 SSE 流
+            _running_tasks[task_id] = orchestrator  # Compatible with old cancellation logic
+            _running_event_managers[task_id] = event_manager  # used for SSE flow
             
-            # 🔥 清理旧的 Agent 注册表，避免显示多个树
+            #  Clean out the old ones Agent Registry to avoid showing multiple trees
             from app.services.agent.core import agent_registry
             agent_registry.clear()
             
-            # 注册 Orchestrator 到 Agent Registry（使用其内置方法）
+            # Register Orchestrator Arrive Agent Registry(Use its built-in methods)
             orchestrator._register_to_registry(task="Root orchestrator for security audit")
             
-            await event_emitter.emit_info("🧠 动态 Agent 树架构启动")
-            await event_emitter.emit_info(f"📁 项目路径: {project_root}")
+            await event_emitter.emit_info(" Dynamic Agent Tree structure startup")
+            await event_emitter.emit_info(f" Project path: {project_root}")
             
-            # 收集项目信息 - 传递排除模式和目标文件
+            # Gather project information - Pass exclude pattern and target file
             project_info = await _collect_project_info(
                 project_root, 
                 project.name,
@@ -475,11 +475,11 @@ async def _execute_agent_task(task_id: str):
                 target_files=task.target_files,
             )
             
-            # 更新任务文件统计
+            # Update task file statistics
             task.total_files = project_info.get("file_count", 0)
             await db.commit()
             
-            # 构建输入数据
+            # Build input data
             input_data = {
                 "project_info": project_info,
                 "config": {
@@ -493,12 +493,12 @@ async def _execute_agent_task(task_id: str):
                 "task_id": task_id,
             }
             
-            # 执行 Orchestrator
-            await event_emitter.emit_phase_start("orchestration", "🎯 Orchestrator 开始编排审计流程")
+            # execute Orchestrator
+            await event_emitter.emit_phase_start("orchestration", " Orchestrator Start organizing the audit process")
             task.current_phase = AgentTaskPhase.ANALYSIS
             await db.commit()
             
-            # 🔥 将 orchestrator.run() 包装在 asyncio.Task 中，以便可以强制取消
+            #  will orchestrator.run() packed in asyncio.Task in so that cancellation can be forced
             run_task = asyncio.create_task(orchestrator.run(input_data))
             _running_asyncio_tasks[task_id] = run_task
             
@@ -507,28 +507,28 @@ async def _execute_agent_task(task_id: str):
             finally:
                 _running_asyncio_tasks.pop(task_id, None)
             
-            # 处理结果
+            # Processing results
             duration_ms = int((time.time() - start_time) * 1000)
             
             await db.refresh(task)
             
             if result.success:
-                # 🔥 CRITICAL FIX: Log and save findings with detailed debugging
+                #  CRITICAL FIX: Log and save findings with detailed debugging
                 findings = result.data.get("findings", [])
                 logger.info(f"[AgentTask] Task {task_id} completed with {len(findings)} findings from Orchestrator")
 
-                # 🔥 Debug: Log each finding for verification
+                #  Debug: Log each finding for verification
                 for i, f in enumerate(findings[:5]):  # Log first 5
                     if isinstance(f, dict):
                         logger.debug(f"[AgentTask] Finding {i+1}: {f.get('title', 'N/A')[:50]} - {f.get('severity', 'N/A')}")
 
-                # 🔥 v2.1: 传递 project_root 用于文件路径验证
+                #  v2.1: pass on project_root for file path verification
                 saved_count = await _save_findings(db, task_id, findings, project_root=project_root)
                 logger.info(f"[AgentTask] Saved {saved_count}/{len(findings)} findings (filtered {len(findings) - saved_count} hallucinations)")
 
-                # 更新任务统计
-                # 🔥 CRITICAL FIX: 在设置完成前再次检查取消状态
-                # 避免 "取消后后端继续运行并最终标记为完成" 的问题
+                # Update task statistics
+                #  CRITICAL FIX: Check the cancellation status again before setup is complete
+                # avoid "The backend continues running after cancellation and is eventually marked as complete" question
                 if is_task_cancelled(task_id):
                     logger.info(f"[AgentTask] Task {task_id} was cancelled, overriding success result")
                     task.status = AgentTaskStatus.CANCELLED
@@ -536,9 +536,9 @@ async def _execute_agent_task(task_id: str):
                     task.status = AgentTaskStatus.COMPLETED
                 task.completed_at = datetime.now(timezone.utc)
                 task.current_phase = AgentTaskPhase.REPORTING
-                task.findings_count = saved_count  # 🔥 v2.1: 使用实际保存的数量（排除幻觉）
+                task.findings_count = saved_count  #  v2.1: Use the actual saved quantity (to rule out hallucinations)
 
-                # 🔥 CRITICAL FIX: 累加所有子 Agent 的统计，而不仅仅是 Orchestrator 的
+                #  CRITICAL FIX: Accumulate all children Agent statistics, not just Orchestrator of
                 total_iterations = result.iterations
                 tool_calls_count = result.tool_calls
                 tokens_used = result.tokens_used
@@ -555,10 +555,10 @@ async def _execute_agent_task(task_id: str):
                 task.tool_calls_count = tool_calls_count
                 task.tokens_used = tokens_used
 
-                # 🔥 统计文件数量
-                # analyzed_files = 实际扫描过的文件数（任务完成时等于 total_files）
-                # files_with_findings = 有漏洞发现的唯一文件数
-                task.analyzed_files = task.total_files  # Agent 扫描了所有符合条件的文件
+                #  Number of statistical files
+                # analyzed_files = The actual number of files scanned (equal to total_files)
+                # files_with_findings = Number of unique files with vulnerabilities found
+                task.analyzed_files = task.total_files  # Agent Scanned all matching files
 
                 files_with_findings_set = set()
                 for f in findings:
@@ -568,7 +568,7 @@ async def _execute_agent_task(task_id: str):
                             files_with_findings_set.add(file_path)
                 task.files_with_findings = len(files_with_findings_set)
 
-                # 统计严重程度和验证状态
+                # Statistics severity and verification status
                 verified_count = 0
                 for f in findings:
                     if isinstance(f, dict):
@@ -581,16 +581,16 @@ async def _execute_agent_task(task_id: str):
                             task.medium_count += 1
                         elif sev == "low":
                             task.low_count += 1
-                        # 🔥 统计已验证的发现
+                        #  Statistically verified findings
                         if f.get("is_verified") or f.get("verdict") == "confirmed":
                             verified_count += 1
                 task.verified_count = verified_count
                 
-                # 计算安全评分
+                # Calculate safety score
                 task.security_score = _calculate_security_score(findings)
                 task.quality_score = _calculate_security_score(findings)
-                # 🔥 注意: progress_percentage 是计算属性，不需要手动设置
-                # 当 status = COMPLETED 时会自动返回 100.0
+                #  Note: progress_percentage It is a calculated property and does not need to be set manually.
+                # When status = COMPLETED will automatically return when 100.0
                 
                 await db.commit()
                 
@@ -599,16 +599,16 @@ async def _execute_agent_task(task_id: str):
                     duration_ms=duration_ms,
                 )
                 
-                logger.info(f"✅ Task {task_id} completed: {len(findings)} findings, {duration_ms}ms")
+                logger.info(f" Task {task_id} completed: {len(findings)} findings, {duration_ms}ms")
             else:
-                # 🔥 检查是否是取消导致的失败
-                if result.error == "任务已取消":
-                    # 状态可能已经被 cancel API 更新，只需确保一致性
+                #  Check if the failure is caused by cancellation
+                if result.error == "Task canceled":
+                    # The status may have been cancel API Update, just ensure consistency
                     if task.status != AgentTaskStatus.CANCELLED:
                         task.status = AgentTaskStatus.CANCELLED
                         task.completed_at = datetime.now(timezone.utc)
                         await db.commit()
-                    logger.info(f"🛑 Task {task_id} cancelled")
+                    logger.info(f" Task {task_id} cancelled")
                 else:
                     task.status = AgentTaskStatus.FAILED
                     task.error_message = result.error or "Unknown error"
@@ -616,7 +616,7 @@ async def _execute_agent_task(task_id: str):
                     await db.commit()
                     
                     await event_emitter.emit_error(result.error or "Unknown error")
-                    logger.error(f"❌ Task {task_id} failed: {result.error}")
+                    logger.error(f" Task {task_id} failed: {result.error}")
             
         except asyncio.CancelledError:
             logger.info(f"Task {task_id} cancelled")
@@ -643,28 +643,28 @@ async def _execute_agent_task(task_id: str):
                 logger.error(f"Failed to update task status: {db_error}")
         
         finally:
-            # 🔥 在清理之前保存 Agent 树到数据库
+            #  Save before cleaning Agent tree to database
             try:
                 async with async_session_factory() as save_db:
                     await _save_agent_tree(save_db, task_id)
             except Exception as save_error:
                 logger.error(f"Failed to save agent tree: {save_error}")
 
-            # 清理
+            # clean up
             _running_orchestrators.pop(task_id, None)
             _running_tasks.pop(task_id, None)
             _running_event_managers.pop(task_id, None)
-            _running_asyncio_tasks.pop(task_id, None)  # 🔥 清理 asyncio task
-            _cancelled_tasks.discard(task_id)  # 🔥 清理取消标志
+            _running_asyncio_tasks.pop(task_id, None)  #  clean up asyncio task
+            _cancelled_tasks.discard(task_id)  #  clean cancel flag
 
-            # 🔥 清理整个 Agent 注册表（包括所有子 Agent）
+            #  clean the whole Agent Registry (including all sub- Agent)
             agent_registry.clear()
 
             logger.debug(f"Task {task_id} cleaned up")
 
 
 async def _get_user_config(db: AsyncSession, user_id: Optional[str]) -> Optional[Dict[str, Any]]:
-    """获取用户配置"""
+    """Get user configuration"""
     if not user_id:
         return None
     
@@ -700,31 +700,31 @@ async def _initialize_tools(
     project_root: str,
     llm_service,
     user_config: Optional[Dict[str, Any]],
-    sandbox_manager: Optional[Any],  # 传递预初始化的 SandboxManager
+    sandbox_manager: Optional[Any],  # Pass pre-initialized SandboxManager
     exclude_patterns: Optional[List[str]] = None,
     target_files: Optional[List[str]] = None,
-    project_id: Optional[str] = None,  # 🔥 用于 RAG collection_name
-    event_emitter: Optional[Any] = None,  # 🔥 新增：用于发送实时日志
-    task_id: Optional[str] = None,  # 🔥 新增：用于取消检查
+    project_id: Optional[str] = None,  #  used for RAG collection_name
+    event_emitter: Optional[Any] = None,  #  New: Used to send real-time logs
+    task_id: Optional[str] = None,  #  New: Used to cancel checks
 ) -> Dict[str, Dict[str, Any]]:
-    """初始化工具集
+    """Initialization toolset
 
     Args:
-        project_root: 项目根目录
-        llm_service: LLM 服务
-        user_config: 用户配置
-        sandbox_manager: 沙箱管理器
-        exclude_patterns: 排除模式列表
-        target_files: 目标文件列表
-        project_id: 项目 ID（用于 RAG collection_name）
-        event_emitter: 事件发送器（用于发送实时日志）
-        task_id: 任务 ID（用于取消检查）
+        project_root: Project root directory
+        llm_service: LLM service
+        user_config: User configuration
+        sandbox_manager: sandbox manager
+        exclude_patterns: exclude pattern list
+        target_files: Target file list
+        project_id: Project ID(for RAG collection_name)
+        event_emitter: Event sender (for sending real-time logs)
+        task_id: Task ID(for canceling the check)
     """
     from app.services.agent.tools import (
         FileReadTool, FileSearchTool, ListFilesTool,
         PatternMatchTool, CodeAnalysisTool, DataFlowAnalysisTool,
         SemgrepTool, BanditTool, GitleaksTool,
-        NpmAuditTool, SafetyTool, TruffleHogTool, OSVScannerTool,  # 🔥 Added missing tools
+        NpmAuditTool, SafetyTool, TruffleHogTool, OSVScannerTool,  #  Added missing tools
         ThinkTool, ReflectTool,
         CreateVulnerabilityReportTool,
         VulnerabilityValidationTool,
@@ -741,7 +741,7 @@ async def _initialize_tools(
         from app.services.agent.tools import RAGQueryTool, SecurityCodeSearchTool, FunctionContextTool
         from app.services.rag import CodeIndexer, CodeRetriever, EmbeddingService, IndexUpdateMode
 
-    # 辅助函数：发送事件
+    # Helper function: send event
     async def emit(message: str, level: str = "info"):
         if event_emitter:
             logger.debug(f"[EMIT-TOOLS] Sending {level}: {message[:60]}...")
@@ -754,11 +754,11 @@ async def _initialize_tools(
         else:
             logger.warning(f"[EMIT-TOOLS] No event_emitter, skipping: {message[:60]}...")
 
-    # ============ 🔥 初始化 RAG 系统 ============
+    # ============  initialization RAG system ============
     retriever = None
     if settings.RAG_ENABLED and settings.EMBEDDING_ENABLED:
         try:
-            await emit("🔍 正在初始化 RAG 系统...")
+            await emit(" Initializing RAG system...")
 
             user_llm_config = (user_config or {}).get('llmConfig', {})
             user_other_config = (user_config or {}).get('otherConfig', {})
@@ -803,15 +803,15 @@ async def _initialize_tools(
                 persist_directory=settings.VECTOR_DB_PATH,
                 api_key=embedding_api_key,
             )
-            await emit("✅ RAG 系统初始化成功")
+            await emit(" RAG System initialization successful")
         except Exception as e:
-            logger.warning(f"⚠️ RAG 系统初始化失败: {e}")
-            await emit(f"⚠️ RAG 系统初始化失败: {e}", "warning")
+            logger.warning(f" RAG System initialization failed: {e}")
+            await emit(f" RAG System initialization failed: {e}", "warning")
             retriever = None
     else:
-        await emit("ℹ️ RAG/Embedding 已禁用，跳过向量索引初始化")
+        await emit(" RAG/Embedding Disabled, skips vector index initialization")
 
-    # 基础工具 - 传递排除模式和目标文件
+    # basic tools - Pass exclude pattern and target file
     base_tools = {
         "read_file": FileReadTool(project_root, exclude_patterns, target_files),
         "list_files": ListFilesTool(project_root, exclude_patterns, target_files),
@@ -820,14 +820,14 @@ async def _initialize_tools(
         "reflect": ReflectTool(),
     }
     
-    # Recon 工具
+    # Recon Tools
     recon_tools = {
         **base_tools,
     }
 
     if sandbox_manager:
         recon_tools.update({
-            # 🔥 外部侦察工具 (Recon 阶段也需要使用这些工具来收集初步信息)
+            #  external reconnaissance tools (Recon Stages also require the use of these tools to gather preliminary information)
             "semgrep_scan": SemgrepTool(project_root, sandbox_manager),
             "bandit_scan": BanditTool(project_root, sandbox_manager),
             "gitleaks_scan": GitleaksTool(project_root, sandbox_manager),
@@ -837,32 +837,32 @@ async def _initialize_tools(
             "osv_scan": OSVScannerTool(project_root, sandbox_manager),
         })
 
-    # 🔥 注册 RAG 工具到 Recon Agent
+    #  Register RAG Tools arrive Recon Agent
     if retriever:
         recon_tools["rag_query"] = RAGQueryTool(retriever)
-        logger.info("✅ RAG 工具 (rag_query) 已注册到 Recon Agent")
+        logger.info(" RAG Tools (rag_query) Already registered to Recon Agent")
     
-    # Analysis 工具
-    # 🔥 导入智能扫描工具
+    # Analysis Tools
+    #  Import smart scanning tools
     from app.services.agent.tools import SmartScanTool, QuickAuditTool
     
     analysis_tools = {
         **base_tools,
-        # 🔥 智能扫描工具（推荐首先使用）
+        #  Smart scanning tool (recommended to use first)
         "smart_scan": SmartScanTool(project_root),
         "quick_audit": QuickAuditTool(project_root),
-        # 模式匹配工具（增强版）
+        # Pattern matching tool (enhanced version)
         "pattern_match": PatternMatchTool(project_root),
-        # 数据流分析
+        # data flow analysis
         "dataflow_analysis": DataFlowAnalysisTool(llm_service),
-        # 安全知识查询
+        # Security knowledge query
         "query_security_knowledge": SecurityKnowledgeQueryTool(),
         "get_vulnerability_knowledge": GetVulnerabilityKnowledgeTool(),
     }
 
     if sandbox_manager:
         analysis_tools.update({
-            # 外部安全工具 (传入共享的 sandbox_manager)
+            # External security tools (Incoming shared sandbox_manager)
             "semgrep_scan": SemgrepTool(project_root, sandbox_manager),
             "bandit_scan": BanditTool(project_root, sandbox_manager),
             "gitleaks_scan": GitleaksTool(project_root, sandbox_manager),
@@ -872,27 +872,27 @@ async def _initialize_tools(
             "osv_scan": OSVScannerTool(project_root, sandbox_manager),
         })
 
-    # 🔥 注册 RAG 工具到 Analysis Agent
+    #  Register RAG Tools arrive Analysis Agent
     if retriever:
         analysis_tools["rag_query"] = RAGQueryTool(retriever)
         analysis_tools["security_search"] = SecurityCodeSearchTool(retriever)
         analysis_tools["function_context"] = FunctionContextTool(retriever)
-        logger.info("✅ RAG 工具 (rag_query, security_search, function_context) 已注册到 Analysis Agent")
+        logger.info(" RAG Tools (rag_query, security_search, function_context) Already registered to Analysis Agent")
     else:
-        logger.warning("⚠️ RAG 未初始化，rag_query/security_search/function_context 工具不可用")
+        logger.warning(" RAG not initialized,rag_query/security_search/function_context Tool is not available")
     
-    # Verification 工具
-    # 🔥 导入沙箱工具
+    # Verification Tools
+    #  Import sandbox tools
     from app.services.agent.tools import (
         SandboxTool, SandboxHttpTool, VulnerabilityVerifyTool,
-        # 多语言代码测试工具
+        # Multilingual code testing tool
         PhpTestTool, PythonTestTool, JavaScriptTestTool, JavaTestTool,
         GoTestTool, RubyTestTool, ShellTestTool, UniversalCodeTestTool,
-        # 漏洞验证专用工具
+        # Special tools for vulnerability verification
         CommandInjectionTestTool, SqlInjectionTestTool, XssTestTool,
         PathTraversalTestTool, SstiTestTool, DeserializationTestTool,
         UniversalVulnTestTool,
-        # 🔥 新增：通用代码执行工具 (LLM 驱动的 Fuzzing Harness)
+        #  New: Universal code execution tool (LLM driven Fuzzing Harness)
         RunCodeTool, ExtractFunctionTool,
     )
 
@@ -900,12 +900,12 @@ async def _initialize_tools(
     if sandbox_manager:
         verification_tools = {
             **base_tools,
-            # 🔥 沙箱验证工具
+            #  Sandbox verification tool
             "sandbox_exec": SandboxTool(sandbox_manager),
             "sandbox_http": SandboxHttpTool(sandbox_manager),
             "verify_vulnerability": VulnerabilityVerifyTool(sandbox_manager),
 
-            # 🔥 多语言代码测试工具
+            #  Multilingual code testing tool
             "php_test": PhpTestTool(sandbox_manager, project_root),
             "python_test": PythonTestTool(sandbox_manager, project_root),
             "javascript_test": JavaScriptTestTool(sandbox_manager, project_root),
@@ -915,7 +915,7 @@ async def _initialize_tools(
             "shell_test": ShellTestTool(sandbox_manager, project_root),
             "universal_code_test": UniversalCodeTestTool(sandbox_manager, project_root),
 
-            # 🔥 漏洞验证专用工具
+            #  Special tools for vulnerability verification
             "test_command_injection": CommandInjectionTestTool(sandbox_manager, project_root),
             "test_sql_injection": SqlInjectionTestTool(sandbox_manager, project_root),
             "test_xss": XssTestTool(sandbox_manager, project_root),
@@ -924,15 +924,15 @@ async def _initialize_tools(
             "test_deserialization": DeserializationTestTool(sandbox_manager, project_root),
             "universal_vuln_test": UniversalVulnTestTool(sandbox_manager, project_root),
 
-            # 🔥 新增：通用代码执行工具 (LLM 驱动的 Fuzzing Harness)
+            #  New: Universal code execution tool (LLM driven Fuzzing Harness)
             "run_code": RunCodeTool(sandbox_manager, project_root),
             "extract_function": ExtractFunctionTool(project_root),
 
-            # 报告工具 - 🔥 v2.1: 传递 project_root 用于文件验证
+            # reporting tools -  v2.1: pass on project_root for document verification
             "create_vulnerability_report": CreateVulnerabilityReportTool(project_root),
         }
     
-    # Orchestrator 工具（主要是思考工具）
+    # Orchestrator Tools (mainly thinking tools)
     orchestrator_tools = {
         "think": ThinkTool(),
         "reflect": ReflectTool(),
@@ -951,16 +951,16 @@ async def _collect_project_info(
     exclude_patterns: Optional[List[str]] = None,
     target_files: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """收集项目信息
+    """Gather project information
     
     Args:
-        project_root: 项目根目录
-        project_name: 项目名称
-        exclude_patterns: 排除模式列表
-        target_files: 目标文件列表
+        project_root: Project root directory
+        project_name: Project name
+        exclude_patterns: exclude pattern list
+        target_files: Target file list
     
-    🔥 重要：当指定了 target_files 时，返回的项目结构应该只包含目标文件相关的信息，
-    以确保 Orchestrator 和子 Agent 看到的是一致的、过滤后的视图。
+     Important: When specified target_files When , the returned project structure should only contain information related to the target file.
+    to ensure Orchestrator Kazuko Agent What you see is a consistent, filtered view.
     """
     import fnmatch
     
@@ -973,13 +973,13 @@ async def _collect_project_info(
     }
     
     try:
-        # 默认排除目录
+        # Directories excluded by default
         exclude_dirs = {
             "node_modules", "__pycache__", ".git", "venv", ".venv",
             "build", "dist", "target", ".idea", ".vscode",
         }
         
-        # 从用户配置的排除模式中提取目录
+        # Extract directories from user-configured exclusion patterns
         if exclude_patterns:
             for pattern in exclude_patterns:
                 if pattern.endswith("/**"):
@@ -987,7 +987,7 @@ async def _collect_project_info(
                 elif "/" not in pattern and "*" not in pattern:
                     exclude_dirs.add(pattern)
         
-        # 目标文件集合
+        # target file collection
         target_files_set = set(target_files) if target_files else None
         
         lang_map = {
@@ -996,7 +996,7 @@ async def _collect_project_info(
             ".rb": "Ruby", ".rs": "Rust", ".c": "C", ".cpp": "C++",
         }
         
-        # 🔥 收集过滤后的文件列表
+        #  Collect filtered file list
         filtered_files = []
         filtered_dirs = set()
         
@@ -1006,11 +1006,11 @@ async def _collect_project_info(
             for f in files:
                 relative_path = os.path.relpath(os.path.join(root, f), project_root)
                 
-                # 检查是否在目标文件列表中
+                # Check if it is in the target file list
                 if target_files_set and relative_path not in target_files_set:
                     continue
                 
-                # 检查排除模式
+                # Check exclusion patterns
                 should_skip = False
                 if exclude_patterns:
                     for pattern in exclude_patterns:
@@ -1023,10 +1023,10 @@ async def _collect_project_info(
                 info["file_count"] += 1
                 filtered_files.append(relative_path)
                 
-                # 🔥 收集文件所在的目录
+                #  The directory where the collection files are located
                 dir_path = os.path.dirname(relative_path)
                 if dir_path:
-                    # 添加目录及其父目录
+                    # Add a directory and its parent directory
                     parts = dir_path.split(os.sep)
                     for i in range(len(parts)):
                         filtered_dirs.add(os.sep.join(parts[:i+1]))
@@ -1035,17 +1035,17 @@ async def _collect_project_info(
                 if ext in lang_map and lang_map[ext] not in info["languages"]:
                     info["languages"].append(lang_map[ext])
         
-        # 🔥 根据是否有目标文件限制，生成不同的结构信息
+        #  Different structure information is generated depending on whether there are target file restrictions.
         if target_files_set:
-            # 当指定了目标文件时，只显示目标文件和相关目录
+            # When a target file is specified, only the target file and related directories are displayed.
             info["structure"] = {
                 "directories": sorted(list(filtered_dirs))[:20],
                 "files": filtered_files[:30],
-                "scope_limited": True,  # 🔥 标记这是限定范围的视图
-                "scope_message": f"审计范围限定为 {len(filtered_files)} 个指定文件",
+                "scope_limited": True,  #  Mark this as a scoped view
+                "scope_message": f"The audit scope is limited to {len(filtered_files)} specified files",
             }
         else:
-            # 全项目审计时，显示顶层目录结构
+            # When auditing the entire project, display the top-level directory structure
             try:
                 top_items = os.listdir(project_root)
                 info["structure"] = {
@@ -1069,19 +1069,19 @@ async def _save_findings(
     project_root: Optional[str] = None,
 ) -> int:
     """
-    保存发现到数据库
+    Save findings to database
 
-    🔥 增强版：支持多种 Agent 输出格式，健壮的字段映射
-    🔥 v2.1: 添加文件路径验证，过滤幻觉发现
+     Enhanced version: supports multiple Agent Output format, robust field mapping
+     v2.1: Add file path validation, filter hallucination discovery
 
     Args:
-        db: 数据库会话
-        task_id: 任务ID
-        findings: 发现列表
-        project_root: 项目根目录（用于验证文件路径）
+        db: database session
+        task_id: TaskID
+        findings: discovery list
+        project_root: Project root directory (used to verify file paths)
 
     Returns:
-        int: 实际保存的发现数量
+        int: Actual number of discoveries saved
     """
     from app.models.agent_task import VulnerabilityType
 
@@ -1091,7 +1091,7 @@ async def _save_findings(
         logger.warning(f"[SaveFindings] No findings to save for task {task_id}")
         return 0
 
-    # 🔥 Case-insensitive mapping preparation
+    #  Case-insensitive mapping preparation
     severity_map = {
         "critical": VulnerabilitySeverity.CRITICAL,
         "high": VulnerabilitySeverity.HIGH,
@@ -1130,7 +1130,7 @@ async def _save_findings(
             continue
 
         try:
-            # 🔥 Handle severity (case-insensitive, support multiple field names)
+            #  Handle severity (case-insensitive, support multiple field names)
             raw_severity = str(
                 finding.get("severity") or
                 finding.get("risk") or
@@ -1138,7 +1138,7 @@ async def _save_findings(
             ).lower().strip()
             severity_enum = severity_map.get(raw_severity, VulnerabilitySeverity.MEDIUM)
 
-            # 🔥 Handle vulnerability type (case-insensitive & snake_case normalization)
+            #  Handle vulnerability type (case-insensitive & snake_case normalization)
             # Support multiple field names: vulnerability_type, type, vuln_type
             raw_type = str(
                 finding.get("vulnerability_type") or
@@ -1149,7 +1149,7 @@ async def _save_findings(
 
             type_enum = type_map.get(raw_type, VulnerabilityType.OTHER)
 
-            # 🔥 Additional fallback for common Agent output variations
+            #  Additional fallback for common Agent output variations
             if "sqli" in raw_type or "sql" in raw_type:
                 type_enum = VulnerabilityType.SQL_INJECTION
             if "xss" in raw_type:
@@ -1169,29 +1169,29 @@ async def _save_findings(
             if "deserial" in raw_type:
                 type_enum = VulnerabilityType.DESERIALIZATION
 
-            # 🔥 Handle file path (support multiple field names)
+            #  Handle file path (support multiple field names)
             file_path = (
                 finding.get("file_path") or
                 finding.get("file") or
                 finding.get("location", "").split(":")[0] if ":" in finding.get("location", "") else finding.get("location")
             )
 
-            # 🔥 v2.1: 文件路径验证 - 过滤幻觉发现
+            #  v2.1: File path verification - filter hallucination discovery
             if project_root and file_path:
-                # 清理路径（移除可能的行号）
+                # Clean path (remove possible line numbers)
                 clean_path = file_path.split(":")[0].strip() if ":" in file_path else file_path.strip()
                 full_path = os.path.join(project_root, clean_path)
 
                 if not os.path.isfile(full_path):
-                    # 尝试作为绝对路径
+                    # try as absolute path
                     if not (os.path.isabs(clean_path) and os.path.isfile(clean_path)):
                         logger.warning(
-                            f"[SaveFindings] 🚫 跳过幻觉发现: 文件不存在 '{file_path}' "
+                            f"[SaveFindings]  Skip the hallucinations and discover: File does not exist '{file_path}' "
                             f"(title: {finding.get('title', 'N/A')[:50]})"
                         )
-                        continue  # 跳过这个发现
+                        continue  # Skip this discovery
 
-            # 🔥 Handle line numbers (support multiple formats)
+            #  Handle line numbers (support multiple formats)
             line_start = finding.get("line_start") or finding.get("line")
             if not line_start and ":" in finding.get("location", ""):
                 try:
@@ -1201,14 +1201,14 @@ async def _save_findings(
 
             line_end = finding.get("line_end") or line_start
 
-            # 🔥 Handle code snippet (support multiple field names)
+            #  Handle code snippet (support multiple field names)
             code_snippet = (
                 finding.get("code_snippet") or
                 finding.get("code") or
                 finding.get("vulnerable_code")
             )
 
-            # 🔥 Handle title (generate from type if not provided)
+            #  Handle title (generate from type if not provided)
             title = finding.get("title")
             if not title:
                 # Generate title from vulnerability type and file
@@ -1218,7 +1218,7 @@ async def _save_findings(
                 else:
                     title = f"{type_display} Vulnerability"
 
-            # 🔥 Handle description (support multiple field names)
+            #  Handle description (support multiple field names)
             description = (
                 finding.get("description") or
                 finding.get("details") or
@@ -1227,7 +1227,7 @@ async def _save_findings(
                 ""
             )
 
-            # 🔥 Handle suggestion/recommendation
+            #  Handle suggestion/recommendation
             suggestion = (
                 finding.get("suggestion") or
                 finding.get("recommendation") or
@@ -1235,7 +1235,7 @@ async def _save_findings(
                 finding.get("fix")
             )
 
-            # 🔥 Handle confidence (map to ai_confidence field in model)
+            #  Handle confidence (map to ai_confidence field in model)
             confidence = finding.get("confidence") or finding.get("ai_confidence") or 0.5
             if isinstance(confidence, str):
                 try:
@@ -1243,12 +1243,12 @@ async def _save_findings(
                 except ValueError:
                     confidence = 0.5
 
-            # 🔥 Handle verification status
+            #  Handle verification status
             is_verified = finding.get("is_verified", False)
             if finding.get("verdict") == "confirmed":
                 is_verified = True
 
-            # 🔥 Handle PoC information
+            #  Handle PoC information
             poc_data = finding.get("poc", {})
             has_poc = bool(poc_data)
             poc_code = None
@@ -1262,13 +1262,13 @@ async def _save_findings(
             elif isinstance(poc_data, str):
                 poc_description = poc_data
 
-            # 🔥 Handle verification details
+            #  Handle verification details
             verification_method = finding.get("verification_method")
             verification_result = None
             if finding.get("verification_details"):
                 verification_result = {"details": finding.get("verification_details")}
 
-            # 🔥 Handle CWE and CVSS
+            #  Handle CWE and CVSS
             cwe_id = finding.get("cwe_id") or finding.get("cwe")
             cvss_score = finding.get("cvss_score") or finding.get("cvss")
             if isinstance(cvss_score, str):
@@ -1290,9 +1290,9 @@ async def _save_findings(
                 code_snippet=code_snippet[:10000] if code_snippet else None,
                 suggestion=suggestion[:5000] if suggestion else None,
                 is_verified=is_verified,
-                ai_confidence=confidence,  # 🔥 FIX: Use ai_confidence, not confidence
+                ai_confidence=confidence,  #  FIX: Use ai_confidence, not confidence
                 status=FindingStatus.VERIFIED if is_verified else FindingStatus.NEW,
-                # 🔥 Additional fields
+                #  Additional fields
                 has_poc=has_poc,
                 poc_code=poc_code,
                 poc_description=poc_description,
@@ -1325,11 +1325,11 @@ async def _save_findings(
 
 
 def _calculate_security_score(findings: List[Dict]) -> float:
-    """计算安全评分"""
+    """Calculate safety score"""
     if not findings:
         return 100.0
 
-    # 基于发现的严重程度计算扣分
+    # Deductions are calculated based on the severity of the findings
     deductions = {
         "critical": 25,
         "high": 15,
@@ -1350,9 +1350,9 @@ def _calculate_security_score(findings: List[Dict]) -> float:
 
 async def _save_agent_tree(db: AsyncSession, task_id: str) -> None:
     """
-    保存 Agent 树到数据库
+    save Agent tree to database
 
-    🔥 在任务完成前调用，将内存中的 Agent 树持久化到数据库
+     Called before the task is completed, the memory will be Agent Persist tree to database
     """
     from app.models.agent_task import AgentTreeNode
     from app.services.agent.core import agent_registry
@@ -1367,7 +1367,7 @@ async def _save_agent_tree(db: AsyncSession, task_id: str) -> None:
 
         logger.info(f"[SaveAgentTree] Saving {len(nodes)} agent nodes for task {task_id}")
 
-        # 计算每个节点的深度
+        # Calculate the depth of each node
         def get_depth(agent_id: str, visited: set = None) -> int:
             if visited is None:
                 visited = set()
@@ -1384,7 +1384,7 @@ async def _save_agent_tree(db: AsyncSession, task_id: str) -> None:
 
         saved_count = 0
         for agent_id, node_data in nodes.items():
-            # 获取 Agent 实例的统计数据
+            # get Agent Instance statistics
             agent_instance = agent_registry.get_agent(agent_id)
             iterations = 0
             tool_calls = 0
@@ -1396,7 +1396,7 @@ async def _save_agent_tree(db: AsyncSession, task_id: str) -> None:
                 tool_calls = stats.get("tool_calls", 0)
                 tokens_used = stats.get("tokens_used", 0)
 
-            # 从结果中获取发现数量
+            # Get the number of discoveries from the results
             findings_count = 0
             result_summary = None
             if node_data.get("result"):
@@ -1444,17 +1444,17 @@ async def create_agent_task(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    创建并启动 Agent 审计任务
+    Create and start Agent Audit tasks
     """
-    # 验证项目
+    # Verification project
     project = await db.get(Project, request.project_id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此项目")
+        raise HTTPException(status_code=403, detail="Don't have access to this project")
     
-    # 创建任务
+    # Create task
     task = AgentTask(
         id=str(uuid4()),
         project_id=project.id,
@@ -1464,7 +1464,7 @@ async def create_agent_task(
         current_phase=AgentTaskPhase.PLANNING,
         target_vulnerabilities=request.target_vulnerabilities,
         verification_level=request.verification_level or "analysis_only",
-        branch_name=request.branch_name,  # 保存用户选择的分支
+        branch_name=request.branch_name,  # Save user-selected branch
         exclude_patterns=request.exclude_patterns,
         target_files=request.target_files,
         max_iterations=request.max_iterations or 50,
@@ -1476,8 +1476,9 @@ async def create_agent_task(
     await db.commit()
     await db.refresh(task)
     
-    # 在后台启动任务（项目根目录在任务内部获取）
-    background_tasks.add_task(_execute_agent_task, task.id)
+    # Auto-execute immediately since no background worker
+    import asyncio
+    asyncio.create_task(_execute_agent_task(task.id))
     
     logger.info(f"Created agent task {task.id} for project {project.name}")
     
@@ -1494,9 +1495,9 @@ async def list_agent_tasks(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取 Agent 任务列表
+    get Agent task list
     """
-    # 获取用户的项目
+    # Get user's items
     projects_result = await db.execute(
         select(Project.id).where(Project.owner_id == current_user.id)
     )
@@ -1505,7 +1506,7 @@ async def list_agent_tasks(
     if not user_project_ids:
         return []
     
-    # 构建查询
+    # Build query
     query = select(AgentTask).where(AgentTask.project_id.in_(user_project_ids))
     
     if project_id:
@@ -1534,20 +1535,20 @@ async def get_agent_task(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取 Agent 任务详情
+    get Agent Mission details
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
-    # 检查权限
+    # Check permissions
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
-    # 构建响应，确保所有字段都包含
+    # Build the response, ensuring all fields are included
     try:
-        # 计算进度百分比
+        # Calculate progress percentage
         progress = 0.0
         if hasattr(task, 'progress_percentage'):
             progress = task.progress_percentage
@@ -1556,20 +1557,20 @@ async def get_agent_task(
         elif task.status in [AgentTaskStatus.FAILED, AgentTaskStatus.CANCELLED]:
             progress = 0.0
         
-        # 🔥 从运行中的 Orchestrator 获取实时统计
+        #  from running Orchestrator Get real-time statistics
         total_iterations = task.total_iterations or 0
         tool_calls_count = task.tool_calls_count or 0
         tokens_used = task.tokens_used or 0
         
         orchestrator = _running_orchestrators.get(task_id)
         if orchestrator and task.status == AgentTaskStatus.RUNNING:
-            # 从 Orchestrator 获取统计
+            # from Orchestrator Get statistics
             stats = orchestrator.get_stats()
             total_iterations = stats.get("iterations", 0)
             tool_calls_count = stats.get("tool_calls", 0)
             tokens_used = stats.get("tokens_used", 0)
             
-            # 累加子 Agent 的统计
+            # Accumulator Agent statistics
             if hasattr(orchestrator, 'sub_agents'):
                 for agent in orchestrator.sub_agents.values():
                     if hasattr(agent, 'get_stats'):
@@ -1578,7 +1579,7 @@ async def get_agent_task(
                         tool_calls_count += sub_stats.get("tool_calls", 0)
                         tokens_used += sub_stats.get("tokens_used", 0)
         
-        # 手动构建响应数据
+        # Manually build response data
         response_data = {
             "id": task.id,
             "project_id": task.project_id,
@@ -1596,9 +1597,9 @@ async def get_agent_task(
             "tool_calls_count": tool_calls_count,
             "tokens_used": tokens_used,
             "findings_count": task.findings_count or 0,
-            "total_findings": task.findings_count or 0,  # 兼容字段
+            "total_findings": task.findings_count or 0,  # Compatible fields
             "verified_count": task.verified_count or 0,
-            "verified_findings": task.verified_count or 0,  # 兼容字段
+            "verified_findings": task.verified_count or 0,  # Compatible fields
             "false_positive_count": task.false_positive_count or 0,
             "critical_count": task.critical_count or 0,
             "high_count": task.high_count or 0,
@@ -1621,7 +1622,7 @@ async def get_agent_task(
         return AgentTaskResponse(**response_data)
     except Exception as e:
         logger.error(f"Error serializing task {task_id}: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"序列化任务数据失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to serialize task data: {str(e)}")
 
 
 @router.post("/{task_id}/cancel")
@@ -1631,81 +1632,81 @@ async def cancel_agent_task(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    取消 Agent 任务
+    Cancel Agent Task
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
 
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权操作此任务")
+        raise HTTPException(status_code=403, detail="No permission to operate this task")
 
     if task.status in [AgentTaskStatus.COMPLETED, AgentTaskStatus.FAILED, AgentTaskStatus.CANCELLED]:
-        raise HTTPException(status_code=400, detail="任务已结束，无法取消")
+        raise HTTPException(status_code=400, detail="The task has ended and cannot be canceled")
 
-    # 🔥 0. 立即标记任务为已取消（用于前置操作的取消检查）
+    #  0. Immediately mark the task as canceled (cancellation check for predecessor operations)
     _cancelled_tasks.add(task_id)
     logger.info(f"[Cancel] Added task {task_id} to cancelled set")
 
-    # 🔥 1. 设置 Agent 的取消标志
+    #  1. settings Agent cancellation sign
     runner = _running_tasks.get(task_id)
     if runner:
         runner.cancel()
         logger.info(f"[Cancel] Set cancel flag for task {task_id}")
 
-    # 🔥 2. 通过 agent_registry 取消所有子 Agent
+    #  2. Pass agent_registry Cancel all children Agent
     from app.services.agent.core import agent_registry
     from app.services.agent.core.graph_controller import stop_all_agents
     try:
-        # 停止所有 Agent（包括子 Agent）
+        # stop all Agent(including sub Agent)
         stop_result = stop_all_agents(exclude_root=False)
         logger.info(f"[Cancel] Stopped all agents: {stop_result}")
     except Exception as e:
         logger.warning(f"[Cancel] Failed to stop agents via registry: {e}")
 
-    # 🔥 3. 强制取消 asyncio Task（立即中断 LLM 调用）
+    #  3. Forced cancellation asyncio Task, must be LLM call)
     asyncio_task = _running_asyncio_tasks.get(task_id)
     if asyncio_task and not asyncio_task.done():
         asyncio_task.cancel()
         logger.info(f"[Cancel] Cancelled asyncio task for {task_id}")
 
-    # 更新状态
+    # update status
     task.status = AgentTaskStatus.CANCELLED
     task.completed_at = datetime.now(timezone.utc)
     await db.commit()
 
     logger.info(f"[Cancel] Task {task_id} cancelled successfully")
-    return {"message": "任务已取消", "task_id": task_id}
+    return {"message": "Task canceled", "task_id": task_id}
 
 
 @router.get("/{task_id}/events")
 async def stream_agent_events(
     task_id: str,
-    after_sequence: int = Query(0, ge=0, description="从哪个序号之后开始"),
+    after_sequence: int = Query(0, ge=0, description="From which serial number does it start?"),
     db: AsyncSession = Depends(get_db),
 ):
     current_user = deps.get_current_user()
     """
-    获取 Agent 事件流 (SSE)
+    get Agent event stream (SSE)
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
     async def event_generator():
-        """生成 SSE 事件流"""
+        """generate SSE event stream"""
         last_sequence = after_sequence
         poll_interval = 0.5
-        max_idle = 300  # 5 分钟无事件后关闭
+        max_idle = 300  # 5 Close after minutes of no events
         idle_time = 0
         
         while True:
-            # 查询新事件
+            # Query new events
             async with async_session_factory() as session:
                 result = await session.execute(
                     select(AgentEvent)
@@ -1716,7 +1717,7 @@ async def stream_agent_events(
                 )
                 events = result.scalars().all()
                 
-                # 获取任务状态
+                # Get task status
                 current_task = await session.get(AgentTask, task_id)
                 task_status = current_task.status if current_task else None
             
@@ -1724,7 +1725,7 @@ async def stream_agent_events(
                 idle_time = 0
                 for event in events:
                     last_sequence = event.sequence
-                    # event_type 已经是字符串，不需要 .value
+                    # event_type Already a string, no need .value
                     event_type_str = str(event.event_type)
                     phase_str = str(event.phase) if event.phase else None
                     
@@ -1742,15 +1743,15 @@ async def stream_agent_events(
             else:
                 idle_time += poll_interval
             
-            # 检查任务是否结束
+            # Check if the task is finished
             if task_status:
-                # task_status 可能是字符串或枚举，统一转换为字符串
+                # task_status May be a string or enumeration, uniformly converted to a string
                 status_str = str(task_status)
                 if status_str in ["completed", "failed", "cancelled"]:
                     yield f"data: {json.dumps({'type': 'task_end', 'status': status_str})}\n\n"
                     break
             
-            # 检查空闲超时
+            # Check idle timeout
             if idle_time >= max_idle:
                 yield f"data: {json.dumps({'type': 'timeout'})}\n\n"
                 break
@@ -1771,53 +1772,53 @@ async def stream_agent_events(
 @router.get("/{task_id}/stream")
 async def stream_agent_with_thinking(
     task_id: str,
-    include_thinking: bool = Query(True, description="是否包含 LLM 思考过程"),
-    include_tool_calls: bool = Query(True, description="是否包含工具调用详情"),
-    after_sequence: int = Query(0, ge=0, description="从哪个序号之后开始"),
+    include_thinking: bool = Query(True, description="Does it contain LLM thought process"),
+    include_tool_calls: bool = Query(True, description="Whether to include tool call details"),
+    after_sequence: int = Query(0, ge=0, description="From which serial number does it start?"),
     db: AsyncSession = Depends(get_db),
 ):
     current_user = deps.get_current_user()
     """
-    增强版事件流 (SSE)
+    Enhanced event flow (SSE)
     
-    支持:
-    - LLM 思考过程的 Token 级流式输出 (仅运行时)
-    - 工具调用的详细输入/输出
-    - 节点执行状态
-    - 发现事件
+    support:
+    - LLM thought process Token Streaming output (Runtime only)
+    - Detailed input for tool calls/output
+    - Node execution status
+    - discovery event
     
-    优先使用内存中的事件队列 (支持 thinking_token)，
-    如果任务未在运行，则回退到数据库轮询 (不支持 thinking_token 复盘)。
+    Prefer using the in-memory event queue (support thinking_token),
+    If the task is not running, fallback to database polling (Passing exclude patterns and target files as well as pre-initialized thinking_token Review).
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
-    # 定义 SSE 格式化函数
+    # definition SSE format function
     def format_sse_event(event_data: Dict[str, Any]) -> str:
-        """格式化为 SSE 事件"""
+        """formatted as SSE event"""
         event_type = event_data.get("event_type") or event_data.get("type")
         
-        # 统一字段
+        # Unified fields
         if "type" not in event_data:
             event_data["type"] = event_type
             
         return f"event: {event_type}\ndata: {json.dumps(event_data, ensure_ascii=False)}\n\n"
 
     async def enhanced_event_generator():
-        """生成增强版 SSE 事件流"""
-        # 1. 检查任务是否在运行中 (内存)
+        """Generate enhanced version SSE event stream"""
+        # 1. Check if the task is running (memory)
         event_manager = _running_event_managers.get(task_id)
         
         if event_manager:
             logger.debug(f"Stream {task_id}: Using in-memory event manager")
             try:
-                # 使用 EventManager 的流式接口
-                # 过滤选项
+                # Use EventManager Streaming interface
+                # Filter options
                 skip_types = set()
                 if not include_thinking:
                     skip_types.update(["thinking_start", "thinking_token", "thinking_end"])
@@ -1830,19 +1831,19 @@ async def stream_agent_with_thinking(
                     if event_type in skip_types:
                         continue
                     
-                    # 🔥 Debug: 记录 thinking_token 事件
+                    #  Debug: record thinking_token event
                     if event_type == "thinking_token":
                         token = event.get("metadata", {}).get("token", "")[:20]
                         logger.debug(f"Stream {task_id}: Sending thinking_token: '{token}...'")
                         
-                    # 格式化并 yield
+                    # Format and yield
                     yield format_sse_event(event)
                     
-                    # 🔥 CRITICAL: 为 thinking_token 添加微小延迟
-                    # 确保事件在不同的 TCP 包中发送，让前端能够逐个处理
-                    # 没有这个延迟，所有 token 会在一次 read() 中被接收，导致 React 批量更新
+                    #  CRITICAL: for thinking_token add slight delay
+                    # Make sure events are in different TCP Sent in packages so that the front end can process them one by one
+                    # Without this delay, all token will be once read() is received in, resulting in React Batch update
                     if event_type == "thinking_token":
-                        await asyncio.sleep(0.01)  # 10ms 延迟
+                        await asyncio.sleep(0.01)  # 10ms delay
                     
             except Exception as e:
                 logger.error(f"In-memory stream error: {e}")
@@ -1851,11 +1852,11 @@ async def stream_agent_with_thinking(
                 
         else:
             logger.debug(f"Stream {task_id}: Task not running, falling back to DB polling")
-            # 2. 回退到数据库轮询 (无法获取 thinking_token)
+            # 2. Fallback to database polling (Unable to obtain thinking_token)
             last_sequence = after_sequence
-            poll_interval = 2.0  # 完成的任务轮询可以慢一点
+            poll_interval = 2.0  # Completed task polling can be slower
             heartbeat_interval = 15
-            max_idle = 60  # 1分钟无事件关闭
+            max_idle = 60  # 1Minutes of no event shutdown
             idle_time = 0
             last_heartbeat = 0
             
@@ -1866,7 +1867,7 @@ async def stream_agent_with_thinking(
             while True:
                 try:
                     async with async_session_factory() as session:
-                        # 查询新事件
+                        # Query new events
                         result = await session.execute(
                             select(AgentEvent)
                             .where(AgentEvent.task_id == task_id)
@@ -1876,7 +1877,7 @@ async def stream_agent_with_thinking(
                         )
                         events = result.scalars().all()
                         
-                        # 获取任务状态
+                        # Get task status
                         current_task = await session.get(AgentTask, task_id)
                         task_status = current_task.status if current_task else None
                     
@@ -1889,7 +1890,7 @@ async def stream_agent_with_thinking(
                             if event_type in skip_types:
                                 continue
                             
-                            # 构建数据
+                            # Build data
                             data = {
                                 "id": event.id,
                                 "type": event_type,
@@ -1899,7 +1900,7 @@ async def stream_agent_with_thinking(
                                 "timestamp": event.created_at.isoformat() if event.created_at else None,
                             }
                             
-                            # 添加详情
+                            # Add details
                             if include_tool_calls and event.tool_name:
                                 data["tool"] = {
                                     "name": event.tool_name,
@@ -1918,26 +1919,26 @@ async def stream_agent_with_thinking(
                     else:
                         idle_time += poll_interval
                         
-                        # 检查是否应该结束
+                        # Check if it should end
                         if task_status:
                             status_str = str(task_status)
-                            # 如果任务已完成且没有新事件，结束流
+                            # If the task is completed and there are no new events, end the flow
                             if status_str in ["completed", "failed", "cancelled"]:
                                 end_data = {
                                     "type": "task_end",
                                     "status": status_str,
-                                    "message": f"任务已{status_str}"
+                                    "message": f"Task completed{status_str}"
                                 }
                                 yield format_sse_event(end_data)
                                 break
                     
-                    # 心跳
+                    # heartbeat
                     last_heartbeat += poll_interval
                     if last_heartbeat >= heartbeat_interval:
                         last_heartbeat = 0
                         yield format_sse_event({"type": "heartbeat", "timestamp": datetime.now(timezone.utc).isoformat()})
                     
-                    # 超时
+                    # timeout
                     if idle_time >= max_idle:
                         break
                     
@@ -1969,15 +1970,15 @@ async def list_agent_events(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取 Agent 事件列表
+    get Agent event list
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
 
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
 
     result = await db.execute(
         select(AgentEvent)
@@ -1988,7 +1989,7 @@ async def list_agent_events(
     )
     events = result.scalars().all()
 
-    # 🔥 Debug logging
+    #  Debug logging
     logger.debug(f"[EventsList] Task {task_id}: returning {len(events)} events (after_sequence={after_sequence})")
     if events:
         logger.debug(f"[EventsList] First event: type={events[0].event_type}, seq={events[0].sequence}")
@@ -2009,15 +2010,15 @@ async def list_agent_findings(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取 Agent 发现列表
+    get Agent discovery list
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
     query = select(AgentFinding).where(AgentFinding.task_id == task_id)
     
@@ -2031,7 +2032,7 @@ async def list_agent_findings(
     if verified_only:
         query = query.where(AgentFinding.is_verified == True)
     
-    # 按严重程度排序
+    # Sort by severity
     severity_order = {
         VulnerabilitySeverity.CRITICAL: 0,
         VulnerabilitySeverity.HIGH: 1,
@@ -2056,29 +2057,29 @@ async def get_task_summary(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取任务摘要
+    Get task summary
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
-    # 获取所有发现
+    # Get all findings
     result = await db.execute(
         select(AgentFinding).where(AgentFinding.task_id == task_id)
     )
     findings = result.scalars().all()
     
-    # 统计
+    # statistics
     severity_distribution = {}
     vulnerability_types = {}
     verified_count = 0
     
     for f in findings:
-        # severity 和 vulnerability_type 已经是字符串
+        # severity and vulnerability_type Already a string
         sev = str(f.severity)
         vtype = str(f.vulnerability_type)
         
@@ -2088,12 +2089,12 @@ async def get_task_summary(
         if f.is_verified:
             verified_count += 1
     
-    # 计算持续时间
+    # Calculate duration
     duration = None
     if task.started_at and task.completed_at:
         duration = int((task.completed_at - task.started_at).total_seconds())
     
-    # 获取已完成的阶段
+    # Get completed stages
     phases_result = await db.execute(
         select(AgentEvent.phase)
         .where(AgentEvent.task_id == task_id)
@@ -2104,7 +2105,7 @@ async def get_task_summary(
     
     return TaskSummaryResponse(
         task_id=task_id,
-        status=str(task.status),  # status 已经是字符串
+        status=str(task.status),  # status Already a string
         security_score=task.security_score,
         total_findings=len(findings),
         verified_findings=verified_count,
@@ -2124,23 +2125,23 @@ async def update_finding_status(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    更新发现状态
+    Update discovery status
     """
     status = body.get("status")
     if not status:
-        raise HTTPException(status_code=400, detail="缺少 status 字段")
+        raise HTTPException(status_code=400, detail="missing status Field")
 
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
 
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权操作")
+        raise HTTPException(status_code=403, detail="No permission to operate")
 
     finding = await db.get(AgentFinding, finding_id)
     if not finding or finding.task_id != task_id:
-        raise HTTPException(status_code=404, detail="发现不存在")
+        raise HTTPException(status_code=404, detail="Found not to exist")
 
     VALID_FINDING_STATUSES = {
         FindingStatus.NEW, FindingStatus.ANALYZING, FindingStatus.VERIFIED,
@@ -2148,26 +2149,26 @@ async def update_finding_status(
         FindingStatus.FIXED, FindingStatus.WONT_FIX, FindingStatus.DUPLICATE,
     }
     if status not in VALID_FINDING_STATUSES:
-        raise HTTPException(status_code=400, detail=f"无效的状态: {status}")
+        raise HTTPException(status_code=400, detail=f"Invalid status: {status}")
 
     finding.status = status
 
     await db.commit()
 
-    return {"message": "状态已更新", "finding_id": finding_id, "status": status}
+    return {"message": "Status updated", "finding_id": finding_id, "status": status}
 
 
 # ============ Helper Functions ============
 
 def validate_git_url(url: str) -> bool:
     """
-    验证 Git URL 是否安全
+    Verify Git URL Is it safe?
     
     Args:
         url: Git URL
         
     Returns:
-        bool: URL 是否安全
+        bool: URL Is it safe?
     """
     if not url:
         return False
@@ -2175,12 +2176,12 @@ def validate_git_url(url: str) -> bool:
     from urllib.parse import urlparse
     parsed = urlparse(url)
     
-    # 只允许 http, https, git, ssh 协议
+    # only allowed http, https, git, ssh Agreement
     allowed_schemes = {'http', 'https', 'git', 'ssh', 'git@'}
     if parsed.scheme and parsed.scheme not in allowed_schemes:
         return False
     
-    # 检查是否包含可疑的命令注入字符
+    # Check for suspicious command injection characters
     dangerous_patterns = [';', '|', '&', '$(', '`', '\n', '\r', '\t']
     for pattern in dangerous_patterns:
         if pattern in url:
@@ -2190,28 +2191,28 @@ def validate_git_url(url: str) -> bool:
 
 def validate_branch_name(branch: str) -> bool:
     """
-    验证 Git 分支名称是否安全
+    Verify Git Is the branch name safe?
     
     Args:
-        branch: 分支名称
+        branch: branch name
         
     Returns:
-        bool: 分支名称是否安全
+        bool: Is the branch name safe?
     """
     if not branch:
         return False
     
-    # Git 分支名称规则：只允许字母、数字、下划线、连字符、点、斜杠
-    # 参考: https://git-scm.com/docs/git-check-ref-format
+    # Git Branch name rules: Only letters, numbers, underscores, hyphens, dots, and slashes are allowed
+    # Reference: https://git-scm.com/docs/git-check-ref-format
     pattern = r'^[a-zA-Z0-9_\-\.\/]+$'
     if not re.match(pattern, branch):
         return False
     
-    # 防止路径遍历
+    # Prevent path traversal
     if '..' in branch or branch.startswith('/') or branch.endswith('/'):
         return False
     
-    # 限制长度
+    # Limit length
     if len(branch) > 256:
         return False
     
@@ -2219,38 +2220,38 @@ def validate_branch_name(branch: str) -> bool:
 
 def is_path_safe(base_path: str, target_path: str) -> bool:
     """
-    检查目标路径是否在基础目录内（防止路径遍历）
+    Check if the target path is within the base directory (prevents path traversal)
     
     Args:
-        base_path: 基础目录
-        target_path: 目标路径
+        base_path: base directory
+        target_path: target path
         
     Returns:
-        bool: 路径是否安全
+        bool: Is the path safe?
     """
-    # 规范化路径
+    # normalized path
     abs_base = os.path.abspath(base_path)
     abs_target = os.path.abspath(os.path.join(base_path, target_path))
     
-    # 检查目标路径是否在基础目录内
+    # Check if the target path is within the base directory
     return abs_target.startswith(abs_base + os.sep) or abs_target == abs_base
 
 def safe_extract_zip(zip_ref: zipfile.ZipFile, extract_dir: str, task_id: str) -> None:
     """
-    安全解压 ZIP 文件，防止 Zip Slip 攻击
+    Safe decompression ZIP file, prevent Zip Slip attack
     
     Args:
-        zip_ref: ZipFile 对象
-        extract_dir: 解压目标目录
-        task_id: 任务 ID（用于取消检查）
+        zip_ref: ZipFile object
+        extract_dir: Unzip target directory
+        task_id: Task ID(for canceling the check)
     """
     def check_cancelled():
         if is_task_cancelled(task_id):
-            raise asyncio.CancelledError("任务已取消")
+            raise asyncio.CancelledError("Task canceled")
     
     file_list = zip_ref.namelist()
     
-    # 找到公共前缀
+    # find common prefix
     if file_list:
         common_prefix = file_list[0].split('/')[0] + '/'
         
@@ -2258,15 +2259,15 @@ def safe_extract_zip(zip_ref: zipfile.ZipFile, extract_dir: str, task_id: str) -
             if i % 50 == 0:
                 check_cancelled()
             
-            # 去掉公共前缀
+            # remove common prefix
             if file_name.startswith(common_prefix):
                 target_path = file_name[len(common_prefix):]
                 if target_path:
                     full_target = os.path.join(extract_dir, target_path)
                     
-                    # 🔥 安全检查：防止路径遍历
+                    #  Security check: prevent path traversal
                     if not is_path_safe(extract_dir, target_path):
-                        logger.warning(f"⚠️ 检测到路径遍历攻击: {file_name}")
+                        logger.warning(f" Path traversal attack detected: {file_name}")
                         continue
                     
                     if file_name.endswith('/'):
@@ -2282,39 +2283,39 @@ async def _get_project_root(
     branch_name: Optional[str] = None,
     github_token: Optional[str] = None,
     gitlab_token: Optional[str] = None,
-    gitea_token: Optional[str] = None,  # 🔥 新增
-    ssh_private_key: Optional[str] = None,  # 🔥 新增：SSH私钥（用于SSH认证）
-    event_emitter: Optional[Any] = None,  # 🔥 新增：用于发送实时日志
+    gitea_token: Optional[str] = None,  #  New
+    ssh_private_key: Optional[str] = None,  #  New:SSHPrivate key (forSSHcertification)
+    event_emitter: Optional[Any] = None,  #  New: Used to send real-time logs
 ) -> str:
     """
-    获取项目根目录
+    Get the project root directory
 
-    支持两种项目类型：
-    - ZIP 项目：解压 ZIP 文件到临时目录
-    - 仓库项目：克隆仓库到临时目录
+    Two project types are supported:
+    - ZIP Project: Unzip ZIP file to temporary directory
+    - Warehouse project: Clone the warehouse to a temporary directory
 
     Args:
-        project: 项目对象
-        task_id: 任务ID
-        branch_name: 分支名称（仓库项目使用，优先于 project.default_branch）
-        github_token: GitHub 访问令牌（用于私有仓库）
-        gitlab_token: GitLab 访问令牌（用于私有仓库）
-        gitea_token: Gitea 访问令牌（用于私有仓库）
-        ssh_private_key: SSH私钥（用于SSH认证）
-        event_emitter: 事件发送器（用于发送实时日志）
+        project: Project object
+        task_id: TaskID
+        branch_name: Branch name (used by warehouse projects, takes precedence over project.default_branch)
+        github_token: GitHub Access token (for private repository)
+        gitlab_token: GitLab Access token (for private repository)
+        gitea_token: Gitea Access token (for private repository)
+        ssh_private_key: SSHPrivate key (forSSHcertification)
+        event_emitter: Event sender (for sending real-time logs)
 
     Returns:
-        项目根目录路径
+        Project root directory path
 
     Raises:
-        RuntimeError: 当项目文件获取失败时
+        RuntimeError: Priority, the larger the number, the higher the priority.
     """
     import zipfile
     import subprocess
     import shutil
     from urllib.parse import urlparse, urlunparse
 
-    # 辅助函数：发送事件
+    # Helper function: send event
     async def emit(message: str, level: str = "info"):
         if event_emitter:
             if level == "info":
@@ -2324,65 +2325,65 @@ async def _get_project_root(
             elif level == "error":
                 await event_emitter.emit_error(message)
 
-    # 🔥 辅助函数：检查取消状态
+    #  Helper function: check cancellation status
     def check_cancelled():
         if is_task_cancelled(task_id):
-            raise asyncio.CancelledError("任务已取消")
+            raise asyncio.CancelledError("Task canceled")
 
     base_path = f"/tmp/deepaudit/{task_id}"
 
-    # 确保目录存在且为空
+    # Make sure the directory exists and is empty
     if os.path.exists(base_path):
         shutil.rmtree(base_path)
     os.makedirs(base_path, exist_ok=True)
 
-    # 🔥 在开始任何操作前检查取消
+    #  Check for cancellation before starting any operation
     check_cancelled()
 
-    # 根据项目类型处理
+    # Processed according to project type
     if project.source_type == "zip":
-        # 🔥 ZIP 项目：解压 ZIP 文件
-        check_cancelled()  # 🔥 解压前检查
-        await emit(f"📦 正在解压项目文件...")
+        #  ZIP Project: Unzip ZIP File
+        check_cancelled()  #  Check before decompression
+        await emit(f" Unzipping project files...")
         from app.services.zip_storage import load_project_zip
 
         zip_path = await load_project_zip(project.id)
 
         if zip_path and os.path.exists(zip_path):
             try:
-                check_cancelled()  # 🔥 解压前再次检查
+                check_cancelled()  #  Check again before decompressing
                 with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                    # 🔥 逐个文件解压，支持取消检查
-                    # 🔥 Security Fix: 使用 safe_extract_zip 替代 extract，防止 Zip Slip 和软链接攻击
+                    #  Decompress files one by one, support canceling the check
+                    #  Security Fix: Use safe_extract_zip substitute extract, prevent Zip Slip and soft link attacks
                     safe_extract_zip(zip_ref, base_path, task_id)
-                logger.info(f"✅ Extracted ZIP project {project.id} to {base_path}")
-                await emit(f"✅ ZIP 文件解压完成")
+                logger.info(f" Extracted ZIP project {project.id} to {base_path}")
+                await emit(f" ZIP File decompression completed")
             except Exception as e:
                 logger.error(f"Failed to extract ZIP {zip_path}: {e}")
-                await emit(f"❌ 解压失败: {e}", "error")
-                raise RuntimeError(f"无法解压项目文件: {e}")
+                await emit(f" Decompression failed: {e}", "error")
+                raise RuntimeError(f"Unable to unzip project file: {e}")
         else:
-            logger.warning(f"⚠️ ZIP file not found for project {project.id}")
-            await emit(f"❌ ZIP 文件不存在", "error")
-            raise RuntimeError(f"项目 ZIP 文件不存在: {project.id}")
+            logger.warning(f" ZIP file not found for project {project.id}")
+            await emit(f" ZIP File does not exist", "error")
+            raise RuntimeError(f"Project ZIP File does not exist: {project.id}")
 
     elif project.source_type == "repository" and project.repository_url:
-        # 🔥 仓库项目：优先使用 ZIP 下载（更快更稳定），git clone 作为回退
+        #  Warehouse project: priority use ZIP Download (faster and more stable),git clone as a fallback
         repo_url = project.repository_url
         repo_type = project.repository_type or "other"
 
-        # 🔥 安全验证：检查 Git URL 是否安全
+        #  Security Verification: Check Git URL Is it safe?
         if not validate_git_url(repo_url):
-            logger.error(f"❌ 无效的 Git URL: {repo_url}")
-            await emit(f"❌ 无效的仓库 URL", "error")
-            raise RuntimeError(f"无效的仓库 URL: {repo_url}")
+            logger.error(f" Invalid Git URL: {repo_url}")
+            await emit(f" Invalid warehouse URL", "error")
+            raise RuntimeError(f"Invalid warehouse URL: {repo_url}")
 
-        await emit(f"🔄 正在获取仓库: {repo_url}")
+        await emit(f" Increment: {repo_url}")
 
-        # 检测是否为SSH URL（SSH链接不支持ZIP下载）
+        # Check whether it isSSH URL(SSHLink is not supportedZIPDownload)
         is_ssh_url = GitSSHOperations.is_ssh_url(repo_url)
 
-        # 解析仓库 URL 获取 owner/repo
+        # Parse warehouse URL get owner/repo
         parsed = urlparse(repo_url)
         path_parts = parsed.path.strip('/').replace('.git', '').split('/')
         if len(path_parts) >= 2:
@@ -2390,17 +2391,17 @@ async def _get_project_root(
         else:
             owner, repo = None, None
 
-        # 构建分支尝试顺序
+        # Build branch attempt order
         branches_to_try = []
         if branch_name:
-            # 🔥 安全验证：检查分支名称是否安全
+            #  Security verification: Check whether the branch name is safe
             if not validate_branch_name(branch_name):
-                logger.error(f"❌ 无效的分支名称: {branch_name}")
-                await emit(f"❌ 无效的分支名称", "error")
-                raise RuntimeError(f"无效的分支名称: {branch_name}")
+                logger.error(f" Invalid branch name: {branch_name}")
+                await emit(f" Invalid branch name", "error")
+                raise RuntimeError(f"Invalid branch name: {branch_name}")
             branches_to_try.append(branch_name)
         if project.default_branch and project.default_branch not in branches_to_try:
-            # 🔥 安全验证：检查默认分支名称是否安全
+            #  Security verification: Check if the default branch name is safe
             if validate_branch_name(project.default_branch):
                 branches_to_try.append(project.default_branch)
         for common_branch in ["main", "master"]:
@@ -2410,11 +2411,11 @@ async def _get_project_root(
         download_success = False
         last_error = ""
 
-        # ============ 方案1: 优先使用 ZIP 下载（更快更稳定）============
-        # SSH链接直接跳过ZIP下载，使用git clone
+        # ============ Plan1: priority use ZIP Download (faster and more stable)============
+        # SSHSkip the link directlyZIPDownload, usegit clone
         if is_ssh_url:
-            logger.info(f"检测到SSH URL，跳过ZIP下载，直接使用Git克隆")
-            await emit(f"🔑 检测到SSH认证，使用Git克隆...")
+            logger.info(f"detectedSSH URL, skipZIPDownload and use directlyGitclone")
+            await emit(f" detectedSSHauthenticate, useGitclone...")
 
         if owner and repo and not is_ssh_url:
             import httpx
@@ -2422,20 +2423,20 @@ async def _get_project_root(
             for branch in branches_to_try:
                 check_cancelled()
 
-                # 清理目录
+                # Clean directory
                 if os.path.exists(base_path) and os.listdir(base_path):
                     shutil.rmtree(base_path)
                 os.makedirs(base_path, exist_ok=True)
 
-                # 构建 ZIP 下载 URL
+                # build ZIP Download URL
                 if repo_type == "github" or "github.com" in repo_url:
-                    # GitHub ZIP 下载 URL
+                    # GitHub ZIP Download URL
                     zip_url = f"https://github.com/{owner}/{repo}/archive/refs/heads/{branch}.zip"
                     headers = {}
                     if github_token:
                         headers["Authorization"] = f"token {github_token}"
                 elif repo_type == "gitlab" or "gitlab" in repo_url:
-                    # GitLab ZIP 下载 URL（需要对 owner/repo 进行 URL 编码）
+                    # GitLab ZIP Download URL(need to owner/repo carry out URL encoding)
                     import urllib.parse
                     project_path = urllib.parse.quote(f"{owner}/{repo}", safe='')
                     gitlab_host = parsed.netloc
@@ -2444,11 +2445,11 @@ async def _get_project_root(
                     if gitlab_token:
                         headers["PRIVATE-TOKEN"] = gitlab_token
                 else:
-                    # 其他平台，跳过 ZIP 下载
+                    # Other platforms, skip ZIP Download
                     break
 
-                logger.info(f"📦 尝试下载 ZIP 归档 (分支: {branch})...")
-                await emit(f"📦 尝试下载 ZIP 归档 (分支: {branch})")
+                logger.info(f" try download ZIP Archive (branch: {branch})...")
+                await emit(f" try download ZIP Archive (branch: {branch})")
 
                 try:
                     zip_temp_path = f"/tmp/repo_{task_id}_{branch}.zip"
@@ -2463,7 +2464,7 @@ async def _get_project_root(
                             else:
                                 return False, f"HTTP {resp.status_code}"
 
-                    # 使用取消检查循环
+                    # Use cancel check loop
                     download_task = asyncio.create_task(download_zip())
                     while not download_task.done():
                         check_cancelled()
@@ -2477,23 +2478,23 @@ async def _get_project_root(
                         success, error = download_task.result()
 
                     if success and os.path.exists(zip_temp_path):
-                        # 解压 ZIP
+                        # Unzip ZIP
                         check_cancelled()
                         with zipfile.ZipFile(zip_temp_path, 'r') as zip_ref:
-                            # 🔥 使用安全解压函数，防止 Zip Slip 攻击
+                            #  Use safe decompression functions to prevent Zip Slip attack
                             safe_extract_zip(zip_ref, base_path, task_id)
 
-                        # 清理临时文件
+                        # Clean temporary files
                         os.remove(zip_temp_path)
-                        logger.info(f"✅ ZIP 下载成功 (分支: {branch})")
-                        await emit(f"✅ 仓库获取成功 (ZIP下载, 分支: {branch})")
+                        logger.info(f" ZIP Download successful (branch: {branch})")
+                        await emit(f" Warehouse obtained successfully (ZIPDownload, branch: {branch})")
                         download_success = True
                         break
                     else:
-                        last_error = error or "下载失败"
-                        logger.warning(f"ZIP 下载失败 (分支 {branch}): {last_error}")
-                        await emit(f"⚠️ ZIP 下载失败，尝试其他分支...", "warning")
-                        # 清理临时文件
+                        last_error = error or "Download failed"
+                        logger.warning(f"ZIP Download failed (branch {branch}): {last_error}")
+                        await emit(f" ZIP Download failed, try other branches...", "warning")
+                        # Clean temporary files
                         if os.path.exists(zip_temp_path):
                             os.remove(zip_temp_path)
 
@@ -2502,19 +2503,19 @@ async def _get_project_root(
                     raise
                 except Exception as e:
                     last_error = str(e)
-                    logger.warning(f"ZIP 下载异常 (分支 {branch}): {e}")
-                    await emit(f"⚠️ ZIP 下载异常: {str(e)[:50]}...", "warning")
+                    logger.warning(f"ZIP Download exception (branch {branch}): {e}")
+                    await emit(f" ZIP Download exception: {str(e)[:50]}...", "warning")
 
-        # ============ 方案2: 回退到 git clone ============
+        # ============ Plan2: Fallback to git clone ============
         if not download_success:
             if is_ssh_url:
-                # SSH链接直接使用git clone，不是"失败"
-                pass  # 已在上面输出提示
+                # SSHUse the link directlygit clone, no"failed"
+                pass  # Already output the prompt above
             else:
-                await emit(f"🔄 ZIP 下载失败，回退到 Git 克隆...")
+                await emit(f" ZIP Download failed, fallback to Git clone...")
                 logger.info("ZIP download failed, falling back to git clone")
 
-            # 检查 git 是否可用
+            # Check git Is it available
             try:
                 git_check = subprocess.run(
                     ["git", "--version"],
@@ -2523,16 +2524,16 @@ async def _get_project_root(
                     timeout=10
                 )
                 if git_check.returncode != 0:
-                    await emit(f"❌ Git 未安装", "error")
-                    raise RuntimeError("Git 未安装，无法克隆仓库。")
+                    await emit(f" Git Not installed", "error")
+                    raise RuntimeError("Git Not installed, unable to clone the repository.")
             except FileNotFoundError:
-                await emit(f"❌ Git 未安装", "error")
-                raise RuntimeError("Git 未安装，无法克隆仓库。")
+                await emit(f" Git Not installed", "error")
+                raise RuntimeError("Git Not installed, unable to clone the repository.")
             except subprocess.TimeoutExpired:
-                await emit(f"❌ Git 检测超时", "error")
-                raise RuntimeError("Git 检测超时")
+                await emit(f" Git Detect timeout", "error")
+                raise RuntimeError("Git Detect timeout")
 
-            # 构建带认证的 URL
+            # Build with certification URL
             auth_url = repo_url
             if repo_type == "github" and github_token:
                 auth_url = urlunparse((
@@ -2543,7 +2544,7 @@ async def _get_project_root(
                     parsed.query,
                     parsed.fragment
                 ))
-                await emit(f"🔐 使用 GitHub Token 认证")
+                await emit(f" Use GitHub Token Certification")
             elif repo_type == "gitlab" and gitlab_token:
                 auth_url = urlunparse((
                     parsed.scheme,
@@ -2553,7 +2554,7 @@ async def _get_project_root(
                     parsed.query,
                     parsed.fragment
                 ))
-                await emit(f"🔐 使用 GitLab Token 认证")
+                await emit(f" Use GitLab Token Certification")
             elif repo_type == "gitea" and gitea_token:
                 auth_url = urlunparse((
                     parsed.scheme,
@@ -2563,9 +2564,9 @@ async def _get_project_root(
                     parsed.query,
                     parsed.fragment
                 ))
-                await emit(f"🔐 使用 Gitea Token 认证")
+                await emit(f" Use Gitea Token Certification")
             elif is_ssh_url and ssh_private_key:
-                await emit(f"🔐 使用 SSH Key 认证")
+                await emit(f" Use SSH Key Certification")
                 
             for branch in branches_to_try:
                 check_cancelled()
@@ -2574,11 +2575,11 @@ async def _get_project_root(
                     shutil.rmtree(base_path)
                     os.makedirs(base_path, exist_ok=True)
 
-                logger.info(f"🔄 尝试克隆分支: {branch}")
-                await emit(f"🔄 尝试克隆分支: {branch}")
+                logger.info(f" Try cloning the branch: {branch}")
+                await emit(f" Try cloning the branch: {branch}")
 
                 try:
-                    # SSH URL使用GitSSHOperations（支持SSH密钥认证）
+                    # SSH URLUseGitSSHOperations(SupportSSHKey authentication)
                     if is_ssh_url and ssh_private_key:
                         async def run_ssh_clone():
                             return await asyncio.to_thread(
@@ -2598,18 +2599,18 @@ async def _get_project_root(
                         if clone_task.done():
                             result = clone_task.result()
 
-                        # GitSSHOperations返回字典格式
+                        # GitSSHOperationsReturn dictionary format
                         if result.get('success'):
-                            logger.info(f"✅ Git 克隆成功 (SSH, 分支: {branch})")
-                            await emit(f"✅ 仓库获取成功 (SSH克隆, 分支: {branch})")
+                            logger.info(f" Git Cloning successful (SSH, branch: {branch})")
+                            await emit(f" Warehouse obtained successfully (SSHclone, branch: {branch})")
                             download_success = True
                             break
                         else:
-                            last_error = result.get('message', '未知错误')
-                            logger.warning(f"SSH克隆失败 (分支 {branch}): {last_error[:200]}")
-                            await emit(f"⚠️ 分支 {branch} SSH克隆失败...", "warning")
+                            last_error = result.get('message', 'unknown error')
+                            logger.warning(f"SSHCloning failed (branch {branch}): {last_error[:200]}")
+                            await emit(f" branch {branch} SSHCloning failed...", "warning")
                     else:
-                        # HTTPS URL使用标准git clone
+                        # HTTPS URLUse standardsgit clone
                         async def run_clone():
                             return await asyncio.to_thread(
                                 subprocess.run,
@@ -2632,33 +2633,33 @@ async def _get_project_root(
                             result = clone_task.result()
 
                         if result.returncode == 0:
-                            logger.info(f"✅ Git 克隆成功 (分支: {branch})")
-                            await emit(f"✅ 仓库获取成功 (Git克隆, 分支: {branch})")
+                            logger.info(f" Git Cloning successful (branch: {branch})")
+                            await emit(f" Warehouse obtained successfully (Gitclone, branch: {branch})")
                             download_success = True
                             break
                         else:
                             last_error = result.stderr
-                            logger.warning(f"克隆失败 (分支 {branch}): {last_error[:200]}")
-                            await emit(f"⚠️ 分支 {branch} 克隆失败...", "warning")
+                            logger.warning(f"Cloning failed (branch {branch}): {last_error[:200]}")
+                            await emit(f" branch {branch} Cloning failed...", "warning")
                 except subprocess.TimeoutExpired:
-                    last_error = f"克隆分支 {branch} 超时"
+                    last_error = f"clone branch {branch} timeout"
                     logger.warning(last_error)
-                    await emit(f"⚠️ 分支 {branch} 克隆超时...", "warning")
+                    await emit(f" branch {branch} Clone timeout...", "warning")
                 except asyncio.CancelledError:
                     logger.info(f"[Cancel] Git clone cancelled for task {task_id}")
                     raise
 
-            # 尝试默认分支
+            # Try the default branch
             if not download_success:
                 check_cancelled()
-                await emit(f"🔄 尝试使用仓库默认分支...")
+                await emit(f" Try using the default branch of the repository...")
 
                 if os.path.exists(base_path) and os.listdir(base_path):
                     shutil.rmtree(base_path)
                     os.makedirs(base_path, exist_ok=True)
 
                 try:
-                    # SSH URL使用GitSSHOperations（不指定分支）
+                    # SSH URLUseGitSSHOperations(no branch specified)
                     if is_ssh_url and ssh_private_key:
                         async def run_default_ssh_clone():
                             return await asyncio.to_thread(
@@ -2679,13 +2680,13 @@ async def _get_project_root(
                             result = clone_task.result()
 
                         if result.get('success'):
-                            logger.info(f"✅ Git 克隆成功 (SSH, 默认分支)")
-                            await emit(f"✅ 仓库获取成功 (SSH克隆, 默认分支)")
+                            logger.info(f" Git Cloning successful (SSH, Default branch)")
+                            await emit(f" Warehouse obtained successfully (SSHclone, Default branch)")
                             download_success = True
                         else:
-                            last_error = result.get('message', '未知错误')
+                            last_error = result.get('message', 'unknown error')
                     else:
-                        # HTTPS URL使用标准git clone
+                        # HTTPS URLUse standardsgit clone
                         async def run_default_clone():
                             return await asyncio.to_thread(
                                 subprocess.run,
@@ -2708,62 +2709,62 @@ async def _get_project_root(
                             result = clone_task.result()
 
                         if result.returncode == 0:
-                            logger.info(f"✅ Git 克隆成功 (默认分支)")
-                            await emit(f"✅ 仓库获取成功 (Git克隆, 默认分支)")
+                            logger.info(f" Git Cloning successful (Default branch)")
+                            await emit(f" Warehouse obtained successfully (Gitclone, Default branch)")
                             download_success = True
                         else:
                             last_error = result.stderr
                 except subprocess.TimeoutExpired:
-                    last_error = "克隆超时"
+                    last_error = "Clone timeout"
                 except asyncio.CancelledError:
                     logger.info(f"[Cancel] Git clone cancelled for task {task_id}")
                     raise
 
         if not download_success:
-            # 分析错误原因
-            error_msg = "克隆仓库失败"
+            # Analyze the cause of the error
+            error_msg = "Failed to clone repository"
             if "Authentication failed" in last_error or "401" in last_error:
-                error_msg = "认证失败，请检查 GitHub/GitLab Token 配置"
+                error_msg = "Authentication failed, please check GitHub/GitLab Token Configuration"
             elif "not found" in last_error.lower() or "404" in last_error:
-                error_msg = "仓库不存在或无访问权限"
+                error_msg = "The warehouse does not exist or has no access rights"
             elif "Could not resolve host" in last_error:
-                error_msg = "无法解析主机名，请检查网络连接"
+                error_msg = "Unable to resolve hostname, please check your network connection"
             elif "Permission denied" in last_error or "403" in last_error:
-                error_msg = "无访问权限，请检查仓库权限或 Token"
+                error_msg = "No access rights, please check the warehouse permissions or Token"
             else:
-                error_msg = f"克隆仓库失败: {last_error[:200]}"
+                error_msg = f"Failed to clone repository: {last_error[:200]}"
 
-            logger.error(f"❌ {error_msg}")
-            await emit(f"❌ {error_msg}", "error")
+            logger.error(f" {error_msg}")
+            await emit(f" {error_msg}", "error")
             raise RuntimeError(error_msg)
 
-    # 验证目录不为空
+    # Verify directory is not empty
     if not os.listdir(base_path):
-        await emit(f"❌ 项目目录为空", "error")
-        raise RuntimeError(f"项目目录为空，可能是克隆/解压失败: {base_path}")
+        await emit(f" Project directory is empty", "error")
+        raise RuntimeError(f"The project directory is empty, it may be a clone/Decompression failed: {base_path}")
 
-    # 🔥 智能检测：如果解压后只有一个子目录（常见于 ZIP 文件），
-    # 则使用那个子目录作为真正的项目根目录
-    # 例如：/tmp/deepaudit/UUID/PHP-Project/ -> 返回 /tmp/deepaudit/UUID/PHP-Project
+    #  Smart detection: If there is only one subdirectory after decompression (common in ZIP file),
+    # then use that subdirectory as the real project root directory
+    # For example:/tmp/deepaudit/UUID/PHP-Project/ -> Return /tmp/deepaudit/UUID/PHP-Project
     items = os.listdir(base_path)
-    # 过滤掉 macOS 产生的 __MACOSX 目录和隐藏文件
+    # filter out macOS produced __MACOSX Directories and hidden files
     real_items = [item for item in items if not item.startswith('__') and not item.startswith('.')]
     
     if len(real_items) == 1:
         single_item_path = os.path.join(base_path, real_items[0])
         if os.path.isdir(single_item_path):
-            logger.info(f"🔍 检测到单层嵌套目录，自动调整项目根目录: {base_path} -> {single_item_path}")
-            await emit(f"🔍 检测到嵌套目录，自动调整为: {real_items[0]}")
+            logger.info(f" Detect single-level nested directories and automatically adjust the project root directory: {base_path} -> {single_item_path}")
+            await emit(f" Nested directories are detected and automatically adjusted to: {real_items[0]}")
             base_path = single_item_path
 
-    await emit(f"📁 项目准备完成: {base_path}")
+    await emit(f" Project is ready: {base_path}")
     return base_path
 
 
 # ============ Agent Tree API ============
 
 class AgentTreeNodeResponse(BaseModel):
-    """Agent 树节点响应"""
+    """Agent tree node response"""
     id: str
     agent_id: str
     agent_name: str
@@ -2786,7 +2787,7 @@ class AgentTreeNodeResponse(BaseModel):
 
 
 class AgentTreeResponse(BaseModel):
-    """Agent 树响应"""
+    """Agent tree response"""
     task_id: str
     root_agent_id: Optional[str] = None
     total_agents: int = 0
@@ -2804,23 +2805,23 @@ async def get_agent_tree(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取任务的 Agent 树结构
+    Get the task Agent tree structure
     
-    返回动态 Agent 树的完整结构，包括：
-    - 所有 Agent 节点
-    - 父子关系
-    - 执行状态
-    - 发现统计
+    Return to news Agent The complete structure of the tree, including:
+    - all Agent node
+    - father-son relationship
+    - Execution status
+    - Discover statistics
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
-    # 尝试从内存中获取 Agent 树（运行中的任务）
+    # Try to get from memory Agent Tree (running tasks)
     runner = _running_tasks.get(task_id)
     logger.debug(f"[AgentTree API] task_id={task_id}, runner exists={runner is not None}")
     
@@ -2830,15 +2831,15 @@ async def get_agent_tree(
         tree = agent_registry.get_agent_tree()
         stats = agent_registry.get_statistics()
         logger.debug(f"[AgentTree API] tree nodes={len(tree.get('nodes', {}))}, root={tree.get('root_agent_id')}")
-        logger.debug(f"[AgentTree API] 节点详情: {list(tree.get('nodes', {}).keys())}")
+        logger.debug(f"[AgentTree API] Node details: {list(tree.get('nodes', {}).keys())}")
         
-        # 🔥 获取 root agent ID，用于判断是否是 Orchestrator
+        #  get root agent ID, used to determine whether it is Orchestrator
         root_agent_id = tree.get("root_agent_id")
         
-        # 构建节点列表
+        # Build node list
         nodes = []
         for agent_id, node_data in tree.get("nodes", {}).items():
-            # 🔥 从 Agent 实例获取实时统计数据
+            #  from Agent Instance to get real-time statistics
             iterations = 0
             tool_calls = 0
             tokens_used = 0
@@ -2851,12 +2852,12 @@ async def get_agent_tree(
                 tool_calls = agent_stats.get("tool_calls", 0)
                 tokens_used = agent_stats.get("tokens_used", 0)
             
-            # 🔥 FIX: 对于 Orchestrator (root agent)，使用 task 的 findings_count
-            # 这确保了正确显示聚合的 findings 总数
+            #  FIX: for Orchestrator (root agent), use task of findings_count
+            # Build execution commands based on language findings total
             if agent_id == root_agent_id:
                 findings_count = task.findings_count or 0
             else:
-                # 从结果中获取发现数量（对于子 agent）
+                # Get the number of discoveries from the results (for sub agent)
                 if node_data.get("result"):
                     result = node_data.get("result", {})
                     findings_count = len(result.get("findings", []))
@@ -2877,7 +2878,7 @@ async def get_agent_tree(
                 children=[],
             ))
         
-        # 🔥 使用 task.findings_count 作为 total_findings，确保一致性
+        #  Use task.findings_count as total_findings, to ensure consistency
         return AgentTreeResponse(
             task_id=task_id,
             root_agent_id=root_agent_id,
@@ -2889,7 +2890,7 @@ async def get_agent_tree(
             nodes=nodes,
         )
     
-    # 从数据库获取（已完成的任务）
+    # Get from database (completed tasks)
     from app.models.agent_task import AgentTreeNode
     
     result = await db.execute(
@@ -2905,7 +2906,7 @@ async def get_agent_tree(
             nodes=[],
         )
     
-    # 构建响应
+    # Build response
     nodes = []
     root_id = None
     running = 0
@@ -2923,8 +2924,8 @@ async def get_agent_tree(
         elif node.status == "failed":
             failed += 1
         
-        # 🔥 FIX: 对于 Orchestrator (root agent)，使用 task 的 findings_count
-        # 这确保了正确显示聚合的 findings 总数
+        #  FIX: for Orchestrator (root agent), use task of findings_count
+        # Build execution commands based on language findings total
         if node.parent_agent_id is None:
             # Root agent uses task's total findings
             node_findings_count = task.findings_count or 0
@@ -2950,7 +2951,7 @@ async def get_agent_tree(
             children=[],
         ))
     
-    # 🔥 使用 task.findings_count 作为 total_findings，确保一致性
+    #  Use task.findings_count as total_findings, to ensure consistency
     return AgentTreeResponse(
         task_id=task_id,
         root_agent_id=root_id,
@@ -2966,7 +2967,7 @@ async def get_agent_tree(
 # ============ Checkpoint API ============
 
 class CheckpointResponse(BaseModel):
-    """检查点响应"""
+    """checkpoint response"""
     id: str
     agent_id: str
     agent_name: str
@@ -2993,20 +2994,20 @@ async def list_checkpoints(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取任务的检查点列表
+    Get a list of checkpoints for a task
     
-    用于：
-    - 查看执行历史
-    - 状态恢复
-    - 调试分析
+    Used for:
+    - View execution history
+    - status recovery
+    - Debugging analysis
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
     from app.models.agent_task import AgentCheckpoint
     
@@ -3047,25 +3048,25 @@ async def get_checkpoint_detail(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取检查点详情
+    Get checkpoint details
     
-    返回完整的 Agent 状态数据
+    return complete Agent status data
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
     from app.models.agent_task import AgentCheckpoint
     
     checkpoint = await db.get(AgentCheckpoint, checkpoint_id)
     if not checkpoint or checkpoint.task_id != task_id:
-        raise HTTPException(status_code=404, detail="检查点不存在")
+        raise HTTPException(status_code=404, detail="Checkpoint does not exist")
     
-    # 解析状态数据
+    # Parse status data
     state_data = {}
     if checkpoint.state_data:
         try:
@@ -3103,19 +3104,19 @@ async def generate_audit_report(
 ):
     current_user = deps.get_current_user()
     """
-    生成审计报告
+    Generate audit report
     
-    支持 Markdown 和 JSON 格式
+    support Markdown and JSON Try a smaller scope of operations
     """
     task = await db.get(AgentTask, task_id)
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
     project = await db.get(Project, task.project_id)
     if not project or project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权访问此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to access this task")
     
-    # 获取此任务的所有发现
+    # Get all findings for this task
     findings = await db.execute(
         select(AgentFinding)
         .where(AgentFinding.task_id == task_id)
@@ -3132,7 +3133,7 @@ async def generate_audit_report(
     )
     findings = findings.scalars().all()
     
-    # 🔥 Helper function to normalize severity for comparison (case-insensitive)
+    #  Helper function to normalize severity for comparison (case-insensitive)
     def normalize_severity(sev: str) -> str:
         return str(sev).lower().strip() if sev else ""
     
@@ -3211,93 +3212,93 @@ async def generate_audit_report(
     if task.completed_at and task.started_at:
         duration = (task.completed_at - task.started_at).total_seconds()
         if duration >= 3600:
-            duration_str = f"{duration / 3600:.1f} 小时"
+            duration_str = f"{duration / 3600:.1f} hours"
         elif duration >= 60:
-            duration_str = f"{duration / 60:.1f} 分钟"
+            duration_str = f"{duration / 60:.1f} minutes"
         else:
-            duration_str = f"{int(duration)} 秒"
+            duration_str = f"{int(duration)} seconds"
 
     md_lines = []
 
     # Header
-    md_lines.append("# BlueWhale 安全审计报告")
+    md_lines.append("# BlueWhale Security audit report")
     md_lines.append("")
     md_lines.append("---")
     md_lines.append("")
 
     # Report Info
-    md_lines.append("## 报告信息")
+    md_lines.append("## Report information")
     md_lines.append("")
-    md_lines.append(f"| 属性 | 内容 |")
+    md_lines.append(f"| Properties | content |")
     md_lines.append(f"|----------|-------|")
-    md_lines.append(f"| **项目名称** | {project.name} |")
-    md_lines.append(f"| **任务 ID** | `{task.id[:8]}...` |")
-    md_lines.append(f"| **生成时间** | {timestamp} |")
-    md_lines.append(f"| **任务状态** | {task.status.upper()} |")
-    md_lines.append(f"| **耗时** | {duration_str} |")
+    md_lines.append(f"| **Project name** | {project.name} |")
+    md_lines.append(f"| **Task ID** | `{task.id[:8]}...` |")
+    md_lines.append(f"| **Generation time** | {timestamp} |")
+    md_lines.append(f"| **Task status** | {task.status.upper()} |")
+    md_lines.append(f"| **Time consuming** | {duration_str} |")
     md_lines.append("")
 
     # Executive Summary
-    md_lines.append("## 执行摘要")
+    md_lines.append("## executive summary")
     md_lines.append("")
 
     score = task.security_score
     if score is not None:
         if score >= 80:
-            score_assessment = "良好 - 建议进行少量优化"
-            score_icon = "通过"
+            score_assessment = "good - A small amount of optimization is recommended"
+            score_icon = "Pass"
         elif score >= 60:
-            score_assessment = "中等 - 存在若干问题需要关注"
-            score_icon = "警告"
+            score_assessment = "medium - There are several issues that require attention"
+            score_icon = "warning"
         else:
-            score_assessment = "严重 - 需要立即进行修复"
-            score_icon = "未通过"
-        md_lines.append(f"**安全评分: {int(score)}/100** [{score_icon}]")
+            score_assessment = "serious - Needs immediate repair"
+            score_icon = "failed"
+        md_lines.append(f"**safety score: {int(score)}/100** [{score_icon}]")
         md_lines.append(f"*{score_assessment}*")
     else:
-        md_lines.append("**安全评分:** 未计算")
+        md_lines.append("**safety score:** Not calculated")
     md_lines.append("")
 
     # Findings Summary
-    md_lines.append("### 漏洞发现概览")
+    md_lines.append("### Vulnerability discovery overview")
     md_lines.append("")
-    md_lines.append(f"| 严重程度 | 数量 | 已验证 |")
+    md_lines.append(f"| Severity | Quantity | Verified |")
     md_lines.append(f"|----------|-------|----------|")
     if critical > 0:
-        md_lines.append(f"| **严重 (CRITICAL)** | {critical} | {sum(1 for f in findings if normalize_severity(f.severity) == 'critical' and f.is_verified)} |")
+        md_lines.append(f"| **serious (CRITICAL)** | {critical} | {sum(1 for f in findings if normalize_severity(f.severity) == 'critical' and f.is_verified)} |")
     if high > 0:
-        md_lines.append(f"| **高危 (HIGH)** | {high} | {sum(1 for f in findings if normalize_severity(f.severity) == 'high' and f.is_verified)} |")
+        md_lines.append(f"| **high risk (HIGH)** | {high} | {sum(1 for f in findings if normalize_severity(f.severity) == 'high' and f.is_verified)} |")
     if medium > 0:
-        md_lines.append(f"| **中危 (MEDIUM)** | {medium} | {sum(1 for f in findings if normalize_severity(f.severity) == 'medium' and f.is_verified)} |")
+        md_lines.append(f"| **medium risk (MEDIUM)** | {medium} | {sum(1 for f in findings if normalize_severity(f.severity) == 'medium' and f.is_verified)} |")
     if low > 0:
-        md_lines.append(f"| **低危 (LOW)** | {low} | {sum(1 for f in findings if normalize_severity(f.severity) == 'low' and f.is_verified)} |")
-    md_lines.append(f"| **总计** | {total} | {verified} |")
+        md_lines.append(f"| **low risk (LOW)** | {low} | {sum(1 for f in findings if normalize_severity(f.severity) == 'low' and f.is_verified)} |")
+    md_lines.append(f"| **total** | {total} | {verified} |")
     md_lines.append("")
 
     # Audit Metrics
-    md_lines.append("### 审计指标")
+    md_lines.append("### Audit indicators")
     md_lines.append("")
-    md_lines.append(f"- **分析文件数:** {task.analyzed_files} / {task.total_files}")
-    md_lines.append(f"- **Agent 迭代次数:** {task.total_iterations}")
-    md_lines.append(f"- **工具调用次数:** {task.tool_calls_count}")
-    md_lines.append(f"- **Token 消耗:** {task.tokens_used:,}")
+    md_lines.append(f"- **Number of files analyzed:** {task.analyzed_files} / {task.total_files}")
+    md_lines.append(f"- **Agent Number of iterations:** {task.total_iterations}")
+    md_lines.append(f"- **Number of tool calls:** {task.tool_calls_count}")
+    md_lines.append(f"- **Token consume:** {task.tokens_used:,}")
     if with_poc > 0:
-        md_lines.append(f"- **生成的 PoC:** {with_poc}")
+        md_lines.append(f"- **generated PoC:** {with_poc}")
     md_lines.append("")
 
     # Detailed Findings
     if not findings:
-        md_lines.append("## 漏洞详情")
+        md_lines.append("## Vulnerability details")
         md_lines.append("")
-        md_lines.append("*本次审计未发现安全漏洞。*")
+        md_lines.append("*No security vulnerabilities were identified during this audit.*")
         md_lines.append("")
     else:
         # Group findings by severity
         severity_map = {
-            'critical': '严重 (Critical)',
-            'high': '高危 (High)',
-            'medium': '中危 (Medium)',
-            'low': '低危 (Low)'
+            'critical': 'serious (Critical)',
+            'high': 'high risk (High)',
+            'medium': 'medium risk (Medium)',
+            'low': 'low risk (Low)'
         }
         
         for severity_level, severity_name in severity_map.items():
@@ -3305,16 +3306,16 @@ async def generate_audit_report(
             if not severity_findings:
                 continue
 
-            md_lines.append(f"## {severity_name} 漏洞")
+            md_lines.append(f"## {severity_name} loopholes")
             md_lines.append("")
 
             for i, f in enumerate(severity_findings, 1):
-                verified_badge = "[已验证]" if f.is_verified else "[未验证]"
-                poc_badge = " [含 PoC]" if f.has_poc else ""
+                verified_badge = "[Verified]" if f.is_verified else "[Not verified]"
+                poc_badge = " [Contains PoC]" if f.has_poc else ""
 
                 md_lines.append(f"### {severity_level.upper()}-{i}: {f.title}")
                 md_lines.append("")
-                md_lines.append(f"**{verified_badge}**{poc_badge} | 类型: `{f.vulnerability_type}`")
+                md_lines.append(f"**{verified_badge}**{poc_badge} | Type: `{f.vulnerability_type}`")
                 md_lines.append("")
 
                 if f.file_path:
@@ -3324,22 +3325,22 @@ async def generate_audit_report(
                         if f.line_end and f.line_end != f.line_start:
                             location += f"-{f.line_end}"
                     location += "`"
-                    md_lines.append(f"**位置:** {location}")
+                    md_lines.append(f"**location:** {location}")
                     md_lines.append("")
 
                 if f.ai_confidence:
-                    md_lines.append(f"**AI 置信度:** {int(f.ai_confidence * 100)}%")
+                    md_lines.append(f"**AI Confidence:** {int(f.ai_confidence * 100)}%")
                     md_lines.append("")
 
                 if f.description:
-                    md_lines.append("**漏洞描述:**")
+                    md_lines.append("**Vulnerability description:**")
                     md_lines.append("")
                     md_lines.append(f.description)
                     md_lines.append("")
 
                 if f.code_snippet:
-                    # 🔥 v2.1: 增强语言检测，避免默认 python 标记错误
-                    lang = "text"  # 默认使用 text 而非 python
+                    #  v2.1: Enhance language detection to avoid default python Flag error
+                    lang = "text"  # Used by default text rather than python
                     if f.file_path:
                         ext = f.file_path.split('.')[-1].lower()
                         lang_map = {
@@ -3387,7 +3388,7 @@ async def generate_audit_report(
                             'groovy': 'groovy', 'gradle': 'groovy',
                         }
                         lang = lang_map.get(ext, 'text')
-                    md_lines.append("**漏洞代码:**")
+                    md_lines.append("**vulnerability code:**")
                     md_lines.append("")
                     md_lines.append(f"```{lang}")
                     md_lines.append(f.code_snippet.strip())
@@ -3395,22 +3396,22 @@ async def generate_audit_report(
                     md_lines.append("")
 
                 if f.suggestion:
-                    md_lines.append("**修复建议:**")
+                    md_lines.append("**Repair suggestions:**")
                     md_lines.append("")
                     md_lines.append(f.suggestion)
                     md_lines.append("")
 
                 if f.fix_code:
-                    md_lines.append("**参考修复代码:**")
+                    md_lines.append("**Reference repair code:**")
                     md_lines.append("")
                     md_lines.append(f"```{lang if f.file_path else 'text'}")
                     md_lines.append(f.fix_code.strip())
                     md_lines.append("```")
                     md_lines.append("")
 
-                # 🔥 添加 PoC 详情
+                #  add PoC Details
                 if f.has_poc:
-                    md_lines.append("**概念验证 (PoC):**")
+                    md_lines.append("**Proof of concept (PoC):**")
                     md_lines.append("")
 
                     if f.poc_description:
@@ -3418,14 +3419,14 @@ async def generate_audit_report(
                         md_lines.append("")
 
                     if f.poc_steps:
-                        md_lines.append("**复现步骤:**")
+                        md_lines.append("**Reproduction steps:**")
                         md_lines.append("")
                         for step_idx, step in enumerate(f.poc_steps, 1):
                             md_lines.append(f"{step_idx}. {step}")
                         md_lines.append("")
 
                     if f.poc_code:
-                        md_lines.append("**PoC 代码:**")
+                        md_lines.append("**PoC code:**")
                         md_lines.append("")
                         md_lines.append("```")
                         md_lines.append(f.poc_code.strip())
@@ -3437,29 +3438,29 @@ async def generate_audit_report(
 
     # Remediation Priority
     if critical > 0 or high > 0:
-        md_lines.append("## 修复优先级建议")
+        md_lines.append("## Fix priority recommendations")
         md_lines.append("")
-        md_lines.append("基于已发现的漏洞，我们建议按以下优先级进行修复：")
+        md_lines.append("Based on the discovered vulnerabilities, we recommend fixing them in the following priority:")
         md_lines.append("")
         priority_idx = 1
         if critical > 0:
-            md_lines.append(f"{priority_idx}. **立即修复:** 处理 {critical} 个严重漏洞 - 可能造成严重影响")
+            md_lines.append(f"{priority_idx}. **Fix now:** Process {critical} critical vulnerability - may cause serious impact")
             priority_idx += 1
         if high > 0:
-            md_lines.append(f"{priority_idx}. **高优先级:** 在 1 周内修复 {high} 个高危漏洞")
+            md_lines.append(f"{priority_idx}. **high priority:** in 1 Repair within a week {high} high risk vulnerability")
             priority_idx += 1
         if medium > 0:
-            md_lines.append(f"{priority_idx}. **中优先级:** 在 2-4 周内修复 {medium} 个中危漏洞")
+            md_lines.append(f"{priority_idx}. **Explicitly convey context and findings:** in 2-4 Repair within a week {medium} medium-risk vulnerability")
             priority_idx += 1
         if low > 0:
-            md_lines.append(f"{priority_idx}. **低优先级:** 在日常维护中处理 {low} 个低危漏洞")
+            md_lines.append(f"{priority_idx}. **low priority:** Handled in routine maintenance {low} low-severity vulnerability")
             priority_idx += 1
         md_lines.append("")
 
     # Footer
     md_lines.append("---")
     md_lines.append("")
-    md_lines.append("*本报告由 BlueWhale - AI 驱动的安全分析系统生成*")
+    md_lines.append("*This report is provided by BlueWhale - AI Driven safety analysis system generation*")
     md_lines.append("")
     content = "\n".join(md_lines)
     
