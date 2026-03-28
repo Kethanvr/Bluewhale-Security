@@ -36,8 +36,8 @@ class DatabaseExportResponse(BaseModel):
 @router.get("/export", response_model=DatabaseExportResponse)
 async def export_database(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     导出当前用户的所有数据
     包括：项目、任务、问题、即时分析、用户配置
@@ -202,8 +202,8 @@ class DatabaseImportRequest(BaseModel):
 async def import_database(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     从 JSON 文件导入数据
     注意：导入会合并数据，不会删除现有数据
@@ -373,8 +373,8 @@ async def import_database(
 @router.delete("/clear")
 async def clear_database(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     清空当前用户的所有数据
     注意：此操作不可恢复，请谨慎使用
@@ -487,8 +487,8 @@ class DatabaseStatsResponse(BaseModel):
 @router.get("/stats", response_model=DatabaseStatsResponse)
 async def get_database_stats(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取当前用户的数据库统计信息
     """
@@ -599,8 +599,8 @@ class DatabaseHealthResponse(BaseModel):
 @router.get("/health", response_model=DatabaseHealthResponse)
 async def check_database_health(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     检查数据库健康状态
     """
