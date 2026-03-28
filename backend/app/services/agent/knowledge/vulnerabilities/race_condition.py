@@ -1,5 +1,5 @@
 """
-竞态条件漏洞知识
+Race condition vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,28 +14,28 @@ RACE_CONDITION = KnowledgeDocument(
     cwe_ids=["CWE-362", "CWE-367"],
     owasp_ids=["A04:2021"],
     content="""
-竞态条件发生在多个操作之间存在时间窗口，攻击者可以利用这个窗口改变系统状态。
+Race conditions occur when there is a time window between multiple operations, and an attacker can use this window to change the state of the system.
 
-## 危险模式
+## danger mode
 
 ### TOCTOU (Time-of-Check to Time-of-Use)
 ```python
-# 危险 - 检查和使用之间有时间窗口
-if os.path.exists(filepath):  # 检查
-    # 攻击者可在此时替换文件
-    with open(filepath) as f:  # 使用
+# danger - There is a time window between inspection and use
+if os.path.exists(filepath):  # Check
+    # The attacker can replace the file at this point
+    with open(filepath) as f:  # Use
         data = f.read()
 
-# 危险 - 余额检查
-if user.balance >= amount:  # 检查
-    # 并发请求可能同时通过检查
-    user.balance -= amount  # 使用
+# danger - Balance check
+if user.balance >= amount:  # Check
+    # Concurrent requests may pass the check at the same time
+    user.balance -= amount  # Use
     db.commit()
 ```
 
-### 双重支付/提现
+### double payment/Withdraw cash
 ```python
-# 危险 - 无锁的余额操作
+# danger - Lock-free balance operations
 @app.route('/withdraw', methods=['POST'])
 def withdraw():
     amount = request.json['amount']
@@ -45,42 +45,42 @@ def withdraw():
         return transfer_money(amount)
 ```
 
-### 文件操作竞态
+### File operation race condition
 ```python
-# 危险 - 临时文件
+# danger - temporary files
 import tempfile
 fd, path = tempfile.mkstemp()
-# 攻击者可能在此时访问或替换文件
+# An attacker could access or replace the file at this point
 os.chmod(path, 0o644)
 ```
 
-### 会话竞态
+### session race
 ```python
-# 危险 - 会话更新
+# danger - session update
 session['cart_total'] = calculate_total()
-# 并发请求可能覆盖
+# Concurrent requests may override
 apply_discount(session['cart_total'])
 ```
 
-## 检测要点
-1. 检查-使用模式（if exists then use）
-2. 余额/库存等数值操作
-3. 文件创建和权限设置
-4. 无锁的数据库操作
-5. 会话状态修改
+## Detection points
+1. Check-usage mode (if exists then use)
+2. balance/Numerical operations such as inventory
+3. File creation and permission settings
+4. Lock-free database operations
+5. Session state modification
 
-## 安全实践
-1. 使用数据库事务和锁
-2. 原子操作
-3. 使用文件锁
-4. 乐观锁/悲观锁
-5. 幂等性设计
+## safety practices
+1. Using database transactions and locks
+2. Atomic operations
+3. Use file lock
+4. optimistic locking/pessimistic lock
+5. Idempotent design
 
-## 修复示例
+## Fix example
 
-### 数据库锁
+### database lock
 ```python
-# 安全 - 使用SELECT FOR UPDATE
+# safe - UseSELECT FOR UPDATE
 from sqlalchemy import select
 
 @app.route('/withdraw', methods=['POST'])
@@ -88,7 +88,7 @@ def withdraw():
     amount = request.json['amount']
     
     with db.begin():
-        # 行级锁
+        # row level lock
         user = db.execute(
             select(User).where(User.id == current_user.id).with_for_update()
         ).scalar_one()
@@ -100,31 +100,31 @@ def withdraw():
             return "Insufficient balance", 400
 ```
 
-### 原子操作
+### Atomic operations
 ```python
-# 安全 - 原子更新
+# safe - Atomic updates
 from sqlalchemy import update
 
 result = db.execute(
     update(User)
     .where(User.id == user_id)
-    .where(User.balance >= amount)  # 条件更新
+    .where(User.balance >= amount)  # condition update
     .values(balance=User.balance - amount)
 )
 if result.rowcount == 0:
     return "Insufficient balance", 400
 ```
 
-### 文件锁
+### file lock
 ```python
-# 安全 - 使用文件锁
+# safe - Use file lock
 import fcntl
 
 with open(filepath, 'r+') as f:
     fcntl.flock(f.fileno(), fcntl.LOCK_EX)
     try:
         data = f.read()
-        # 处理数据
+        # Process data
         f.seek(0)
         f.write(new_data)
     finally:
