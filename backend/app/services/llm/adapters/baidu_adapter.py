@@ -1,5 +1,5 @@
 """
-百度文心一言适配器
+Baidu Wenxin Yiyan Adapter
 """
 
 import httpx
@@ -9,9 +9,9 @@ from ..types import LLMConfig, LLMRequest, LLMResponse, LLMError, LLMProvider, L
 
 
 class BaiduAdapter(BaseLLMAdapter):
-    """百度文心一言API适配器"""
+    """Baidu Wenxin YiyanAPIadapter"""
     
-    # 模型名称到API端点的映射
+    # model name toAPIendpoint mapping
     MODEL_ENDPOINTS = {
         "ERNIE-4.0": "completions_pro",
         "ERNIE-3.5-8K": "completions",
@@ -26,18 +26,18 @@ class BaiduAdapter(BaseLLMAdapter):
         self._base_url = config.base_url or "https://aip.baidubce.com"
     
     async def _get_access_token(self) -> str:
-        """获取百度API的access_token
+        """Get BaiduAPIofaccess_token
         
-        注意：百度API使用API Key和Secret Key来获取access_token
-        这里假设api_key格式为: "api_key:secret_key"
+        Note: BaiduAPIUseAPI KeyandSecret Keyto getaccess_token
+        It is assumed hereapi_keyThe format is: "api_key:secret_key"
         """
         if self._access_token:
             return self._access_token
         
-        # 解析API Key和Secret Key
+        # parseAPI KeyandSecret Key
         if ":" not in self.config.api_key:
             raise LLMError(
-                "百度API需要同时提供API Key和Secret Key，格式：api_key:secret_key",
+                "BaiduAPINeed to be provided at the same timeAPI KeyandSecret Key, format:api_key:secret_key",
                 provider="baidu"
             )
         
@@ -54,7 +54,7 @@ class BaiduAdapter(BaseLLMAdapter):
             response = await client.post(url, params=params)
             if response.status_code != 200:
                 raise LLMError(
-                    f"获取百度access_token失败: {response.text}",
+                    f"Get Baiduaccess_tokenfailed: {response.text}",
                     provider="baidu",
                     status_code=response.status_code
                 )
@@ -63,26 +63,26 @@ class BaiduAdapter(BaseLLMAdapter):
             self._access_token = data.get("access_token")
             if not self._access_token:
                 raise LLMError(
-                    f"百度API返回的access_token为空: {response.text}",
+                    f"BaiduAPIreturnedaccess_tokenis empty: {response.text}",
                     provider="baidu"
                 )
             
             return self._access_token
     
     async def complete(self, request: LLMRequest) -> LLMResponse:
-        """执行实际的API调用"""
+        """perform actualAPIcall"""
         try:
             await self.validate_config()
             return await self.retry(lambda: self._send_request(request))
         except Exception as error:
             api_response = getattr(error, 'api_response', None)
-            self.handle_error(error, "百度文心一言 API调用失败", api_response=api_response)
+            self.handle_error(error, "Baidu Wenxin Yiyan APIcall failed", api_response=api_response)
     
     async def _send_request(self, request: LLMRequest) -> LLMResponse:
-        """发送请求"""
+        """Send request"""
         access_token = await self._get_access_token()
         
-        # 获取模型对应的API端点
+        # Get the corresponding modelAPIendpoint
         model = self.config.model or "ERNIE-3.5-8K"
         endpoint = self.MODEL_ENDPOINTS.get(model, "completions")
         
@@ -116,10 +116,10 @@ class BaiduAdapter(BaseLLMAdapter):
         data = response.json()
 
         if "error_code" in data:
-            error_msg = data.get('error_msg', '未知错误')
+            error_msg = data.get('error_msg', 'unknown error')
             error_code = data.get('error_code', '')
             api_response = f"[{error_code}] {error_msg}"
-            err = LLMError(f"百度API错误: {error_msg}", self.config.provider, api_response=api_response)
+            err = LLMError(f"BaiduAPIError: {error_msg}", self.config.provider, api_response=api_response)
             raise err
         
         usage = None
@@ -138,15 +138,15 @@ class BaiduAdapter(BaseLLMAdapter):
         )
     
     async def validate_config(self) -> bool:
-        """验证配置是否有效"""
+        """Verify that the configuration is valid"""
         if not self.config.api_key:
             raise LLMError(
-                "API Key未配置",
+                "API KeyNot configured",
                 provider=LLMProvider.BAIDU
             )
         if ":" not in self.config.api_key:
             raise LLMError(
-                "百度API需要同时提供API Key和Secret Key，格式：api_key:secret_key",
+                "BaiduAPINeed to be provided at the same timeAPI KeyandSecret Key, format:api_key:secret_key",
                 provider=LLMProvider.BAIDU
             )
         return True
