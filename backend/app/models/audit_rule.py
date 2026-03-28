@@ -1,5 +1,5 @@
 """
-审计规则模型 - 存储自定义审计规范
+Audit rule model - Store custom audit specifications
 """
 
 import uuid
@@ -10,32 +10,32 @@ from app.db.base import Base
 
 
 class AuditRuleSet(Base):
-    """审计规则集表"""
+    """Audit ruleset table"""
     __tablename__ = "audit_rule_sets"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    name = Column(String(100), nullable=False)  # 规则集名称
-    description = Column(Text, nullable=True)  # 规则集描述
+    name = Column(String(100), nullable=False)  # Rule set name
+    description = Column(Text, nullable=True)  # Rule set description
     
-    # 适用语言: all, python, javascript, java, go, etc.
+    # Applicable languages: all, python, javascript, java, go, etc.
     language = Column(String(50), default="all")
     
-    # 规则集类型: security(安全), quality(质量), performance(性能), custom(自定义)
+    # Rule set type: security(Safety), quality(quality), performance(performance), custom(Customize)
     rule_type = Column(String(50), default="custom")
     
-    # 严重程度权重配置（JSON格式）
+    # Severity weight configuration (JSONFormat)
     # {"critical": 10, "high": 5, "medium": 2, "low": 1}
     severity_weights = Column(Text, default='{"critical": 10, "high": 5, "medium": 2, "low": 1}')
     
-    # 状态标记
-    is_default = Column(Boolean, default=False)  # 是否默认规则集
-    is_system = Column(Boolean, default=False)  # 是否系统内置
-    is_active = Column(Boolean, default=True)  # 是否启用
+    # status flag
+    is_default = Column(Boolean, default=False)  # Whether to set the default ruleset
+    is_system = Column(Boolean, default=False)  # Whether the system has built-in
+    is_active = Column(Boolean, default=True)  # Whether to enable
     
-    # 排序权重
+    # Sorting weight
     sort_order = Column(Integer, default=0)
     
-    # 创建者
+    # Creator
     created_by = Column(String, ForeignKey("users.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -47,40 +47,40 @@ class AuditRuleSet(Base):
 
 
 class AuditRule(Base):
-    """审计规则表"""
+    """Audit rules table"""
     __tablename__ = "audit_rules"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     rule_set_id = Column(String, ForeignKey("audit_rule_sets.id"), nullable=False)
     
-    # 规则标识（唯一标识符，如 SEC001, PERF002）
+    # Rule ID (unique identifier, such as SEC001, PERF002
     rule_code = Column(String(50), nullable=False)
     
-    # 规则名称
+    # Rule name
     name = Column(String(200), nullable=False)
     
-    # 规则描述
+    # Rule description
     description = Column(Text, nullable=True)
     
-    # 规则类别: security, bug, performance, style, maintainability
+    # Rule Category: security, bug, performance, style, maintainability
     category = Column(String(50), nullable=False)
     
-    # 默认严重程度: critical, high, medium, low
+    # Default severity: critical, high, medium, low
     severity = Column(String(20), default="medium")
     
-    # 自定义检测提示词（可选，用于增强LLM检测）
+    # Custom detection prompt words (optional, used to enhanceLLMdetection)
     custom_prompt = Column(Text, nullable=True)
     
-    # 修复建议模板
+    # Repair suggestion template
     fix_suggestion = Column(Text, nullable=True)
     
-    # 参考链接（如CWE、OWASP链接）
+    # Reference links (e.g.CWEOWASPLink)
     reference_url = Column(String(500), nullable=True)
     
-    # 是否启用
+    # Whether to enable
     enabled = Column(Boolean, default=True)
     
-    # 排序权重
+    # Sorting weight
     sort_order = Column(Integer, default=0)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
