@@ -1,5 +1,5 @@
 """
-Express.js 框架安全知识
+Express.js Correct verification
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -11,22 +11,22 @@ EXPRESS_SECURITY = KnowledgeDocument(
     category=KnowledgeCategory.FRAMEWORK,
     tags=["express", "nodejs", "javascript", "api"],
     content="""
-Express.js 是Node.js最流行的Web框架，需要注意多种安全问题。
+Express.js YesNode.jsmost popularWebFramework, there are various security issues that need to be paid attention to.
 
-## 常见漏洞模式
+## Common vulnerability patterns
 
-### NoSQL注入
+### NoSQLInject
 ```javascript
-// 危险 - MongoDB查询注入
+// danger - MongoDBquery injection
 app.post('/login', async (req, res) => {
     const user = await User.findOne({
         username: req.body.username,
         password: req.body.password
     });
-    // 攻击: {"username": {"$ne": ""}, "password": {"$ne": ""}}
+    // attack: {"username": {"$ne": ""}, "password": {"$ne": ""}}
 });
 
-// 安全 - 类型验证
+// safe - Type verification
 app.post('/login', async (req, res) => {
     const { username, password } = req.body;
     if (typeof username !== 'string' || typeof password !== 'string') {
@@ -36,16 +36,16 @@ app.post('/login', async (req, res) => {
 });
 ```
 
-### 原型污染
+### Prototype contamination
 ```javascript
-// 危险 - 合并用户输入
+// danger - Merge user input
 const merge = require('lodash.merge');
 app.post('/config', (req, res) => {
     merge(config, req.body);
-    // 攻击: {"__proto__": {"isAdmin": true}}
+    // attack: {"__proto__": {"isAdmin": true}}
 });
 
-// 安全 - 使用Object.assign或白名单
+// safe - UseObject.assignor whitelist
 app.post('/config', (req, res) => {
     const allowed = ['theme', 'language'];
     allowed.forEach(key => {
@@ -54,9 +54,9 @@ app.post('/config', (req, res) => {
 });
 ```
 
-### 命令注入
+### command injection
 ```javascript
-// 危险
+// danger
 const { exec } = require('child_process');
 app.get('/ping', (req, res) => {
     exec(`ping ${req.query.host}`, (err, stdout) => {
@@ -64,7 +64,7 @@ app.get('/ping', (req, res) => {
     });
 });
 
-// 安全 - 使用execFile和参数数组
+// safe - UseexecFileand parameter array
 const { execFile } = require('child_process');
 app.get('/ping', (req, res) => {
     execFile('ping', ['-c', '4', req.query.host], (err, stdout) => {
@@ -75,26 +75,26 @@ app.get('/ping', (req, res) => {
 
 ### XSS
 ```javascript
-// 危险 - 直接输出用户输入
+// danger - Directly output user input
 app.get('/search', (req, res) => {
     res.send(`<h1>Results for: ${req.query.q}</h1>`);
 });
 
-// 安全 - 使用模板引擎或转义
+// safe - Use a template engine or escape
 const escape = require('escape-html');
 app.get('/search', (req, res) => {
     res.send(`<h1>Results for: ${escape(req.query.q)}</h1>`);
 });
 ```
 
-### 路径遍历
+### path traversal
 ```javascript
-// 危险
+// danger
 app.get('/files/:name', (req, res) => {
     res.sendFile(`/uploads/${req.params.name}`);
 });
 
-// 安全 - 验证路径
+// safe - Verify path
 const path = require('path');
 app.get('/files/:name', (req, res) => {
     const safePath = path.join('/uploads', req.params.name);
@@ -105,25 +105,25 @@ app.get('/files/:name', (req, res) => {
 });
 ```
 
-### 不安全的依赖
+### unsafe dependencies
 ```javascript
-// 危险 - 使用有漏洞的包
+// danger - Using vulnerable packages
 const serialize = require('node-serialize');
 const obj = serialize.unserialize(userInput);  // RCE!
 
-// 安全 - 使用JSON
+// safe - UseJSON
 const obj = JSON.parse(userInput);
 ```
 
-## 安全中间件
+## security middleware
 ```javascript
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
-// 安全头
+// safety head
 app.use(helmet());
 
-// 速率限制
+// rate limit
 app.use(rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 100
@@ -137,12 +137,12 @@ app.use(cors({
 }));
 ```
 
-## 安全检查清单
-1. 使用helmet设置安全头
-2. 实现速率限制
-3. 验证所有用户输入类型
-4. 使用参数化查询
-5. 定期更新依赖 (npm audit)
-6. 不要在错误中暴露堆栈信息
+## Safety Checklist
+1. UsehelmetSet security header
+2. Implement rate limiting
+3. Validate all user input types
+4. Use parameterized queries
+5. Update dependencies regularly (npm audit)
+6. Don't expose stack information in errors
 """,
 )
