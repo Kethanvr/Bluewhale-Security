@@ -1,11 +1,11 @@
 """
-代码索引器
-将代码分块并索引到向量数据库
+code indexer
+Chunk and index code into vector database
 
-🔥 v2.0 改进：
-- 支持嵌入模型变更检测和自动重建
-- 支持增量索引更新（基于文件 hash）
-- 支持索引版本控制和状态查询
+ v2.0 Improvements:
+- Supports embedded model change detection and automatic reconstruction
+- Supports incremental index updates (file-based hash)
+- Support index version control and status query
 """
 
 import os
@@ -24,11 +24,11 @@ from .embeddings import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
-# 索引版本号（当索引格式变化时递增）
+# Index version number (incremented when index format changes)
 INDEX_VERSION = "2.0"
 
 
-# 支持的文本文件扩展名
+# Supported text file extensions
 TEXT_EXTENSIONS = {
     ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".go", ".rs",
     ".cpp", ".c", ".h", ".cc", ".hh", ".cs", ".php", ".rb",
@@ -36,7 +36,7 @@ TEXT_EXTENSIONS = {
     ".xml", ".html", ".css", ".vue", ".svelte", ".md",
 }
 
-# 排除的目录
+# Excluded directories
 EXCLUDE_DIRS = {
     "node_modules", "vendor", "dist", "build", ".git",
     "__pycache__", ".pytest_cache", "coverage", ".nyc_output",
@@ -44,7 +44,7 @@ EXCLUDE_DIRS = {
     "__MACOSX", ".next", ".nuxt", "venv", "env", ".env",
 }
 
-# 排除的文件
+# Excluded files
 EXCLUDE_FILES = {
     ".DS_Store", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
     "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock",
@@ -52,15 +52,15 @@ EXCLUDE_FILES = {
 
 
 class IndexUpdateMode(Enum):
-    """索引更新模式"""
-    FULL = "full"           # 全量重建：删除旧索引，完全重新索引
-    INCREMENTAL = "incremental"  # 增量更新：只更新变化的文件
-    SMART = "smart"         # 智能模式：根据情况自动选择
+    """Index update mode"""
+    FULL = "full"           # Full rebuild: delete old index and completely reindex
+    INCREMENTAL = "incremental"  # Incremental update: update only changed files
+    SMART = "smart"         # Intelligent mode: automatically select according to the situation
 
 
 @dataclass
 class IndexStatus:
-    """索引状态信息"""
+    """Index status information"""
     collection_name: str
     exists: bool = False
     index_version: str = ""
@@ -91,20 +91,20 @@ class IndexStatus:
 
 @dataclass
 class IndexingProgress:
-    """索引进度"""
+    """Index progress"""
     total_files: int = 0
     processed_files: int = 0
     total_chunks: int = 0
     indexed_chunks: int = 0
     current_file: str = ""
     errors: List[str] = None
-    # 🔥 新增：增量更新统计
+    #  New: Incremental update statistics
     added_files: int = 0
     updated_files: int = 0
     deleted_files: int = 0
     skipped_files: int = 0
     update_mode: str = "full"
-    # 🔥 新增：状态消息（用于前端显示）
+    #  New: Status message (for front-end display)
     status_message: str = ""
 
     def __post_init__(self):
@@ -120,7 +120,7 @@ class IndexingProgress:
 
 @dataclass
 class IndexingResult:
-    """索引结果"""
+    """Index results"""
     success: bool
     total_files: int
     indexed_files: int
@@ -130,10 +130,10 @@ class IndexingResult:
 
 
 class VectorStore:
-    """向量存储抽象基类"""
+    """Vector storage abstract base class"""
 
     async def initialize(self):
-        """初始化存储"""
+        """Initialize storage"""
         pass
 
     async def add_documents(
@@ -143,7 +143,7 @@ class VectorStore:
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """添加文档"""
+        """Add document"""
         raise NotImplementedError
 
     async def upsert_documents(
@@ -153,15 +153,15 @@ class VectorStore:
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """更新或插入文档"""
+        """Update or insert document"""
         raise NotImplementedError
 
     async def delete_by_file_path(self, file_path: str) -> int:
-        """删除指定文件的所有文档，返回删除数量"""
+        """Delete all documents of the specified file and return the number of deletions"""
         raise NotImplementedError
 
     async def delete_by_ids(self, ids: List[str]) -> int:
-        """删除指定 ID 的文档"""
+        """delete specified ID Documentation"""
         raise NotImplementedError
 
     async def query(
@@ -170,38 +170,38 @@ class VectorStore:
         n_results: int = 10,
         where: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """查询"""
+        """Query"""
         raise NotImplementedError
 
     async def delete_collection(self):
-        """删除集合"""
+        """Delete collection"""
         raise NotImplementedError
 
     async def get_count(self) -> int:
-        """获取文档数量"""
+        """Get the number of documents"""
         raise NotImplementedError
 
     async def get_all_file_paths(self) -> Set[str]:
-        """获取所有已索引的文件路径"""
+        """Get all indexed file paths"""
         raise NotImplementedError
 
     async def get_file_hashes(self) -> Dict[str, str]:
-        """获取所有文件的 hash 映射 {file_path: hash}"""
+        """Get all files hash mapping {file_path: hash}"""
         raise NotImplementedError
 
     def get_collection_metadata(self) -> Dict[str, Any]:
-        """获取 collection 元数据"""
+        """get collection Metadata"""
         raise NotImplementedError
 
 
 class ChromaVectorStore(VectorStore):
     """
-    Chroma 向量存储
+    Chroma vector storage
 
-    🔥 v2.0 改进：
-    - 支持 embedding 配置变更检测
-    - 支持增量更新（upsert、delete）
-    - 支持文件级别的索引管理
+     v2.0 Improvements:
+    - support embedding Configuration change detection
+    - Support incremental updates (upsert,delete)
+    - Support file-level index management
     """
 
     def __init__(
@@ -219,10 +219,10 @@ class ChromaVectorStore(VectorStore):
 
     async def initialize(self, force_recreate: bool = False):
         """
-        初始化 Chroma
+        initialization Chroma
 
         Args:
-            force_recreate: 是否强制重建 collection
+            force_recreate: Whether to force rebuild collection
         """
         try:
             import chromadb
@@ -238,17 +238,17 @@ class ChromaVectorStore(VectorStore):
                     settings=Settings(anonymized_telemetry=False),
                 )
 
-            # 检查 collection 是否存在
+            # Check collection exists
             existing_collections = [c.name for c in self._client.list_collections()]
             collection_exists = self.collection_name in existing_collections
 
-            # 如果需要强制重建，先删除
+            # If you need to force rebuild, delete it first
             if force_recreate and collection_exists:
-                logger.info(f"🗑️ 强制重建: 删除旧 collection '{self.collection_name}'")
+                logger.info(f"understandable contextual format forced rebuild: delete old collection '{self.collection_name}'")
                 self._client.delete_collection(name=self.collection_name)
                 collection_exists = False
 
-            # 构建 collection 元数据
+            # build collection Metadata
             current_time = time.time()
             collection_metadata = {
                 "hnsw:space": "cosine",
@@ -263,12 +263,12 @@ class ChromaVectorStore(VectorStore):
                     collection_metadata["embedding_base_url"] = self.embedding_config.get("base_url")
 
             if collection_exists:
-                # 获取现有 collection
+                # Get existing collection
                 self._collection = self._client.get_collection(name=self.collection_name)
                 self._is_new_collection = False
-                logger.info(f"📂 获取现有 collection '{self.collection_name}'")
+                logger.info(f" Get existing collection '{self.collection_name}'")
             else:
-                # 创建新 collection
+                # create new collection
                 collection_metadata["created_at"] = current_time
                 collection_metadata["updated_at"] = current_time
                 self._collection = self._client.create_collection(
@@ -276,18 +276,18 @@ class ChromaVectorStore(VectorStore):
                     metadata=collection_metadata,
                 )
                 self._is_new_collection = True
-                logger.info(f"✨ 创建新 collection '{self.collection_name}'")
+                logger.info(f" create new collection '{self.collection_name}'")
 
         except ImportError:
             raise ImportError("chromadb is required. Install with: pip install chromadb")
 
     @property
     def is_new_collection(self) -> bool:
-        """是否是新创建的 collection"""
+        """Whether it is newly created collection"""
         return self._is_new_collection
 
     def get_embedding_config(self) -> Dict[str, Any]:
-        """获取 collection 的 embedding 配置"""
+        """get collection of embedding Configuration"""
         if not self._collection:
             return {}
 
@@ -300,13 +300,13 @@ class ChromaVectorStore(VectorStore):
         }
 
     def get_collection_metadata(self) -> Dict[str, Any]:
-        """获取 collection 完整元数据"""
+        """get collection Full metadata"""
         if not self._collection:
             return {}
         return dict(self._collection.metadata or {})
 
     def _clean_metadatas(self, metadatas: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """清理元数据，确保符合 Chroma 要求"""
+        """Clean metadata to ensure compliance Chroma request"""
         cleaned_metadatas = []
         for meta in metadatas:
             cleaned = {}
@@ -327,13 +327,13 @@ class ChromaVectorStore(VectorStore):
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """添加文档到 Chroma"""
+        """Add document to Chroma"""
         if not ids:
             return
 
         cleaned_metadatas = self._clean_metadatas(metadatas)
 
-        # 分批添加（Chroma 批次限制）
+        # Add in batches (Chroma batch limit)
         batch_size = 500
         for i in range(0, len(ids), batch_size):
             batch_ids = ids[i:i + batch_size]
@@ -356,13 +356,13 @@ class ChromaVectorStore(VectorStore):
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """更新或插入文档（用于增量更新）"""
+        """Update or insert documents (for incremental updates)"""
         if not ids:
             return
 
         cleaned_metadatas = self._clean_metadatas(metadatas)
 
-        # 分批 upsert
+        # in batches upsert
         batch_size = 500
         for i in range(0, len(ids), batch_size):
             batch_ids = ids[i:i + batch_size]
@@ -379,12 +379,12 @@ class ChromaVectorStore(VectorStore):
             )
 
     async def delete_by_file_path(self, file_path: str) -> int:
-        """删除指定文件的所有文档"""
+        """Delete all documents for the specified file"""
         if not self._collection:
             return 0
 
         try:
-            # 查询该文件的所有文档
+            # Query all documents of this file
             result = await asyncio.to_thread(
                 self._collection.get,
                 where={"file_path": file_path},
@@ -396,15 +396,15 @@ class ChromaVectorStore(VectorStore):
                     self._collection.delete,
                     ids=ids_to_delete,
                 )
-                logger.debug(f"删除文件 '{file_path}' 的 {len(ids_to_delete)} 个文档")
+                logger.debug(f"Delete files '{file_path}' of {len(ids_to_delete)} documents")
 
             return len(ids_to_delete)
         except Exception as e:
-            logger.warning(f"删除文件文档失败: {e}")
+            logger.warning(f"Failed to delete file document: {e}")
             return 0
 
     async def delete_by_ids(self, ids: List[str]) -> int:
-        """删除指定 ID 的文档"""
+        """delete specified ID Documentation"""
         if not self._collection or not ids:
             return 0
 
@@ -415,7 +415,7 @@ class ChromaVectorStore(VectorStore):
             )
             return len(ids)
         except Exception as e:
-            logger.warning(f"删除文档失败: {e}")
+            logger.warning(f"Failed to delete document: {e}")
             return 0
 
     async def query(
@@ -424,7 +424,7 @@ class ChromaVectorStore(VectorStore):
         n_results: int = 10,
         where: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """查询 Chroma"""
+        """Query Chroma"""
         result = await asyncio.to_thread(
             self._collection.query,
             query_embeddings=[query_embedding],
@@ -441,7 +441,7 @@ class ChromaVectorStore(VectorStore):
         }
 
     async def delete_collection(self):
-        """删除集合"""
+        """Delete collection"""
         if self._client and self._collection:
             await asyncio.to_thread(
                 self._client.delete_collection,
@@ -450,18 +450,18 @@ class ChromaVectorStore(VectorStore):
             self._collection = None
 
     async def get_count(self) -> int:
-        """获取文档数量"""
+        """Get the number of documents"""
         if self._collection:
             return await asyncio.to_thread(self._collection.count)
         return 0
 
     async def get_all_file_paths(self) -> Set[str]:
-        """获取所有已索引的文件路径"""
+        """Get all indexed file paths"""
         if not self._collection:
             return set()
 
         try:
-            # 获取所有文档的元数据
+            # Get metadata for all documents
             result = await asyncio.to_thread(
                 self._collection.get,
                 include=["metadatas"],
@@ -474,11 +474,11 @@ class ChromaVectorStore(VectorStore):
 
             return file_paths
         except Exception as e:
-            logger.warning(f"获取文件路径失败: {e}")
+            logger.warning(f"Failed to get file path: {e}")
             return set()
 
     async def get_file_hashes(self) -> Dict[str, str]:
-        """获取所有文件的 hash 映射 {file_path: file_hash}"""
+        """Get all files hash mapping {file_path: file_hash}"""
         if not self._collection:
             return {}
 
@@ -494,16 +494,16 @@ class ChromaVectorStore(VectorStore):
                     file_path = meta.get("file_path")
                     file_hash = meta.get("file_hash")
                     if file_path and file_hash:
-                        # 同一文件可能有多个 chunk，hash 应该相同
+                        # There may be multiple copies of the same file chunk,hash should be the same
                         file_hashes[file_path] = file_hash
 
             return file_hashes
         except Exception as e:
-            logger.warning(f"获取文件 hash 失败: {e}")
+            logger.warning(f"Get file hash failed: {e}")
             return {}
 
     async def update_collection_metadata(self, updates: Dict[str, Any]):
-        """更新 collection 元数据"""
+        """update collection Metadata"""
         if not self._collection:
             return
 
@@ -512,18 +512,18 @@ class ChromaVectorStore(VectorStore):
             current_metadata.update(updates)
             current_metadata["updated_at"] = time.time()
 
-            # Chroma 不支持直接更新元数据，需要通过修改 collection
-            # 这里我们使用 modify 方法
+            # Chroma Direct update of metadata is not supported and needs to be modified collection
+            # Here we use modify method
             await asyncio.to_thread(
                 self._collection.modify,
                 metadata=current_metadata,
             )
         except Exception as e:
-            logger.warning(f"更新 collection 元数据失败: {e}")
+            logger.warning(f"update collection Metadata failed: {e}")
 
 
 class InMemoryVectorStore(VectorStore):
-    """内存向量存储（用于测试或小项目）"""
+    """In-memory vector storage (for testing or small projects)"""
 
     def __init__(self, collection_name: str, embedding_config: Optional[Dict[str, Any]] = None):
         self.collection_name = collection_name
@@ -536,7 +536,7 @@ class InMemoryVectorStore(VectorStore):
         self._is_new_collection = True
 
     async def initialize(self, force_recreate: bool = False):
-        """初始化"""
+        """initialization"""
         if force_recreate:
             self._documents.clear()
             self._is_new_collection = True
@@ -559,7 +559,7 @@ class InMemoryVectorStore(VectorStore):
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """添加文档"""
+        """Add document"""
         for id_, emb, doc, meta in zip(ids, embeddings, documents, metadatas):
             self._documents[id_] = {
                 "embedding": emb,
@@ -575,11 +575,11 @@ class InMemoryVectorStore(VectorStore):
         documents: List[str],
         metadatas: List[Dict[str, Any]],
     ):
-        """更新或插入文档"""
+        """Update or insert document"""
         await self.add_documents(ids, embeddings, documents, metadatas)
 
     async def delete_by_file_path(self, file_path: str) -> int:
-        """删除指定文件的所有文档"""
+        """Delete all documents for the specified file"""
         ids_to_delete = [
             id_ for id_, data in self._documents.items()
             if data["metadata"].get("file_path") == file_path
@@ -589,7 +589,7 @@ class InMemoryVectorStore(VectorStore):
         return len(ids_to_delete)
 
     async def delete_by_ids(self, ids: List[str]) -> int:
-        """删除指定 ID 的文档"""
+        """delete specified ID Documentation"""
         count = 0
         for id_ in ids:
             if id_ in self._documents:
@@ -603,7 +603,7 @@ class InMemoryVectorStore(VectorStore):
         n_results: int = 10,
         where: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """查询（使用余弦相似度）"""
+        """Query (using cosine similarity)"""
         import math
 
         def cosine_similarity(a: List[float], b: List[float]) -> float:
@@ -616,7 +616,7 @@ class InMemoryVectorStore(VectorStore):
 
         results = []
         for id_, data in self._documents.items():
-            # 应用过滤条件
+            # Apply filters
             if where:
                 match = True
                 for k, v in where.items():
@@ -645,15 +645,15 @@ class InMemoryVectorStore(VectorStore):
         }
 
     async def delete_collection(self):
-        """删除集合"""
+        """Delete collection"""
         self._documents.clear()
 
     async def get_count(self) -> int:
-        """获取文档数量"""
+        """Get the number of documents"""
         return len(self._documents)
 
     async def get_all_file_paths(self) -> Set[str]:
-        """获取所有已索引的文件路径"""
+        """Get all indexed file paths"""
         return {
             data["metadata"].get("file_path")
             for data in self._documents.values()
@@ -661,7 +661,7 @@ class InMemoryVectorStore(VectorStore):
         }
 
     async def get_file_hashes(self) -> Dict[str, str]:
-        """获取所有文件的 hash 映射"""
+        """Get all files hash mapping"""
         file_hashes = {}
         for data in self._documents.values():
             file_path = data["metadata"].get("file_path")
@@ -671,20 +671,20 @@ class InMemoryVectorStore(VectorStore):
         return file_hashes
 
     async def update_collection_metadata(self, updates: Dict[str, Any]):
-        """更新 collection 元数据"""
+        """update collection Metadata"""
         self._metadata.update(updates)
         self._metadata["updated_at"] = time.time()
 
 
 class CodeIndexer:
     """
-    代码索引器
-    将代码文件分块、嵌入并索引到向量数据库
+    code indexer
+    Chunk, embed, and index code files into vector databases
 
-    🔥 v2.0 改进：
-    - 自动检测 embedding 模型变更并重建索引
-    - 支持增量索引更新（基于文件 hash）
-    - 支持索引状态查询
+     v2.0 Improvements:
+    - Automatic detection embedding Model changes and rebuilding indexes
+    - Supports incremental index updates (file-based hash)
+    - Support index status query
     """
 
     def __init__(
@@ -696,21 +696,21 @@ class CodeIndexer:
         persist_directory: Optional[str] = None,
     ):
         """
-        初始化索引器
+        Initialize indexer
 
         Args:
-            collection_name: 向量集合名称
-            embedding_service: 嵌入服务
-            vector_store: 向量存储
-            splitter: 代码分块器
-            persist_directory: 持久化目录
+            collection_name: Vector collection name
+            embedding_service: Embed services
+            vector_store: vector storage
+            splitter: code chunker
+            persist_directory: persistence directory
         """
         self.collection_name = collection_name
         self.embedding_service = embedding_service or EmbeddingService()
         self.splitter = splitter or CodeSplitter()
         self.persist_directory = persist_directory
 
-        # 从 embedding_service 获取配置
+        # from embedding_service Get configuration
         self.embedding_config = {
             "provider": getattr(self.embedding_service, 'provider', 'openai'),
             "model": getattr(self.embedding_service, 'model', 'text-embedding-3-small'),
@@ -718,7 +718,7 @@ class CodeIndexer:
             "base_url": getattr(self.embedding_service, 'base_url', None),
         }
 
-        # 创建向量存储
+        # Create vector storage
         if vector_store:
             self.vector_store = vector_store
         else:
@@ -742,43 +742,43 @@ class CodeIndexer:
     @staticmethod
     def _read_file_sync(file_path: str) -> str:
         """
-        同步读取文件内容（用于 asyncio.to_thread 包装）
+        Read file contents synchronously (for asyncio.to_thread packaging)
 
         Args:
-            file_path: 文件路径
+            file_path: file path
 
         Returns:
-            文件内容
+            File content
         """
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             return f.read()
 
     async def initialize(self, force_rebuild: bool = False) -> Tuple[bool, str]:
         """
-        初始化索引器，检测是否需要重建索引
+        Initialize the indexer and detect whether the index needs to be rebuilt
 
         Args:
-            force_rebuild: 是否强制重建
+            force_rebuild: Whether to force rebuild
 
         Returns:
-            (needs_rebuild, reason) - 是否需要重建及原因
+            (needs_rebuild, reason) - Whether reconstruction is needed and why
         """
         if self._initialized and not force_rebuild:
             return self._needs_rebuild, self._rebuild_reason
 
-        # 先初始化 vector_store（不强制重建，只是获取现有 collection）
+        # Initialize first vector_store(Does not force a rebuild, just gets the existing collection)
         await self.vector_store.initialize(force_recreate=False)
 
-        # 检查是否需要重建
+        # Check if rebuild is needed
         self._needs_rebuild, self._rebuild_reason = await self._check_rebuild_needed()
 
         if force_rebuild:
             self._needs_rebuild = True
-            self._rebuild_reason = "用户强制重建"
+            self._rebuild_reason = "User forced rebuild"
 
-        # 如果需要重建，重新初始化 vector_store（强制重建）
+        # If rebuilding is required, reinitialize vector_store(forced rebuild)
         if self._needs_rebuild:
-            logger.info(f"🔄 需要重建索引: {self._rebuild_reason}")
+            logger.info(f" Need to rebuild index: {self._rebuild_reason}")
             await self.vector_store.initialize(force_recreate=True)
 
         self._initialized = True
@@ -786,46 +786,46 @@ class CodeIndexer:
 
     async def _check_rebuild_needed(self) -> Tuple[bool, str]:
         """
-        检查是否需要重建索引
+        Check if the index needs to be rebuilt
 
         Returns:
             (needs_rebuild, reason)
         """
-        # 如果是新 collection，不需要重建（因为本来就是空的）
+        # if it is new collection, no need to rebuild (because it is originally empty)
         if hasattr(self.vector_store, 'is_new_collection') and self.vector_store.is_new_collection:
             return False, ""
 
-        # 获取现有 collection 的配置
+        # Get existing collection configuration
         stored_config = self.vector_store.get_embedding_config()
         stored_metadata = self.vector_store.get_collection_metadata()
 
-        # 检查索引版本
+        # Check index version
         stored_version = stored_metadata.get("index_version", "1.0")
         if stored_version != INDEX_VERSION:
-            return True, f"索引版本变更: {stored_version} -> {INDEX_VERSION}"
+            return True, f"Index version changes: {stored_version} -> {INDEX_VERSION}"
 
-        # 检查 embedding 提供商
+        # Check embedding provider
         stored_provider = stored_config.get("provider")
         current_provider = self.embedding_config.get("provider")
         if stored_provider and current_provider and stored_provider != current_provider:
-            return True, f"Embedding 提供商变更: {stored_provider} -> {current_provider}"
+            return True, f"Embedding Provider change: {stored_provider} -> {current_provider}"
 
-        # 检查 embedding 模型
+        # Check embedding model
         stored_model = stored_config.get("model")
         current_model = self.embedding_config.get("model")
         if stored_model and current_model and stored_model != current_model:
-            return True, f"Embedding 模型变更: {stored_model} -> {current_model}"
+            return True, f"Embedding Model changes: {stored_model} -> {current_model}"
 
-        # 检查维度
+        # Check dimensions
         stored_dimension = stored_config.get("dimension")
         current_dimension = self.embedding_config.get("dimension")
         if stored_dimension and current_dimension and stored_dimension != current_dimension:
-            return True, f"Embedding 维度变更: {stored_dimension} -> {current_dimension}"
+            return True, f"Embedding Dimension changes: {stored_dimension} -> {current_dimension}"
 
         return False, ""
 
     async def get_index_status(self) -> IndexStatus:
-        """获取索引状态"""
+        """Get index status"""
         await self.initialize()
 
         metadata = self.vector_store.get_collection_metadata()
@@ -858,45 +858,45 @@ class CodeIndexer:
         cancel_check: Optional[Callable[[], bool]] = None,
     ) -> AsyncGenerator[IndexingProgress, None]:
         """
-        智能索引目录
+        Smart index directory
 
         Args:
-            directory: 目录路径
-            exclude_patterns: 排除模式
-            include_patterns: 包含模式（🔥 用于限制只索引指定文件）
-            update_mode: 更新模式
-            progress_callback: 进度回调
-            embedding_progress_callback: 嵌入进度回调，接收 (processed, total) 参数
-            cancel_check: 取消检查函数，返回 True 表示应该取消
+            directory: directory path
+            exclude_patterns: exclude pattern
+            include_patterns: Contains patterns ( Used to limit indexing to only specified files)
+            update_mode: update mode
+            progress_callback: Progress callback
+            embedding_progress_callback: Embed progress callback, receive (processed, total) parameters
+            cancel_check: Cancel the check function and return True Indicates that it should be canceled
 
         Yields:
-            索引进度
+            Index progress
         """
-        # 初始化并检查是否需要重建
+        # Initialize and check if rebuilding is needed
         needs_rebuild, rebuild_reason = await self.initialize()
 
         progress = IndexingProgress()
         exclude_patterns = exclude_patterns or []
 
-        # 确定实际的更新模式
+        # Determine the actual update pattern
         if update_mode == IndexUpdateMode.SMART:
             if needs_rebuild:
                 actual_mode = IndexUpdateMode.FULL
-                logger.info(f"🔄 智能模式: 选择全量重建 (原因: {rebuild_reason})")
+                logger.info(f" Smart mode: Choose full rebuild (Reason: {rebuild_reason})")
             else:
                 actual_mode = IndexUpdateMode.INCREMENTAL
-                logger.info("📝 智能模式: 选择增量更新")
+                logger.info(" Smart mode: Select incremental updates")
         else:
             actual_mode = update_mode
 
         progress.update_mode = actual_mode.value
 
         if actual_mode == IndexUpdateMode.FULL:
-            # 全量重建
+            # Full reconstruction
             async for p in self._full_index(directory, exclude_patterns, include_patterns, progress, progress_callback, embedding_progress_callback, cancel_check):
                 yield p
         else:
-            # 增量更新
+            # incremental update
             async for p in self._incremental_index(directory, exclude_patterns, include_patterns, progress, progress_callback, embedding_progress_callback, cancel_check):
                 yield p
 
@@ -910,27 +910,27 @@ class CodeIndexer:
         embedding_progress_callback: Optional[Callable[[int, int], None]] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
     ) -> AsyncGenerator[IndexingProgress, None]:
-        """全量索引"""
-        logger.info("🔄 开始全量索引...")
+        """full index"""
+        logger.info(" Start full index...")
 
-        # 收集文件
+        # Collect documents
         files = self._collect_files(directory, exclude_patterns, include_patterns)
         progress.total_files = len(files)
 
-        logger.info(f"📁 发现 {len(files)} 个文件待索引")
+        logger.info(f" discover {len(files)} files to be indexed")
         yield progress
 
         all_chunks: List[CodeChunk] = []
         file_hashes: Dict[str, str] = {}
 
-        # 分块处理文件
+        # Process files in chunks
         for file_path in files:
             progress.current_file = file_path
 
             try:
                 relative_path = os.path.relpath(file_path, directory)
 
-                # 异步读取文件，避免阻塞事件循环
+                # Read files asynchronously to avoid blocking the event loop
                 content = await asyncio.to_thread(
                     self._read_file_sync, file_path
                 )
@@ -940,18 +940,18 @@ class CodeIndexer:
                     progress.skipped_files += 1
                     continue
 
-                # 计算文件 hash
+                # calculation file hash
                 file_hash = hashlib.md5(content.encode()).hexdigest()
                 file_hashes[relative_path] = file_hash
 
-                # 限制文件大小
+                # Limit file size
                 if len(content) > 500000:
                     content = content[:500000]
 
-                # 异步分块，避免 Tree-sitter 解析阻塞事件循环
+                # Asynchronous chunking to avoid Tree-sitter Parsing a blocking event loop
                 chunks = await self.splitter.split_file_async(content, relative_path)
 
-                # 为每个 chunk 添加 file_hash
+                # for each chunk add file_hash
                 for chunk in chunks:
                     chunk.metadata["file_hash"] = file_hash
 
@@ -966,21 +966,21 @@ class CodeIndexer:
                 yield progress
 
             except Exception as e:
-                logger.warning(f"处理文件失败 {file_path}: {e}")
+                logger.warning(f"Processing file failed {file_path}: {e}")
                 progress.errors.append(f"{file_path}: {str(e)}")
                 progress.processed_files += 1
 
-        logger.info(f"📝 创建了 {len(all_chunks)} 个代码块")
+        logger.info(f" Created {len(all_chunks)} code blocks")
 
-        # 批量嵌入和索引
+        # Batch embedding and indexing
         if all_chunks:
-            # 🔥 发送嵌入向量生成状态
-            progress.status_message = f"🔢 生成 {len(all_chunks)} 个代码块的嵌入向量..."
+            #  Send embedding vector generation status
+            progress.status_message = f" generate {len(all_chunks)} embedding vector of code blocks..."
             yield progress
 
             await self._index_chunks(all_chunks, progress, use_upsert=False, embedding_progress_callback=embedding_progress_callback, cancel_check=cancel_check)
 
-        # 更新 collection 元数据
+        # update collection Metadata
         project_hash = hashlib.md5(json.dumps(sorted(file_hashes.items())).encode()).hexdigest()
         await self.vector_store.update_collection_metadata({
             "project_hash": project_hash,
@@ -988,7 +988,7 @@ class CodeIndexer:
         })
 
         progress.indexed_chunks = len(all_chunks)
-        logger.info(f"✅ 全量索引完成: {progress.added_files} 个文件, {len(all_chunks)} 个代码块")
+        logger.info(f" Full index completed: {progress.added_files} files, {len(all_chunks)} code blocks")
         yield progress
 
     async def _incremental_index(
@@ -1001,16 +1001,16 @@ class CodeIndexer:
         embedding_progress_callback: Optional[Callable[[int, int], None]] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
     ) -> AsyncGenerator[IndexingProgress, None]:
-        """增量索引"""
-        logger.info("📝 开始增量索引...")
+        """incremental index"""
+        logger.info(" Start incremental indexing...")
 
-        # 获取已索引文件的 hash
+        # Get indexed files hash
         indexed_file_hashes = await self.vector_store.get_file_hashes()
         indexed_files = set(indexed_file_hashes.keys())
 
-        logger.debug(f"📂 已索引文件数: {len(indexed_files)}, file_hashes: {list(indexed_file_hashes.keys())[:5]}...")
+        logger.debug(f" Number of indexed files: {len(indexed_files)}, file_hashes: {list(indexed_file_hashes.keys())[:5]}...")
 
-        # 收集当前文件
+        # Collect current files
         current_files = self._collect_files(directory, exclude_patterns, include_patterns)
         current_file_map: Dict[str, str] = {}  # relative_path -> absolute_path
 
@@ -1020,21 +1020,21 @@ class CodeIndexer:
 
         current_file_set = set(current_file_map.keys())
 
-        logger.debug(f"📁 当前文件数: {len(current_file_set)}, 示例: {list(current_file_set)[:5]}...")
+        logger.debug(f" Current number of files: {len(current_file_set)}, Example: {list(current_file_set)[:5]}...")
 
-        # 计算差异
+        # Calculate difference
         files_to_add = current_file_set - indexed_files
         files_to_delete = indexed_files - current_file_set
         files_to_check = current_file_set & indexed_files
 
-        logger.debug(f"📊 差异分析: 交集={len(files_to_check)}, 新增候选={len(files_to_add)}, 删除候选={len(files_to_delete)}")
+        logger.debug(f" Difference analysis: intersection={len(files_to_check)}, Add candidate={len(files_to_add)}, delete candidate={len(files_to_delete)}")
 
-        # 检查需要更新的文件（hash 变化）
+        # Check for files that need updating (hash change)
         files_to_update: Set[str] = set()
         for relative_path in files_to_check:
             file_path = current_file_map[relative_path]
             try:
-                # 异步读取文件，避免阻塞事件循环
+                # Read files asynchronously to avoid blocking the event loop
                 content = await asyncio.to_thread(
                     self._read_file_sync, file_path
                 )
@@ -1047,22 +1047,22 @@ class CodeIndexer:
         total_operations = len(files_to_add) + len(files_to_delete) + len(files_to_update)
         progress.total_files = total_operations
 
-        logger.info(f"📊 增量更新: 新增 {len(files_to_add)}, 删除 {len(files_to_delete)}, 更新 {len(files_to_update)}")
+        logger.info(f" incremental update: New {len(files_to_add)}, Delete {len(files_to_delete)}, update {len(files_to_update)}")
         yield progress
 
-        # 删除已移除的文件
+        # Delete removed files
         for relative_path in files_to_delete:
-            progress.current_file = f"删除: {relative_path}"
+            progress.current_file = f"Delete: {relative_path}"
             deleted_count = await self.vector_store.delete_by_file_path(relative_path)
             progress.deleted_files += 1
             progress.processed_files += 1
-            logger.debug(f"🗑️ 删除文件 '{relative_path}' 的 {deleted_count} 个代码块")
+            logger.debug(f"understandable contextual format Delete files '{relative_path}' of {deleted_count} code blocks")
 
             if progress_callback:
                 progress_callback(progress)
             yield progress
 
-        # 处理新增和更新的文件
+        # Handle new and updated files
         files_to_process = files_to_add | files_to_update
         all_chunks: List[CodeChunk] = []
         file_hashes: Dict[str, str] = dict(indexed_file_hashes)
@@ -1073,7 +1073,7 @@ class CodeIndexer:
             is_update = relative_path in files_to_update
 
             try:
-                # 异步读取文件，避免阻塞事件循环
+                # Read files asynchronously to avoid blocking the event loop
                 content = await asyncio.to_thread(
                     self._read_file_sync, file_path
                 )
@@ -1083,22 +1083,22 @@ class CodeIndexer:
                     progress.skipped_files += 1
                     continue
 
-                # 如果是更新，先删除旧的
+                # If it is an update, delete the old one first
                 if is_update:
                     await self.vector_store.delete_by_file_path(relative_path)
 
-                # 计算文件 hash
+                # calculation file hash
                 file_hash = hashlib.md5(content.encode()).hexdigest()
                 file_hashes[relative_path] = file_hash
 
-                # 限制文件大小
+                # Limit file size
                 if len(content) > 500000:
                     content = content[:500000]
 
-                # 异步分块，避免 Tree-sitter 解析阻塞事件循环
+                # Asynchronous chunking to avoid Tree-sitter Parsing a blocking event loop
                 chunks = await self.splitter.split_file_async(content, relative_path)
 
-                # 为每个 chunk 添加 file_hash
+                # for each chunk add file_hash
                 for chunk in chunks:
                     chunk.metadata["file_hash"] = file_hash
 
@@ -1116,20 +1116,20 @@ class CodeIndexer:
                 yield progress
 
             except Exception as e:
-                logger.warning(f"处理文件失败 {file_path}: {e}")
+                logger.warning(f"Processing file failed {file_path}: {e}")
                 progress.errors.append(f"{file_path}: {str(e)}")
                 progress.processed_files += 1
 
-        # 批量嵌入和索引新的代码块
+        # Batch embed and index new code blocks
         if all_chunks:
-            # 🔥 发送嵌入向量生成状态
-            progress.status_message = f"🔢 生成 {len(all_chunks)} 个代码块的嵌入向量..."
+            #  Send embedding vector generation status
+            progress.status_message = f" generate {len(all_chunks)} embedding vector of code blocks..."
             yield progress
 
             await self._index_chunks(all_chunks, progress, use_upsert=True, embedding_progress_callback=embedding_progress_callback, cancel_check=cancel_check)
 
-        # 更新 collection 元数据
-        # 移除已删除文件的 hash
+        # update collection Metadata
+        # Remove deleted files hash
         for relative_path in files_to_delete:
             file_hashes.pop(relative_path, None)
 
@@ -1141,12 +1141,12 @@ class CodeIndexer:
 
         progress.indexed_chunks = len(all_chunks)
         logger.info(
-            f"✅ 增量索引完成: 新增 {progress.added_files}, "
-            f"更新 {progress.updated_files}, 删除 {progress.deleted_files}"
+            f" Incremental indexing completed: New {progress.added_files}, "
+            f"update {progress.updated_files}, Delete {progress.deleted_files}"
         )
         yield progress
 
-    # 保留原有的 index_directory 方法作为兼容
+    # keep original index_directory method as compatible with
     async def index_directory(
         self,
         directory: str,
@@ -1155,16 +1155,16 @@ class CodeIndexer:
         progress_callback: Optional[Callable[[IndexingProgress], None]] = None,
     ) -> AsyncGenerator[IndexingProgress, None]:
         """
-        索引目录（使用智能模式）
+        Index directory (using smart mode)
 
         Args:
-            directory: 目录路径
-            exclude_patterns: 排除模式
-            include_patterns: 包含模式
-            progress_callback: 进度回调
+            directory: directory path
+            exclude_patterns: exclude pattern
+            include_patterns: include pattern
+            progress_callback: Progress callback
 
         Yields:
-            索引进度
+            Index progress
         """
         async for progress in self.smart_index_directory(
             directory=directory,
@@ -1182,15 +1182,15 @@ class CodeIndexer:
         progress_callback: Optional[Callable[[IndexingProgress], None]] = None,
     ) -> AsyncGenerator[IndexingProgress, None]:
         """
-        索引文件列表
+        Index file list
 
         Args:
-            files: 文件列表 [{"path": "...", "content": "..."}]
-            base_path: 基础路径
-            progress_callback: 进度回调
+            files: file list [{"path": "...", "content": "..."}]
+            base_path: base path
+            progress_callback: Progress callback
 
         Yields:
-            索引进度
+            Index progress
         """
         await self.initialize()
 
@@ -1211,17 +1211,17 @@ class CodeIndexer:
                     progress.skipped_files += 1
                     continue
 
-                # 计算文件 hash
+                # calculation file hash
                 file_hash = hashlib.md5(content.encode()).hexdigest()
 
-                # 限制文件大小
+                # Limit file size
                 if len(content) > 500000:
                     content = content[:500000]
 
-                # 分块
+                # Chunking
                 chunks = self.splitter.split_file(content, file_path)
 
-                # 为每个 chunk 添加 file_hash
+                # for each chunk add file_hash
                 for chunk in chunks:
                     chunk.metadata["file_hash"] = file_hash
 
@@ -1236,11 +1236,11 @@ class CodeIndexer:
                 yield progress
 
             except Exception as e:
-                logger.warning(f"处理文件失败 {file_path}: {e}")
+                logger.warning(f"Processing file failed {file_path}: {e}")
                 progress.errors.append(f"{file_path}: {str(e)}")
                 progress.processed_files += 1
 
-        # 批量嵌入和索引
+        # Batch embedding and indexing
         if all_chunks:
             await self._index_chunks(all_chunks, progress, use_upsert=True)
 
@@ -1255,19 +1255,19 @@ class CodeIndexer:
         embedding_progress_callback: Optional[Callable[[int, int], None]] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
     ):
-        """索引代码块
+        """index code block
 
         Args:
-            chunks: 代码块列表
-            progress: 索引进度对象
-            use_upsert: 是否使用 upsert（增量更新）
-            embedding_progress_callback: 嵌入进度回调
-            cancel_check: 取消检查函数，返回 True 表示应该取消
+            chunks: code block list
+            progress: index progress object
+            use_upsert: Whether to use upsert(incremental update)
+            embedding_progress_callback: Embed progress callback
+            cancel_check: Cancel the check function and return True Indicates that it should be canceled
         """
         if not chunks:
             return
 
-        # 去重：确保没有重复的 ID
+        # Deduplication: Make sure there are no duplicates ID
         seen_ids: Set[str] = set()
         unique_chunks: List[CodeChunk] = []
         for chunk in chunks:
@@ -1275,19 +1275,19 @@ class CodeIndexer:
                 seen_ids.add(chunk.id)
                 unique_chunks.append(chunk)
             else:
-                logger.warning(f"跳过重复 ID 的代码块: {chunk.id} ({chunk.file_path}:{chunk.line_start})")
+                logger.warning(f"skip repeat ID code block: {chunk.id} ({chunk.file_path}:{chunk.line_start})")
 
         if len(unique_chunks) < len(chunks):
-            logger.info(f"🔄 去重: {len(chunks)} -> {len(unique_chunks)} 个代码块")
+            logger.info(f" Remove duplicates: {len(chunks)} -> {len(unique_chunks)} code blocks")
 
         chunks = unique_chunks
 
-        # 准备嵌入文本
+        # Prepare to embed text
         texts = [chunk.to_embedding_text() for chunk in chunks]
 
-        logger.info(f"🔢 生成 {len(texts)} 个代码块的嵌入向量...")
+        logger.info(f" generate {len(texts)} embedding vector of code blocks...")
 
-        # 批量嵌入（带进度回调和取消检查）
+        # Batch embedding (with progress callbacks and cancellation checks)
         embeddings = await self.embedding_service.embed_batch(
             texts,
             batch_size=getattr(self.embedding_service, 'batch_size', 100),
@@ -1295,13 +1295,13 @@ class CodeIndexer:
             cancel_check=cancel_check,
         )
 
-        # 准备元数据
+        # Prepare metadata
         ids = [chunk.id for chunk in chunks]
         documents = [chunk.content for chunk in chunks]
         metadatas = [chunk.to_dict() for chunk in chunks]
 
-        # 添加到向量存储
-        logger.info(f"💾 添加 {len(chunks)} 个代码块到向量存储...")
+        # Add to vector storage
+        logger.info(f" add {len(chunks)} code blocks to vector storage...")
 
         if use_upsert:
             await self.vector_store.upsert_documents(
@@ -1318,7 +1318,7 @@ class CodeIndexer:
                 metadatas=metadatas,
             )
 
-        logger.info(f"✅ 索引 {len(chunks)} 个代码块成功")
+        logger.info(f" Index {len(chunks)} code blocks successfully")
 
     def _collect_files(
         self,
@@ -1326,29 +1326,29 @@ class CodeIndexer:
         exclude_patterns: List[str],
         include_patterns: Optional[List[str]],
     ) -> List[str]:
-        """收集需要索引的文件"""
+        """Collect files that need to be indexed"""
         import fnmatch
 
         files = []
 
         for root, dirs, filenames in os.walk(directory):
-            # 过滤目录
+            # Filter directory
             dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
 
             for filename in filenames:
-                # 检查扩展名
+                # Check extension
                 ext = os.path.splitext(filename)[1].lower()
                 if ext not in TEXT_EXTENSIONS:
                     continue
 
-                # 检查排除文件
+                # Check exclude files
                 if filename in EXCLUDE_FILES:
                     continue
 
                 file_path = os.path.join(root, filename)
                 relative_path = os.path.relpath(file_path, directory)
 
-                # 检查排除模式
+                # Check exclusion patterns
                 excluded = False
                 for pattern in exclude_patterns:
                     if fnmatch.fnmatch(relative_path, pattern) or fnmatch.fnmatch(filename, pattern):
@@ -1358,7 +1358,7 @@ class CodeIndexer:
                 if excluded:
                     continue
 
-                # 检查包含模式
+                # Check for include patterns
                 if include_patterns:
                     included = False
                     for pattern in include_patterns:
@@ -1373,41 +1373,41 @@ class CodeIndexer:
         return files
 
     async def get_chunk_count(self) -> int:
-        """获取已索引的代码块数量"""
+        """Get the number of indexed code blocks"""
         await self.initialize()
         return await self.vector_store.get_count()
 
     async def clear(self):
-        """清空索引"""
+        """Clear index"""
         await self.initialize()
         await self.vector_store.delete_collection()
         self._initialized = False
 
     async def delete_file(self, file_path: str) -> int:
         """
-        删除指定文件的索引
+        Delete the index of the specified file
 
         Args:
-            file_path: 文件路径
+            file_path: file path
 
         Returns:
-            删除的代码块数量
+            Number of code blocks removed
         """
         await self.initialize()
         return await self.vector_store.delete_by_file_path(file_path)
 
     async def rebuild(self, directory: str, **kwargs) -> AsyncGenerator[IndexingProgress, None]:
         """
-        强制重建索引
+        Force index rebuild
 
         Args:
-            directory: 目录路径
-            **kwargs: 传递给 smart_index_directory 的其他参数
+            directory: directory path
+            **kwargs: passed to smart_index_directory Other parameters of
 
         Yields:
-            索引进度
+            Index progress
         """
-        # 强制重新初始化
+        # force reinitialization
         self._initialized = False
         await self.initialize(force_rebuild=True)
 
