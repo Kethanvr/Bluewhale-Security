@@ -1,15 +1,15 @@
 """
-通用代码执行工具 - LLM 驱动的漏洞验证
+Universal code execution tool - LLM Driver vulnerability verification
 
-核心理念：
-- LLM 是验证的大脑，工具只提供执行能力
-- 不硬编码 payload、检测规则
-- LLM 自己决定测试策略、编写测试代码、分析结果
+Core philosophy:
+- LLM It is the brain of verification, and the tool only provides execution capabilities
+- Not hardcoded payload, detection rules
+- LLM Decide on your own testing strategy, write test code, and analyze results
 
-使用场景：
-- LLM 编写 Fuzzing Harness 进行局部测试
-- LLM 构造 PoC 验证漏洞
-- LLM 编写 mock 代码隔离测试函数
+Usage scenarios:
+- LLM write Fuzzing Harness Perform local testing
+- LLM structure PoC Authentication vulnerability
+- LLM write mock Code isolation test function
 """
 
 import asyncio
@@ -26,34 +26,34 @@ logger = logging.getLogger(__name__)
 
 
 class RunCodeInput(BaseModel):
-    """代码执行输入"""
-    code: str = Field(..., description="要执行的代码")
-    language: str = Field(default="python", description="编程语言: python, php, javascript, ruby, go, java, bash")
-    timeout: int = Field(default=60, description="超时时间（秒），复杂测试可设置更长")
-    description: str = Field(default="", description="简短描述这段代码的目的（用于日志）")
+    """code execution input"""
+    code: str = Field(..., description="code to execute")
+    language: str = Field(default="python", description="programming language: python, php, javascript, ruby, go, java, bash")
+    timeout: int = Field(default=60, description="Timeout (seconds), longer can be set for complex tests")
+    description: str = Field(default="", description="Briefly describe the purpose of this code (for logging purposes)")
 
 
 class RunCodeTool(AgentTool):
     """
-    通用代码执行工具
+    Universal code execution tool
 
-    让 LLM 自由编写测试代码，在沙箱中执行。
+    let LLM Feel free to write test code and execute it in the sandbox.
 
-    LLM 可以：
-    - 编写 Fuzzing Harness 隔离测试单个函数
-    - 构造 mock 对象模拟依赖
-    - 设计各种 payload 进行测试
-    - 分析执行结果判断漏洞
+    LLM Can:
+    - write Fuzzing Harness Test a single function in isolation
+    - structure mock Object mock dependency
+    - Various designs payload test
+    - Analyze execution results to determine vulnerabilities
 
-    工具不做任何假设，完全由 LLM 控制测试逻辑。
+    The tool makes no assumptions and is completely determined by LLM Control test logic.
     """
 
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None, project_root: str = "."):
         super().__init__()
-        # 使用更宽松的沙箱配置
+        # Use a looser sandbox configuration
         config = SandboxConfig(
             timeout=120,
-            memory_limit="1g",  # 更大内存
+            memory_limit="1g",  # More memory
         )
         self.sandbox_manager = sandbox_manager or SandboxManager(config)
         self.project_root = project_root
@@ -64,35 +64,35 @@ class RunCodeTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """🔥 通用代码执行工具 - 在沙箱中运行你编写的测试代码
+        return """ Universal code execution tool - Run your test code in a sandbox
 
-这是你进行漏洞验证的核心工具。你可以：
-1. 编写 Fuzzing Harness 隔离测试单个函数
-2. 构造 mock 对象模拟数据库、HTTP 请求等依赖
-3. 设计各种 payload 进行漏洞测试
-4. 编写完整的 PoC 验证脚本
+This is your core tool for vulnerability verification. You can:
+1. write Fuzzing Harness Test a single function in isolation
+2. structure mock Object simulation database,HTTP Optional, additional context code
+3. Various designs payload Conduct vulnerability testing
+4. write a complete PoC Validation script
 
-输入：
-- code: 你编写的测试代码（完整可执行）
+Input:
+- code: Test code you wrote (complete and executable)
 - language: python, php, javascript, ruby, go, java, bash
-- timeout: 超时秒数（默认60，复杂测试可设更长）
-- description: 简短描述代码目的
+- timeout: Timeout seconds (default60, complex tests can be set longer)
+- description: Briefly describe the purpose of the code
 
-支持的语言和执行方式：
+Supported languages and execution:
 - python: python3 -c 'code'
-- php: php -r 'code'  (注意：不需要 <?php 标签)
+- php: php -r 'code'  (Note: Not required <?php label)
 - javascript: node -e 'code'
 - ruby: ruby -e 'code'
-- go: go run (需写完整 package main)
-- java: javac + java (需写完整 class)
+- go: go run (Need to be written completely package main)
+- java: javac + java (Need to be written completely class)
 - bash: bash -c 'code'
 
-示例 - 命令注入 Fuzzing Harness:
+Example - command injection Fuzzing Harness:
 ```python
-# 提取目标函数并构造测试
+# Extract the target function and construct the test
 import os
 
-# Mock os.system 来检测是否被调用
+# Mock os.system to detect whether it is called
 executed_commands = []
 original_system = os.system
 def mock_system(cmd):
@@ -101,11 +101,11 @@ def mock_system(cmd):
     return 0
 os.system = mock_system
 
-# 目标函数（从项目代码复制）
+# Objective function (copied from project code)
 def vulnerable_function(user_input):
     os.system(f"echo {user_input}")
 
-# Fuzzing 测试
+# Fuzzing test
 payloads = ["; id", "| whoami", "$(cat /etc/passwd)", "`id`"]
 for payload in payloads:
     print(f"\\nTesting payload: {payload}")
@@ -118,11 +118,11 @@ for payload in payloads:
         print(f"Error: {e}")
 ```
 
-⚠️ 重要提示：
-- 代码在 Docker 沙箱中执行，与真实环境隔离
-- 你需要自己 mock 依赖（数据库、HTTP、文件系统等）
-- 你需要自己设计 payload 和检测逻辑
-- 你需要自己分析输出判断漏洞是否存在"""
+ IMPORTANT NOTE:
+- The code is in Docker Executed in a sandbox, isolated from the real environment
+- you need yourself mock dependency(database,HTTP, file system, etc.)
+- you need to design it yourself payload and detection logic
+- You need to analyze the output yourself to determine whether the vulnerability exists"""
 
     @property
     def args_schema(self):
@@ -136,9 +136,9 @@ for payload in payloads:
         description: str = "",
         **kwargs
     ) -> ToolResult:
-        """执行用户编写的代码"""
+        """Execute user-written code"""
 
-        # 初始化沙箱
+        # Initialize sandbox
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -147,52 +147,52 @@ for payload in payloads:
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker 未运行)",
-                data="请确保 Docker 已启动。如果无法使用沙箱，你可以通过静态分析代码来验证漏洞。"
+                error="Sandbox environment is not available (Docker Not running)",
+                data="please make sure Docker Started. If sandboxing is not possible, you can verify the vulnerability by statically analyzing the code."
             )
 
-        # 构建执行命令
+        # Build execution command
         language = language.lower().strip()
         command = self._build_command(code, language)
 
         if command is None:
             return ToolResult(
                 success=False,
-                error=f"不支持的语言: {language}",
-                data=f"支持的语言: python, php, javascript, ruby, go, java, bash"
+                error=f"Unsupported language: {language}",
+                data=f"Supported languages: python, php, javascript, ruby, go, java, bash"
             )
 
-        # 在沙箱中执行
+        # Execute in sandbox
         result = await self.sandbox_manager.execute_command(
             command=command,
             timeout=timeout,
         )
 
-        # 格式化输出
-        output_parts = [f"🔬 代码执行结果"]
+        # Formatted output
+        output_parts = [f" Code execution results"]
         if description:
-            output_parts.append(f"目的: {description}")
-        output_parts.append(f"语言: {language}")
-        output_parts.append(f"退出码: {result['exit_code']}")
+            output_parts.append(f"purpose: {description}")
+        output_parts.append(f"language: {language}")
+        output_parts.append(f"exit code: {result['exit_code']}")
 
         if result.get("stdout"):
             stdout = result["stdout"]
             if len(stdout) > 5000:
-                stdout = stdout[:5000] + f"\n... (截断，共 {len(result['stdout'])} 字符)"
-            output_parts.append(f"\n输出:\n```\n{stdout}\n```")
+                stdout = stdout[:5000] + f"\n... (Truncated, total {len(result['stdout'])} character)"
+            output_parts.append(f"\noutput:\n```\n{stdout}\n```")
 
         if result.get("stderr"):
             stderr = result["stderr"]
             if len(stderr) > 2000:
-                stderr = stderr[:2000] + "\n... (截断)"
-            output_parts.append(f"\n错误输出:\n```\n{stderr}\n```")
+                stderr = stderr[:2000] + "\n... (Truncate)"
+            output_parts.append(f"\nerror output:\n```\n{stderr}\n```")
 
         if result.get("error"):
-            output_parts.append(f"\n执行错误: {result['error']}")
+            output_parts.append(f"\nexecution error: {result['error']}")
 
-        # 提示 LLM 分析结果
+        # Tips LLM Analyze results
         output_parts.append("\n---")
-        output_parts.append("请根据上述输出分析漏洞是否存在。")
+        output_parts.append("Please analyze whether the vulnerability exists based on the above output.")
 
         return ToolResult(
             success=result.get("success", False),
@@ -207,9 +207,9 @@ for payload in payloads:
         )
 
     def _build_command(self, code: str, language: str) -> Optional[str]:
-        """根据语言构建执行命令"""
+        """Build execution commands based on language"""
 
-        # 转义单引号的通用方法
+        # Generic way to escape single quotes
         def escape_for_shell(s: str) -> str:
             return s.replace("'", "'\"'\"'")
 
@@ -218,7 +218,7 @@ for payload in payloads:
             return f"python3 -c '{escaped}'"
 
         elif language == "php":
-            # PHP: php -r 不需要 <?php 标签
+            # PHP: php -r No need <?php label
             clean_code = code.strip()
             if clean_code.startswith("<?php"):
                 clean_code = clean_code[5:].strip()
@@ -242,14 +242,14 @@ for payload in payloads:
             return f"bash -c '{escaped}'"
 
         elif language == "go":
-            # Go 需要完整的 package main
+            # Go need complete package main
             escaped = escape_for_shell(code).replace("\\", "\\\\")
             return f"echo '{escaped}' > /tmp/main.go && go run /tmp/main.go"
 
         elif language == "java":
-            # Java 需要完整的 class
+            # Java need complete class
             escaped = escape_for_shell(code).replace("\\", "\\\\")
-            # 提取类名
+            # Extract class name
             import re
             class_match = re.search(r'public\s+class\s+(\w+)', code)
             class_name = class_match.group(1) if class_match else "Test"
@@ -259,17 +259,17 @@ for payload in payloads:
 
 
 class ExtractFunctionInput(BaseModel):
-    """函数提取输入"""
-    file_path: str = Field(..., description="源文件路径")
-    function_name: str = Field(..., description="要提取的函数名")
-    include_imports: bool = Field(default=True, description="是否包含 import 语句")
+    """function extract input"""
+    file_path: str = Field(..., description="Source file path")
+    function_name: str = Field(..., description="function name to extract")
+    include_imports: bool = Field(default=True, description="Does it contain import statement")
 
 
 class ExtractFunctionTool(AgentTool):
     """
-    函数提取工具
+    function extraction tool
 
-    从源文件中提取指定函数及其依赖，用于构建 Fuzzing Harness
+    Extract the specified function and its dependencies from the source file for building Fuzzing Harness
     """
 
     def __init__(self, project_root: str = "."):
@@ -282,21 +282,21 @@ class ExtractFunctionTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """从源文件中提取指定函数的代码
+        return """Extract the code of the specified function from the source file
 
-用于构建 Fuzzing Harness 时获取目标函数代码。
+used to build Fuzzing Harness Get the target function code.
 
-输入：
-- file_path: 源文件路径
-- function_name: 要提取的函数名
-- include_imports: 是否包含文件开头的 import 语句（默认 true）
+Input:
+- file_path: Source file path
+- function_name: function name to extract
+- include_imports: Whether to include the beginning of the file import statement (default true)
 
-返回：
-- 函数代码
-- 相关的 import 语句
-- 函数参数列表
+Return:
+- function code
+- relevant import statement
+- Function parameter list
 
-示例：
+Example:
 {"file_path": "app/api.py", "function_name": "process_command"}"""
 
     @property
@@ -310,18 +310,18 @@ class ExtractFunctionTool(AgentTool):
         include_imports: bool = True,
         **kwargs
     ) -> ToolResult:
-        """提取函数代码"""
+        """Extract function code"""
         import ast
         import re
 
         full_path = os.path.join(self.project_root, file_path)
         if not os.path.exists(full_path):
-            return ToolResult(success=False, error=f"文件不存在: {file_path}")
+            return ToolResult(success=False, error=f"File does not exist: {file_path}")
 
         with open(full_path, 'r', encoding='utf-8', errors='ignore') as f:
             code = f.read()
 
-        # 检测语言
+        # Detect language
         ext = os.path.splitext(file_path)[1].lower()
 
         if ext == ".py":
@@ -334,20 +334,20 @@ class ExtractFunctionTool(AgentTool):
             result = self._extract_generic(code, function_name)
 
         if result["success"]:
-            output_parts = [f"📦 函数提取结果\n"]
-            output_parts.append(f"文件: {file_path}")
-            output_parts.append(f"函数: {function_name}")
+            output_parts = [f" Function extraction results\n"]
+            output_parts.append(f"File: {file_path}")
+            output_parts.append(f"function: {function_name}")
 
             if result.get("imports"):
-                output_parts.append(f"\n相关 imports:\n```\n{result['imports']}\n```")
+                output_parts.append(f"\nRelated imports:\n```\n{result['imports']}\n```")
 
             if result.get("parameters"):
-                output_parts.append(f"\n参数: {', '.join(result['parameters'])}")
+                output_parts.append(f"\nparameters: {', '.join(result['parameters'])}")
 
-            output_parts.append(f"\n函数代码:\n```\n{result['code']}\n```")
+            output_parts.append(f"\nfunction code:\n```\n{result['code']}\n```")
 
             output_parts.append("\n---")
-            output_parts.append("你现在可以使用这段代码构建 Fuzzing Harness")
+            output_parts.append("You can now use this code to build Fuzzing Harness")
 
             return ToolResult(
                 success=True,
@@ -357,21 +357,21 @@ class ExtractFunctionTool(AgentTool):
         else:
             return ToolResult(
                 success=False,
-                error=result.get("error", "提取失败"),
-                data=f"无法提取函数 '{function_name}'。你可以使用 read_file 工具直接读取文件，手动定位函数代码。"
+                error=result.get("error", "Failed to extract"),
+                data=f"Unable to extract function '{function_name}'. you can use read_file The tool reads the file directly and manually locates the function code."
             )
 
     def _extract_python(self, code: str, function_name: str, include_imports: bool) -> Dict:
-        """提取 Python 函数"""
+        """Extract Python function"""
         import ast
 
         try:
             tree = ast.parse(code)
         except SyntaxError:
-            # 降级到正则提取
+            # Downgrade to regular extraction
             return self._extract_generic(code, function_name)
 
-        # 收集 imports
+        # collect imports
         imports = []
         if include_imports:
             for node in ast.walk(tree):
@@ -380,7 +380,7 @@ class ExtractFunctionTool(AgentTool):
                 elif isinstance(node, ast.ImportFrom):
                     imports.append(ast.unparse(node))
 
-        # 查找函数
+        # Find function
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if node.name == function_name:
@@ -397,17 +397,17 @@ class ExtractFunctionTool(AgentTool):
                         "line_end": node.end_lineno,
                     }
 
-        return {"success": False, "error": f"未找到函数 '{function_name}'"}
+        return {"success": False, "error": f"function not found '{function_name}'"}
 
     def _extract_php(self, code: str, function_name: str) -> Dict:
-        """提取 PHP 函数"""
+        """Extract PHP function"""
         import re
 
         pattern = rf'function\s+{re.escape(function_name)}\s*\([^)]*\)\s*\{{'
         match = re.search(pattern, code)
 
         if not match:
-            return {"success": False, "error": f"未找到函数 '{function_name}'"}
+            return {"success": False, "error": f"function not found '{function_name}'"}
 
         start_pos = match.start()
         brace_count = 0
@@ -424,7 +424,7 @@ class ExtractFunctionTool(AgentTool):
 
         func_code = code[start_pos:end_pos]
 
-        # 提取参数
+        # Extract parameters
         param_match = re.search(r'function\s+\w+\s*\(([^)]*)\)', func_code)
         params = []
         if param_match:
@@ -439,7 +439,7 @@ class ExtractFunctionTool(AgentTool):
         }
 
     def _extract_javascript(self, code: str, function_name: str) -> Dict:
-        """提取 JavaScript 函数"""
+        """Extract JavaScript function"""
         import re
 
         patterns = [
@@ -472,13 +472,13 @@ class ExtractFunctionTool(AgentTool):
                     "code": func_code,
                 }
 
-        return {"success": False, "error": f"未找到函数 '{function_name}'"}
+        return {"success": False, "error": f"function not found '{function_name}'"}
 
     def _extract_generic(self, code: str, function_name: str) -> Dict:
-        """通用函数提取（正则）"""
+        """Universal function extraction (regular)"""
         import re
 
-        # 尝试多种模式
+        # Try multiple modes
         patterns = [
             rf'def\s+{re.escape(function_name)}\s*\([^)]*\)\s*:',  # Python
             rf'function\s+{re.escape(function_name)}\s*\([^)]*\)',  # PHP/JS
@@ -491,7 +491,7 @@ class ExtractFunctionTool(AgentTool):
                 start_line = code[:match.start()].count('\n')
                 lines = code.split('\n')
 
-                # 尝试找到函数结束
+                # Try to find function end
                 end_line = start_line + 1
                 indent = len(lines[start_line]) - len(lines[start_line].lstrip())
 
@@ -510,4 +510,4 @@ class ExtractFunctionTool(AgentTool):
                     "code": func_code,
                 }
 
-        return {"success": False, "error": f"未找到函数 '{function_name}'"}
+        return {"success": False, "error": f"function not found '{function_name}'"}
