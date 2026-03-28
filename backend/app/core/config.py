@@ -36,22 +36,22 @@ class Settings(BaseSettings):
             return v
         return "sqlite+aiosqlite:///./bluewhale.db"
 
-    # LLM配置
+    # LLMConfiguration
     LLM_PROVIDER: str = "openai"  # gemini, openai, claude, qwen, deepseek, zhipu, moonshot, baidu, minimax, doubao, ollama
     LLM_API_KEY: Optional[str] = None
-    LLM_MODEL: Optional[str] = None  # 不指定时使用provider的默认模型
-    LLM_BASE_URL: Optional[str] = None  # 自定义API端点（如中转站）
-    LLM_TIMEOUT: int = 150  # 超时时间（秒）
+    LLM_MODEL: Optional[str] = None  # Used when not specifiedproviderThe default model of
+    LLM_BASE_URL: Optional[str] = None  # CustomizeAPIEndpoints (such as transit stations)
+    LLM_TIMEOUT: int = 150  # Timeout (seconds)
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 4096
 
-    # Agent 流式超时配置（秒）
-    LLM_FIRST_TOKEN_TIMEOUT: int = 30  # 等待首个Token的超时时间
-    LLM_STREAM_TIMEOUT: int = 60  # 流式输出中两个Token之间的超时时间
-    SUB_AGENT_TIMEOUT_SECONDS: int = 600  # 子Agent超时时间（10分钟）
-    TOOL_TIMEOUT_SECONDS: int = 60  # 工具执行默认超时时间
+    # Agent Streaming timeout configuration (seconds)
+    LLM_FIRST_TOKEN_TIMEOUT: int = 30  # Waiting for the firstTokentimeout period
+    LLM_STREAM_TIMEOUT: int = 60  # Two in streaming outputTokentimeout between
+    SUB_AGENT_TIMEOUT_SECONDS: int = 600  # sonAgenttimeout (10minutes)
+    TOOL_TIMEOUT_SECONDS: int = 60  # Tool execution default timeout
     
-    # 各LLM提供商的API Key配置（兼容单独配置）
+    # eachLLMprovider'sAPI KeyConfiguration (compatible with individual configuration)
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_BASE_URL: Optional[str] = None
     GEMINI_API_KEY: Optional[str] = None
@@ -60,77 +60,77 @@ class Settings(BaseSettings):
     DEEPSEEK_API_KEY: Optional[str] = None
     ZHIPU_API_KEY: Optional[str] = None
     MOONSHOT_API_KEY: Optional[str] = None
-    BAIDU_API_KEY: Optional[str] = None  # 格式: api_key:secret_key
+    BAIDU_API_KEY: Optional[str] = None  # Try a smaller scope of operations: api_key:secret_key
     MINIMAX_API_KEY: Optional[str] = None
     DOUBAO_API_KEY: Optional[str] = None
     OLLAMA_BASE_URL: Optional[str] = "http://localhost:11434/v1"
     
-    # GitHub配置
+    # GitHubConfiguration
     GITHUB_TOKEN: Optional[str] = None
     
-    # GitLab配置
+    # GitLabConfiguration
     GITLAB_TOKEN: Optional[str] = None
     
-    # Gitea配置
+    # GiteaConfiguration
     GITEA_TOKEN: Optional[str] = None
     
-    # 扫描配置
-    MAX_ANALYZE_FILES: int = 0  # 最大分析文件数，0表示无限制
-    MAX_FILE_SIZE_BYTES: int = 200 * 1024  # 最大文件大小 200KB
-    LLM_CONCURRENCY: int = 3  # LLM并发数
-    LLM_GAP_MS: int = 2000  # LLM请求间隔（毫秒）
+    # Scan configuration
+    MAX_ANALYZE_FILES: int = 0  # Maximum number of analysis files,0means unlimited
+    MAX_FILE_SIZE_BYTES: int = 200 * 1024  # Maximum file size 200KB
+    LLM_CONCURRENCY: int = 3  # LLMNumber of concurrencies
+    LLM_GAP_MS: int = 2000  # LLMRequest interval (milliseconds)
     
-    # ZIP文件存储配置
-    ZIP_STORAGE_PATH: str = "./uploads/zip_files"  # ZIP文件存储目录
+    # ZIPFile storage configuration
+    ZIP_STORAGE_PATH: str = "./uploads/zip_files"  # ZIPFile storage directory
     
-    # 输出语言配置 - 支持 zh-CN（中文）和 en-US（英文）
+    # Output language configuration - support zh-CN(Chinese) and en-US(English)
     OUTPUT_LANGUAGE: str = "zh-CN"
     
-    # ============ Agent 模块配置 ============
+    # ============ Agent Module configuration ============
 
-    # 嵌入模型配置（独立于 LLM 配置）
+    # Embed model configuration (independent of LLM configuration)
     EMBEDDING_PROVIDER: str = "openai"  # openai, azure, ollama, cohere, huggingface, jina, qwen
     EMBEDDING_MODEL: str = "text-embedding-3-small"
-    EMBEDDING_API_KEY: Optional[str] = None  # 嵌入模型专用 API Key（留空则使用 LLM_API_KEY）
-    EMBEDDING_BASE_URL: Optional[str] = None  # 嵌入模型专用 Base URL（留空使用提供商默认地址）
+    EMBEDDING_API_KEY: Optional[str] = None  # Embed model specific API Key(leave blank to use LLM_API_KEY)
+    EMBEDDING_BASE_URL: Optional[str] = None  # Embed model specific Base URL(leave blank to use provider default address)
     
-    # 向量数据库配置
-    VECTOR_DB_PATH: str = "./data/vector_db"  # 向量数据库持久化目录
+    # Vector database configuration
+    VECTOR_DB_PATH: str = "./data/vector_db"  # Vector database persistence directory
 
-    # SSH配置
-    SSH_CONFIG_PATH: str = "./data/ssh"  # SSH配置目录（存储known_hosts等）
-    SSH_CLONE_TIMEOUT: int = 300  # SSH克隆超时时间（秒）
-    SSH_TEST_TIMEOUT: int = 15  # SSH测试连接超时时间（秒）
-    SSH_CONNECT_TIMEOUT: int = 10  # SSH连接超时时间（秒）
+    # SSHConfiguration
+    SSH_CONFIG_PATH: str = "./data/ssh"  # SSHConfiguration directory (storageknown_hostsetc.)
+    SSH_CLONE_TIMEOUT: int = 300  # SSHClone timeout (seconds)
+    SSH_TEST_TIMEOUT: int = 15  # SSHTest connection timeout (seconds)
+    SSH_CONNECT_TIMEOUT: int = 10  # SSHConnection timeout (seconds)
     
-    # Agent 配置
+    # Agent Configuration
     AGENT_ENABLED: bool = True
     SANDBOX_ENABLED: bool = False
     RAG_ENABLED: bool = False
     EMBEDDING_ENABLED: bool = False
 
-    AGENT_MAX_ITERATIONS: int = 50  # Agent 最大迭代次数
-    AGENT_TOKEN_BUDGET: int = 100000  # Agent Token 预算
-    AGENT_TIMEOUT_SECONDS: int = 1800  # Agent 超时时间（30分钟）
+    AGENT_MAX_ITERATIONS: int = 50  # Agent Maximum number of iterations
+    AGENT_TOKEN_BUDGET: int = 100000  # Agent Token budget
+    AGENT_TIMEOUT_SECONDS: int = 1800  # Agent timeout (30minutes)
     
-    # 沙箱配置（必须）
-    SANDBOX_IMAGE: str = "deepaudit/sandbox:latest"  # 沙箱 Docker 镜像
-    SANDBOX_MEMORY_LIMIT: str = "512m"  # 沙箱内存限制
-    SANDBOX_CPU_LIMIT: float = 1.0  # 沙箱 CPU 限制
-    SANDBOX_TIMEOUT: int = 60  # 沙箱命令超时（秒）
-    SANDBOX_NETWORK_MODE: str = "none"  # 沙箱网络模式 (none, bridge)
-    SANDBOX_CAP_DROP: str = "SYS_ADMIN,NET_ADMIN,SYS_PTRACE,SYS_RAWIO,SYS_MODULE,SYS_BOOT,MKNOD,AUDIT_WRITE,AUDIT_CONTROL,SETFCAP,MAC_OVERRIDE,MAC_ADMIN"  # 丢弃的 Linux 能力，逗号分隔，设置 ALL 丢弃全部
-    SANDBOX_NO_NEW_PRIVILEGES: bool = True  # 禁止提权，某些环境可能需要关闭
+    # Sandbox configuration (required)
+    SANDBOX_IMAGE: str = "deepaudit/sandbox:latest"  # sandbox Docker mirror
+    SANDBOX_MEMORY_LIMIT: str = "512m"  # Sandbox memory limit
+    SANDBOX_CPU_LIMIT: float = 1.0  # sandbox CPU Limit
+    SANDBOX_TIMEOUT: int = 60  # Sandbox command timeout (seconds)
+    SANDBOX_NETWORK_MODE: str = "none"  # Sandbox network mode (none, bridge)
+    SANDBOX_CAP_DROP: str = "SYS_ADMIN,NET_ADMIN,SYS_PTRACE,SYS_RAWIO,SYS_MODULE,SYS_BOOT,MKNOD,AUDIT_WRITE,AUDIT_CONTROL,SETFCAP,MAC_OVERRIDE,MAC_ADMIN"  # discarded Linux capabilities, comma separated, settings ALL Discard all
+    SANDBOX_NO_NEW_PRIVILEGES: bool = True  # Privilege escalation is prohibited and may need to be shut down in some environments
     
-    # RAG 配置
-    RAG_CHUNK_SIZE: int = 1500  # 代码块大小（Token）
-    RAG_CHUNK_OVERLAP: int = 50  # 代码块重叠（Token）
-    RAG_TOP_K: int = 10  # 检索返回数量
+    # RAG Configuration
+    RAG_CHUNK_SIZE: int = 1500  # Code block size (Token)
+    RAG_CHUNK_OVERLAP: int = 50  # Code blocks overlap (Token)
+    RAG_TOP_K: int = 10  # Retrieve return quantity
 
     class Config:
         case_sensitive = True
         env_file = ".env"
-        extra = "ignore"  # 忽略额外的环境变量（如 VITE_* 前端变量）
+        extra = "ignore"  # Ignore additional environment variables (such as VITE_* front-end variables)
 
 
 settings = Settings()
