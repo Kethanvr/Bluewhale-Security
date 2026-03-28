@@ -1,5 +1,5 @@
 """
-提示词模板模型 - 存储自定义审计提示词
+Prompt word template model - Store custom audit prompt words
 """
 
 import uuid
@@ -10,32 +10,32 @@ from app.db.base import Base
 
 
 class PromptTemplate(Base):
-    """提示词模板表"""
+    """Prompt word template table"""
     __tablename__ = "prompt_templates"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    name = Column(String(100), nullable=False)  # 模板名称
-    description = Column(Text, nullable=True)  # 模板描述
+    name = Column(String(100), nullable=False)  # Template name
+    description = Column(Text, nullable=True)  # Template description
     
-    # 模板类型: system(系统提示词), user(用户提示词), analysis(分析提示词)
+    # template type: system(System prompt word), user(User prompt words), analysis(Analyze prompt words)
     template_type = Column(String(50), default="system")
     
-    # 提示词内容（支持中英文）
-    content_zh = Column(Text, nullable=True)  # 中文提示词
-    content_en = Column(Text, nullable=True)  # 英文提示词
+    # Prompt word content (supports Chinese and English)
+    content_zh = Column(Text, nullable=True)  # Chinese prompt words
+    content_en = Column(Text, nullable=True)  # English prompt words
     
-    # 模板变量说明（JSON格式）
-    variables = Column(Text, default="{}")  # {"language": "编程语言", "code": "代码内容"}
+    # Template variable description (JSONFormat)
+    variables = Column(Text, default="{}")  # {"language": "programming language", "code": "Code content"}
     
-    # 状态标记
-    is_default = Column(Boolean, default=False)  # 是否默认模板
-    is_system = Column(Boolean, default=False)  # 是否系统内置（不可删除）
-    is_active = Column(Boolean, default=True)  # 是否启用
+    # status flag
+    is_default = Column(Boolean, default=False)  # Whether to use the default template
+    is_system = Column(Boolean, default=False)  # Whether it is built-in in the system (cannot be deleted)
+    is_active = Column(Boolean, default=True)  # Whether to enable
     
-    # 排序权重
+    # Sorting weight
     sort_order = Column(Integer, default=0)
     
-    # 创建者（系统模板为空）
+    # Creator (system template is empty)
     created_by = Column(String, ForeignKey("users.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
