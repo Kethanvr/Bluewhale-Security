@@ -1,5 +1,5 @@
 """
-MiniMax适配器
+MiniMaxadapter
 """
 
 from ..base_adapter import BaseLLMAdapter
@@ -7,23 +7,23 @@ from ..types import LLMConfig, LLMRequest, LLMResponse, LLMError, LLMProvider, L
 
 
 class MinimaxAdapter(BaseLLMAdapter):
-    """MiniMax API适配器"""
+    """MiniMax APIadapter"""
     
     def __init__(self, config: LLMConfig):
         super().__init__(config)
         self._base_url = config.base_url or "https://api.minimax.chat/v1"
     
     async def complete(self, request: LLMRequest) -> LLMResponse:
-        """执行实际的API调用"""
+        """perform actualAPIcall"""
         try:
             await self.validate_config()
             return await self.retry(lambda: self._send_request(request))
         except Exception as error:
             api_response = getattr(error, 'api_response', None)
-            self.handle_error(error, "MiniMax API调用失败", api_response=api_response)
+            self.handle_error(error, "MiniMax APIcall failed", api_response=api_response)
     
     async def _send_request(self, request: LLMRequest) -> LLMResponse:
-        """发送请求"""
+        """Send request"""
         url = f"{self._base_url}/text/chatcompletion_v2"
         
         messages = [{"role": m.role, "content": m.content} for m in request.messages]
@@ -57,19 +57,19 @@ class MinimaxAdapter(BaseLLMAdapter):
 
         data = response.json()
 
-        # MiniMax 特殊的错误处理
+        # MiniMax special error handling
         base_resp = data.get("base_resp", {})
         if base_resp.get("status_code") != 0:
-            error_msg = base_resp.get("status_msg", "未知错误")
+            error_msg = base_resp.get("status_msg", "unknown error")
             error_code = base_resp.get("status_code", "")
             api_response = f"[{error_code}] {error_msg}"
-            err = LLMError(f"MiniMax API错误: {error_msg}", self.config.provider, api_response=api_response)
+            err = LLMError(f"MiniMax APIError: {error_msg}", self.config.provider, api_response=api_response)
             raise err
         
         choice = data.get("choices", [{}])[0]
         
         if not choice:
-            raise Exception("API响应格式异常: 缺少choices字段")
+            raise Exception("APIResponse format exception: missingchoicesField")
         
         usage = None
         if "usage" in data:
@@ -87,10 +87,10 @@ class MinimaxAdapter(BaseLLMAdapter):
         )
     
     async def validate_config(self) -> bool:
-        """验证配置是否有效"""
+        """Verify that the configuration is valid"""
         await super().validate_config()
         if not self.config.model:
-            raise LLMError("未指定MiniMax模型", provider=LLMProvider.MINIMAX)
+            raise LLMError("unspecifiedMiniMaxmodel", provider=LLMProvider.MINIMAX)
         return True
 
 
