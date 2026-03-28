@@ -1,5 +1,5 @@
 """
-XSS (跨站脚本) 漏洞知识
+XSS (cross-site scripting) Vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,38 +14,38 @@ XSS_REFLECTED = KnowledgeDocument(
     cwe_ids=["CWE-79"],
     owasp_ids=["A03:2021"],
     content="""
-反射型XSS：恶意脚本来自当前HTTP请求，服务器将用户输入直接反射到响应中。
+ReflectiveXSS:The malicious script comes from the currentHTTPrequest, the server reflects user input directly into the response.
 
-## 危险模式
+## danger mode
 
 ### Python/Flask
 ```python
-# 危险 - 直接返回用户输入
+# danger - Return user input directly
 @app.route('/search')
 def search():
     query = request.args.get('q')
-    return f"<h1>搜索结果: {query}</h1>"
+    return f"<h1>Search results: {query}</h1>"
 
-# 危险 - 禁用自动转义
+# danger - Disable auto-escaping
 return render_template_string(user_input)
 return Markup(user_input)
 ```
 
 ### JavaScript/Express
 ```javascript
-// 危险
+// danger
 res.send(`<h1>Hello ${req.query.name}</h1>`);
 res.write(req.body.content);
 ```
 
 ### PHP
 ```php
-// 危险
+// danger
 echo "Hello " . $_GET['name'];
 print($_POST['content']);
 ```
 
-## 攻击载荷
+## Attack payload
 ```html
 <script>alert('XSS')</script>
 <img src=x onerror=alert('XSS')>
@@ -54,19 +54,19 @@ javascript:alert('XSS')
 <body onload=alert('XSS')>
 ```
 
-## 安全实践
-1. 输出编码/HTML转义
-2. 使用模板引擎的自动转义
-3. Content-Type设置正确
-4. 使用CSP头
+## safety practices
+1. Output encoding/HTMLescape
+2. Automatic escaping using template engines
+3. Content-TypeSet up correctly
+4. UseCSPhead
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 使用escape
+# safe - Useescape
 from markupsafe import escape
-return f"<h1>搜索结果: {escape(query)}</h1>"
+return f"<h1>Search results: {escape(query)}</h1>"
 
-# 安全 - 使用模板（自动转义）
+# safe - Use templates (auto-escaping)
 return render_template('search.html', query=query)
 ```
 """,
@@ -82,41 +82,41 @@ XSS_STORED = KnowledgeDocument(
     cwe_ids=["CWE-79"],
     owasp_ids=["A03:2021"],
     content="""
-存储型XSS：恶意脚本被存储在服务器（数据库、文件等），当其他用户访问时执行。
+storage typeXSS: Malicious scripts are stored on the server (database, files, etc.) and executed when other users access it.
 
-## 危险场景
-- 用户评论/留言板
-- 用户个人资料
-- 论坛帖子
-- 文件名/描述
-- 日志查看器
+## dangerous scene
+- User comments/message board
+- User profile
+- forum post
+- file name/Description
+- must have been completed
 
-## 危险模式
+## danger mode
 ```python
-# 危险 - 存储未过滤的用户输入
+# danger - Store unfiltered user input
 comment = request.form['comment']
-db.save_comment(comment)  # 存储
+db.save_comment(comment)  # storage
 
-# 危险 - 显示未转义的内容
+# danger - Show unescaped content
 comments = db.get_comments()
 return render_template_string(f"<div>{comments}</div>")
 ```
 
-## 检测要点
-1. 追踪用户输入到数据库的流程
-2. 检查从数据库读取后的输出处理
-3. 关注富文本编辑器的处理
-4. 检查管理后台的数据展示
+## Detection points
+1. Track the flow of user input into the database
+2. Check output processing after reading from database
+3. Pay attention to the processing of rich text editor
+4. Check the data display in the management background
 
-## 安全实践
-1. 输入时过滤/存储时转义
-2. 输出时始终转义
-3. 使用白名单HTML标签（如需富文本）
-4. 使用DOMPurify等库清理HTML
+## safety practices
+1. Filter on input/Escape when storing
+2. Always escape on output
+3. Use whitelistHTMLTags (if rich text is required)
+4. UseDOMPurifyWait for the library to be cleanedHTML
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 使用bleach清理HTML
+# safe - Usebleachclean upHTML
 import bleach
 clean_comment = bleach.clean(comment, tags=['p', 'b', 'i'])
 db.save_comment(clean_comment)
@@ -134,71 +134,71 @@ XSS_DOM = KnowledgeDocument(
     cwe_ids=["CWE-79"],
     owasp_ids=["A03:2021"],
     content="""
-DOM型XSS：漏洞存在于客户端JavaScript代码，通过修改DOM环境执行恶意脚本。
+DOMtypeXSS: The vulnerability exists on the client sideJavaScriptCode, by modificationDOMenvironment to execute malicious scripts.
 
-## 危险源 (Sources)
+## Danger source (Sources)
 ```javascript
-// URL相关
+// URLRelated
 location.href
 location.search
 location.hash
 document.URL
 document.referrer
 
-// 存储相关
+// Storage related
 localStorage.getItem()
 sessionStorage.getItem()
 
-// 消息相关
+// News related
 window.postMessage
 ```
 
-## 危险汇 (Sinks)
+## risk sink (Sinks)
 ```javascript
-// 危险 - HTML注入
+// danger - HTMLInject
 element.innerHTML = userInput;
 element.outerHTML = userInput;
 document.write(userInput);
 document.writeln(userInput);
 
-// 危险 - JavaScript执行
+// danger - JavaScriptexecute
 eval(userInput);
 setTimeout(userInput, 1000);
 setInterval(userInput, 1000);
 new Function(userInput);
 
-// 危险 - URL跳转
+// danger - URLJump
 location.href = userInput;
 location.assign(userInput);
 window.open(userInput);
 ```
 
-## 危险模式
+## danger mode
 ```javascript
-// 危险 - 从URL获取并直接使用
+// danger - fromURLGet and use it directly
 const name = new URLSearchParams(location.search).get('name');
 document.getElementById('greeting').innerHTML = 'Hello ' + name;
 
-// 危险 - hash注入
+// danger - hashInject
 const hash = location.hash.substring(1);
 document.getElementById('content').innerHTML = decodeURIComponent(hash);
 ```
 
-## 安全实践
-1. 使用textContent代替innerHTML
-2. 使用安全的DOM API
-3. 对URL参数进行验证
-4. 使用DOMPurify清理HTML
+## safety practices
+1. UsetextContentinstead ofinnerHTML
+2. safe to useDOM API
+3. YesURLparameters to verify
+4. UseDOMPurifyclean upHTML
 
-## 修复示例
+## Fix example
 ```javascript
-// 安全 - 使用textContent
+// safe - UsetextContent
 element.textContent = userInput;
 
-// 安全 - 使用DOMPurify
+// safe - UseDOMPurify
 element.innerHTML = DOMPurify.sanitize(userInput);
 
-// 安全 - 创建文本节点
+// safe - Create text node
 element.appendChild(document.createTextNode(userInput));
 ```
 """,
