@@ -1,5 +1,5 @@
 """
-FastAPI 框架安全知识
+FastAPI Correct verification
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -11,25 +11,25 @@ FASTAPI_SECURITY = KnowledgeDocument(
     category=KnowledgeCategory.FRAMEWORK,
     tags=["fastapi", "python", "api", "async", "pydantic"],
     content="""
-FastAPI 是一个现代Python Web框架，内置了许多安全特性，但仍需注意一些常见问题。
+FastAPI is a modernPython WebThe framework has many security features built into it, but there are still some common issues to be aware of.
 
-## 安全特性
-1. Pydantic自动数据验证
-2. 自动生成OpenAPI文档
-3. 内置OAuth2/JWT支持
-4. 依赖注入系统
+## security features
+1. PydanticAutomatic data validation
+2. Automatically generatedOpenAPIDocumentation
+3. Built-inOAuth2/JWTsupport
+4. dependency injection system
 
-## 常见漏洞模式
+## Common vulnerability patterns
 
-### SQL注入
+### SQLInject
 ```python
-# 危险 - 原始SQL
+# danger - originalSQL
 @app.get("/users")
 async def get_users(name: str):
     query = f"SELECT * FROM users WHERE name = '{name}'"
     return await database.fetch_all(query)
 
-# 安全 - 参数化查询
+# safe - Parameterized query
 @app.get("/users")
 async def get_users(name: str):
     query = "SELECT * FROM users WHERE name = :name"
@@ -38,12 +38,12 @@ async def get_users(name: str):
 
 ### IDOR
 ```python
-# 危险 - 无权限检查
+# danger - No permission check
 @app.get("/users/{user_id}")
 async def get_user(user_id: int):
     return await User.get(user_id)
 
-# 安全 - 验证权限
+# safe - Verify permissions
 @app.get("/users/{user_id}")
 async def get_user(user_id: int, current_user: User = Depends(get_current_user)):
     if user_id != current_user.id and not current_user.is_admin:
@@ -51,14 +51,14 @@ async def get_user(user_id: int, current_user: User = Depends(get_current_user))
     return await User.get(user_id)
 ```
 
-### 路径遍历
+### path traversal
 ```python
-# 危险
+# danger
 @app.get("/files/{filename}")
 async def get_file(filename: str):
     return FileResponse(f"/uploads/{filename}")
 
-# 安全 - 验证路径
+# safe - Verify path
 @app.get("/files/{filename}")
 async def get_file(filename: str):
     safe_path = Path("/uploads").resolve() / filename
@@ -67,29 +67,29 @@ async def get_file(filename: str):
     return FileResponse(safe_path)
 ```
 
-### JWT配置问题
+### JWTConfiguration issues
 ```python
-# 危险 - 弱密钥
+# danger - weak key
 SECRET_KEY = "secret"
 
-# 危险 - 不验证签名
+# danger - Don't verify signature
 jwt.decode(token, options={"verify_signature": False})
 
-# 安全
+# safe
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
 jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
 ```
 
-### CORS配置
+### CORSConfiguration
 ```python
-# 危险 - 允许所有来源
+# danger - allow all sources
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,  # 危险组合！
+    allow_credentials=True,  # Dangerous combination!
 )
 
-# 安全 - 指定来源
+# safe - Specify source
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://example.com"],
@@ -97,13 +97,13 @@ app.add_middleware(
 )
 ```
 
-## 安全检查清单
-1. 所有端点是否有适当的认证
-2. 是否使用Depends进行权限检查
-3. 文件操作是否验证路径
-4. SQL查询是否参数化
-5. CORS配置是否合理
-6. JWT密钥是否安全存储
-7. 敏感数据是否在响应中暴露
+## Safety Checklist
+1. Do all endpoints have appropriate certifications?
+2. Whether to useDependsPerform permission check
+3. Whether file operations verify paths
+4. SQLCheck whether the query is parameterized
+5. CORSIs the configuration reasonable?
+6. JWTAre keys stored securely?
+7. Whether sensitive data is exposed in the response
 """,
 )
