@@ -1,13 +1,13 @@
 """
-Agent 基类
-定义 Agent 的基本接口和通用功能
+Agent base class
+definition Agent Basic interfaces and common functions
 
-核心原则：
-1. LLM 是 Agent 的大脑，全程参与决策
-2. Agent 之间通过 TaskHandoff 传递结构化上下文
-3. 事件分为流式事件（前端展示）和持久化事件（数据库记录）
-4. 支持动态Agent树和专业知识模块
-5. 完整的状态管理和Agent间通信
+Core principles:
+1. LLM Yes Agent brain, participating in decision-making throughout the process
+2. Agent pass between TaskHandoff Pass structured context
+3. Events are divided into streaming events (front-end display) and persistent events (database records)
+4. Support dynamicAgentTrees and expertise modules
+5. Complete status management andAgentcommunication between
 """
 
 from abc import ABC, abstractmethod
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 class AgentType(Enum):
-    """Agent 类型"""
+    """Agent Type"""
     ORCHESTRATOR = "orchestrator"
     RECON = "recon"
     ANALYSIS = "analysis"
@@ -36,57 +36,57 @@ class AgentType(Enum):
 
 
 class AgentPattern(Enum):
-    """Agent 运行模式"""
-    REACT = "react"                    # 反应式：思考-行动-观察循环
-    PLAN_AND_EXECUTE = "plan_execute"  # 计划执行：先规划后执行
+    """Agent operating mode"""
+    REACT = "react"                    # Reactive: thinking-action-Observe loop
+    PLAN_AND_EXECUTE = "plan_execute"  # Plan execution: plan first and then execute
 
 
 @dataclass
 class AgentConfig:
-    """Agent 配置"""
+    """Agent Configuration"""
     name: str
     agent_type: AgentType
     pattern: AgentPattern = AgentPattern.REACT
     
-    # LLM 配置
+    # LLM Configuration
     model: Optional[str] = None
     temperature: float = 0.1
     max_tokens: int = 8192
     
-    # 执行限制
+    # Enforcement restrictions
     max_iterations: int = 20
     timeout_seconds: int = 600
     
-    # 工具配置
+    # Tool configuration
     tools: List[str] = field(default_factory=list)
     
-    # 系统提示词
+    # System prompt word
     system_prompt: Optional[str] = None
     
-    # 元数据
+    # Metadata
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
 class AgentResult:
-    """Agent 执行结果"""
+    """Agent Execution result"""
     success: bool
     data: Any = None
     error: Optional[str] = None
     
-    # 执行统计
+    # Execution statistics
     iterations: int = 0
     tool_calls: int = 0
     tokens_used: int = 0
     duration_ms: int = 0
     
-    # 中间结果
+    # intermediate results
     intermediate_steps: List[Dict[str, Any]] = field(default_factory=list)
     
-    # 元数据
+    # Metadata
     metadata: Dict[str, Any] = field(default_factory=dict)
     
-    # 🔥 协作信息 - Agent 传递给下一个 Agent 的结构化信息
+    #  Collaboration information - Agent pass to next Agent structured information
     handoff: Optional["TaskHandoff"] = None
     
     def to_dict(self) -> Dict[str, Any]:
@@ -106,37 +106,37 @@ class AgentResult:
 @dataclass
 class TaskHandoff:
     """
-    任务交接协议 - Agent 之间传递的结构化信息
+    Task handover agreement - Agent structured information passed between
     
-    设计原则：
-    1. 包含足够的上下文让下一个 Agent 理解前序工作
-    2. 提供明确的建议和关注点
-    3. 可直接转换为 LLM 可理解的 prompt
+    Design principles:
+    1. Include enough context for the next Agent Understand pre-work
+    2. Provide clear advice and concerns
+    3. can be directly converted to LLM understandable prompt
     """
-    # 基本信息
+    # Basic information
     from_agent: str
     to_agent: str
     
-    # 工作摘要
+    # Work summary
     summary: str
     work_completed: List[str] = field(default_factory=list)
     
-    # 关键发现和洞察
+    # Key findings and insights
     key_findings: List[Dict[str, Any]] = field(default_factory=list)
     insights: List[str] = field(default_factory=list)
     
-    # 建议和关注点
+    # Suggestions and concerns
     suggested_actions: List[Dict[str, Any]] = field(default_factory=list)
     attention_points: List[str] = field(default_factory=list)
     priority_areas: List[str] = field(default_factory=list)
     
-    # 上下文数据
+    # contextual data
     context_data: Dict[str, Any] = field(default_factory=dict)
     
-    # 置信度
+    # Confidence
     confidence: float = 0.8
     
-    # 时间戳
+    # Timestamp
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     
     def to_dict(self) -> Dict[str, Any]:
@@ -173,44 +173,44 @@ class TaskHandoff:
     
     def to_prompt_context(self) -> str:
         """
-        转换为 LLM 可理解的上下文格式
-        这是关键！让 LLM 能够理解前序 Agent 的工作
+        Convert to LLM understandable contextual format
+        This is the key! let LLM Able to understand the preamble Agent work
         """
         lines = [
-            f"## 来自 {self.from_agent} Agent 的任务交接",
+            f"## from {self.from_agent} Agent handover of tasks",
             "",
-            f"### 工作摘要",
+            f"### Work summary",
             self.summary,
             "",
         ]
         
         if self.work_completed:
-            lines.append("### 已完成的工作")
+            lines.append("### completed work")
             for work in self.work_completed:
                 lines.append(f"- {work}")
             lines.append("")
         
         if self.key_findings:
-            lines.append("### 关键发现")
+            lines.append("### Key findings")
             for i, finding in enumerate(self.key_findings[:15], 1):
                 severity = finding.get("severity", "medium")
                 title = finding.get("title", "Unknown")
                 file_path = finding.get("file_path", "")
                 lines.append(f"{i}. [{severity.upper()}] {title}")
                 if file_path:
-                    lines.append(f"   位置: {file_path}:{finding.get('line_start', '')}")
+                    lines.append(f"   location: {file_path}:{finding.get('line_start', '')}")
                 if finding.get("description"):
-                    lines.append(f"   描述: {finding['description'][:100]}")
+                    lines.append(f"   Description: {finding['description'][:100]}")
             lines.append("")
         
         if self.insights:
-            lines.append("### 洞察和分析")
+            lines.append("### Insights and Analysis")
             for insight in self.insights:
                 lines.append(f"- {insight}")
             lines.append("")
         
         if self.suggested_actions:
-            lines.append("### 建议的下一步行动")
+            lines.append("### Recommended next steps")
             for action in self.suggested_actions:
                 action_type = action.get("type", "general")
                 description = action.get("description", "")
@@ -219,13 +219,13 @@ class TaskHandoff:
             lines.append("")
         
         if self.attention_points:
-            lines.append("### ⚠️ 需要特别关注")
+            lines.append("###  need special attention")
             for point in self.attention_points:
                 lines.append(f"- {point}")
             lines.append("")
         
         if self.priority_areas:
-            lines.append("### 优先分析区域")
+            lines.append("### Priority analysis areas")
             for area in self.priority_areas:
                 lines.append(f"- {area}")
         
@@ -234,22 +234,22 @@ class TaskHandoff:
 
 class BaseAgent(ABC):
     """
-    Agent 基类
+    Agent base class
     
-    核心原则：
-    1. LLM 是 Agent 的大脑，全程参与决策
-    2. 所有日志应该反映 LLM 的思考过程
-    3. 工具调用是 LLM 的决策结果
+    Core principles:
+    1. LLM Yes Agent brain, participating in decision-making throughout the process
+    2. All logs should reflect LLM thought process
+    3. The tool call is LLM decision-making results
     
-    协作原则：
-    1. 通过 TaskHandoff 接收前序 Agent 的上下文
-    2. 执行完成后生成 TaskHandoff 传递给下一个 Agent
-    3. 洞察和发现应该结构化记录
+    Collaboration principles:
+    1. Pass TaskHandoff Message structure for communication between Agent context
+    2. Generated after execution is complete TaskHandoff pass to next Agent
+    3. Insights and findings should be documented in a structured way
     
-    动态Agent树：
-    1. 支持动态创建子Agent
-    2. Agent间通过消息总线通信
-    3. 完整的状态管理和生命周期
+    DynamicAgenttree:
+    1. Support dynamic creation of subAgent
+    2. Agentcommunicate via message bus
+    3. Complete state management and lifecycle
     """
     
     def __init__(
@@ -262,15 +262,15 @@ class BaseAgent(ABC):
         knowledge_modules: Optional[List[str]] = None,
     ):
         """
-        初始化 Agent
+        initialization Agent
         
         Args:
-            config: Agent 配置
-            llm_service: LLM 服务
-            tools: 可用工具字典
-            event_emitter: 事件发射器
-            parent_id: 父Agent ID（用于动态Agent树）
-            knowledge_modules: 要加载的知识模块
+            config: Agent Configuration
+            llm_service: LLM service
+            tools: Dictionary of available tools
+            event_emitter: event emitter
+            parent_id: fatherAgent ID(for dynamicAgenttree)
+            knowledge_modules: Knowledge module to load
         """
         self.config = config
         self.llm_service = llm_service
@@ -279,10 +279,10 @@ class BaseAgent(ABC):
         self.parent_id = parent_id
         self.knowledge_modules = knowledge_modules or []
         
-        # 🔥 生成唯一ID
+        #  generate uniqueID
         self._agent_id = f"agent_{uuid.uuid4().hex[:8]}"
         
-        # 🔥 增强的状态管理
+        #  Enhanced state management
         self._state = AgentState(
             agent_id=self._agent_id,
             agent_name=config.name,
@@ -292,36 +292,36 @@ class BaseAgent(ABC):
             knowledge_modules=self.knowledge_modules,
         )
         
-        # 运行状态（保持向后兼容）
+        # Running state (maintaining backward compatibility)
         self._iteration = 0
         self._total_tokens = 0
         self._tool_calls = 0
         self._cancelled = False
 
-        # 获取超时配置
+        # Get timeout configuration
         self._timeout_config = self._get_timeout_config()
         
-        # 🔥 协作状态
+        #  Collaboration status
         self._incoming_handoff: Optional[TaskHandoff] = None
-        self._insights: List[str] = []  # 收集的洞察
-        self._work_completed: List[str] = []  # 完成的工作记录
+        self._insights: List[str] = []  # Insights collected
+        self._work_completed: List[str] = []  # Record of completed work
         
-        # 🔥 是否已注册到注册表
+        #  Whether it has been registered to the registry
         self._registered = False
         
-        # 🔥 加载知识模块到系统提示词
+        #  Load the knowledge module to the system prompt word
         if self.knowledge_modules:
             self._load_knowledge_modules()
     
     def _register_to_registry(self, task: Optional[str] = None) -> None:
-        """注册到Agent注册表（延迟注册，在run时调用）"""
-        logger.debug(f"[AgentTree] _register_to_registry 被调用: {self.config.name} (id={self._agent_id}, parent={self.parent_id}, _registered={self._registered})")
+        """Register toAgentRegistry (delayed registration, inruncalled when)"""
+        logger.debug(f"[AgentTree] _register_to_registry called: {self.config.name} (id={self._agent_id}, parent={self.parent_id}, _registered={self._registered})")
         
         if self._registered:
-            logger.debug(f"[AgentTree] {self.config.name} 已注册，跳过 (id={self._agent_id})")
+            logger.debug(f"[AgentTree] {self.config.name} Already registered, skip (id={self._agent_id})")
             return
         
-        logger.debug(f"[AgentTree] 正在注册 Agent: {self.config.name} (id={self._agent_id}, parent={self.parent_id})")
+        logger.debug(f"[AgentTree] Registering Agent: {self.config.name} (id={self._agent_id}, parent={self.parent_id})")
         
         agent_registry.register_agent(
             agent_id=self._agent_id,
@@ -334,20 +334,20 @@ class BaseAgent(ABC):
             knowledge_modules=self.knowledge_modules,
         )
         
-        # 创建消息队列
+        # Create message queue
         message_bus.create_queue(self._agent_id)
         self._registered = True
         
         tree = agent_registry.get_agent_tree()
-        logger.debug(f"[AgentTree] Agent 注册完成: {self.config.name}, 当前树节点数: {len(tree['nodes'])}")
+        logger.debug(f"[AgentTree] Agent Registration completed: {self.config.name}, Current number of tree nodes: {len(tree['nodes'])}")
     
     def set_parent_id(self, parent_id: str) -> None:
-        """设置父Agent ID（在调度时调用）"""
+        """set parentAgent ID(called during scheduling)"""
         self.parent_id = parent_id
         self._state.parent_id = parent_id
     
     def _load_knowledge_modules(self) -> None:
-        """加载知识模块到系统提示词"""
+        """Load the knowledge module to the system prompt word"""
         if not self.knowledge_modules:
             return
 
@@ -366,20 +366,20 @@ class BaseAgent(ABC):
 
     def _get_timeout_config(self) -> Dict[str, int]:
         """
-        获取超时配置（秒）
+        Get timeout configuration (seconds)
 
-        优先级：用户配置 > 环境变量默认值
+        Priority: User Configuration > Environment variable default value
 
         Returns:
-            包含各种超时配置的字典
+            A dictionary containing various timeout configurations
         """
         from app.core.config import settings
 
-        # 尝试从 llm_service 获取用户配置的超时值
+        # try to start from llm_service Get the user-configured timeout value
         if hasattr(self.llm_service, 'get_agent_timeout_config'):
             return self.llm_service.get_agent_timeout_config()
 
-        # 回退到环境变量默认值
+        # Fallback to environment variable default values
         return {
             'llm_first_token_timeout': getattr(settings, 'LLM_FIRST_TOKEN_TIMEOUT', 30),
             'llm_stream_timeout': getattr(settings, 'LLM_STREAM_TIMEOUT', 60),
@@ -404,14 +404,14 @@ class BaseAgent(ABC):
     def agent_type(self) -> AgentType:
         return self.config.agent_type
     
-    # ============ Agent间消息处理 ============
+    # ============ AgentInter-message processing ============
     
     def check_messages(self) -> List[AgentMessage]:
         """
-        检查并处理收到的消息
+        Check and process received messages
         
         Returns:
-            未读消息列表
+            Unread message list
         """
         messages = message_bus.get_messages(
             self._agent_id,
@@ -420,15 +420,15 @@ class BaseAgent(ABC):
         )
         
         for msg in messages:
-            # 处理消息
+            # Process messages
             if msg.from_agent == "user":
-                # 用户消息直接添加到对话历史
+                # User messages are added directly to the conversation history
                 self._state.add_message("user", msg.content)
             else:
-                # Agent间消息使用XML格式
+                # AgentInter-message usageXMLTry a smaller scope of operations
                 self._state.add_message("user", msg.to_xml())
             
-            # 如果在等待状态，恢复执行
+            # If in waiting state, resume execution
             if self._state.is_waiting_for_input():
                 self._state.resume_from_waiting()
                 agent_registry.update_agent_status(self._agent_id, "running")
@@ -436,7 +436,7 @@ class BaseAgent(ABC):
         return messages
     
     def has_pending_messages(self) -> bool:
-        """检查是否有待处理的消息"""
+        """Check if there are any pending messages"""
         return message_bus.has_unread_messages(self._agent_id)
     
     def send_message_to_parent(
@@ -444,7 +444,7 @@ class BaseAgent(ABC):
         content: str,
         message_type: MessageType = MessageType.INFORMATION,
     ) -> None:
-        """向父Agent发送消息"""
+        """XiangfuAgentSend message"""
         if self.parent_id:
             message_bus.send_message(
                 from_agent=self._agent_id,
@@ -459,7 +459,7 @@ class BaseAgent(ABC):
         content: str,
         message_type: MessageType = MessageType.INFORMATION,
     ) -> None:
-        """向指定Agent发送消息"""
+        """to specifyAgentSend message"""
         message_bus.send_message(
             from_agent=self._agent_id,
             to_agent=target_id,
@@ -467,19 +467,19 @@ class BaseAgent(ABC):
             message_type=message_type,
         )
     
-    # ============ 生命周期管理 ============
+    # ============ life cycle management ============
     
     def on_start(self) -> None:
-        """Agent开始执行时调用"""
+        """AgentCalled when execution starts"""
         self._state.start()
         agent_registry.update_agent_status(self._agent_id, "running")
     
     def on_complete(self, result: Dict[str, Any]) -> None:
-        """Agent完成时调用"""
+        """AgentCalled when complete"""
         self._state.set_completed(result)
         agent_registry.update_agent_status(self._agent_id, "completed", result)
         
-        # 向父Agent报告完成
+        # XiangfuAgentslightly shorter)
         if self.parent_id:
             message_bus.send_completion_report(
                 from_agent=self._agent_id,
@@ -490,55 +490,55 @@ class BaseAgent(ABC):
             )
     
     def on_error(self, error: str) -> None:
-        """Agent出错时调用"""
+        """AgentCalled on error"""
         self._state.set_failed(error)
         agent_registry.update_agent_status(self._agent_id, "failed", {"error": error})
     
     @abstractmethod
     async def run(self, input_data: Dict[str, Any]) -> AgentResult:
         """
-        执行 Agent 任务
+        execute Agent Task
         
         Args:
-            input_data: 输入数据
+            input_data: Enter data
             
         Returns:
-            Agent 执行结果
+            Agent Execution result
         """
         pass
     
     def cancel(self):
-        """取消执行"""
+        """Cancel execution"""
         self._cancelled = True
         logger.info(f"[{self.name}] Cancel requested")
     
-        # 🔥 外部取消检查回调
+        #  External cancel check callback
         self._cancel_callback = None
 
     def set_cancel_callback(self, callback) -> None:
-        """设置外部取消检查回调"""
+        """Set external cancel check callback"""
         self._cancel_callback = callback
 
     @property
     def is_cancelled(self) -> bool:
-        """检查是否已取消（包含内部标志和外部回调）"""
+        """Check if canceled (contains internal flag and external callback)"""
         if self._cancelled:
             return True
-        # 检查外部回调
+        # Check for external callbacks
         if self._cancel_callback and self._cancel_callback():
             self._cancelled = True
             logger.info(f"[{self.name}] Detected cancellation from callback")
             return True
         return False
     
-    # ============ 协作方法 ============
+    # ============ collaborative approach ============
     
     def receive_handoff(self, handoff: TaskHandoff):
         """
-        接收来自前序 Agent 的任务交接
+        Receive from preamble Agent handover of tasks
         
         Args:
-            handoff: 任务交接对象
+            handoff: Task handover object
         """
         self._incoming_handoff = handoff
         logger.info(
@@ -548,21 +548,21 @@ class BaseAgent(ABC):
     
     def get_handoff_context(self) -> str:
         """
-        获取交接上下文（用于构建 LLM prompt）
+        Get the handover context (used to build LLM prompt)
         
         Returns:
-            格式化的上下文字符串
+            Formatted context string
         """
         if not self._incoming_handoff:
             return ""
         return self._incoming_handoff.to_prompt_context()
     
     def add_insight(self, insight: str):
-        """记录洞察"""
+        """Record insights"""
         self._insights.append(insight)
     
     def record_work(self, work: str):
-        """记录完成的工作"""
+        """Record work completed"""
         self._work_completed.append(work)
     
     def create_handoff(
@@ -576,19 +576,19 @@ class BaseAgent(ABC):
         context_data: Dict[str, Any] = None,
     ) -> TaskHandoff:
         """
-        创建任务交接
+        Create task handover
         
         Args:
-            to_agent: 目标 Agent
-            summary: 工作摘要
-            key_findings: 关键发现
-            suggested_actions: 建议的行动
-            attention_points: 需要关注的点
-            priority_areas: 优先分析区域
-            context_data: 上下文数据
+            to_agent: target Agent
+            summary: Work summary
+            key_findings: Key findings
+            suggested_actions: Recommended action
+            attention_points: Points that need attention
+            priority_areas: Priority analysis areas
+            context_data: contextual data
             
         Returns:
-            TaskHandoff 对象
+            TaskHandoff object
         """
         return TaskHandoff(
             from_agent=self.name,
@@ -605,13 +605,13 @@ class BaseAgent(ABC):
     
     def build_prompt_with_handoff(self, base_prompt: str) -> str:
         """
-        构建包含交接上下文的 prompt
+        Construct a handover context prompt
         
         Args:
-            base_prompt: 基础 prompt
+            base_prompt: Basics prompt
             
         Returns:
-            增强后的 prompt
+            enhanced prompt
         """
         handoff_context = self.get_handoff_context()
         if not handoff_context:
@@ -620,15 +620,15 @@ class BaseAgent(ABC):
         return f"""{base_prompt}
 
 ---
-## 前序 Agent 交接信息
+## Preface Agent handover information
 
 {handoff_context}
 
 ---
-请基于以上来自前序 Agent 的信息，结合你的专业能力开展工作。
+Please preface based on the above Agent information and combine it with your professional capabilities.
 """
     
-    # ============ 核心事件发射方法 ============
+    # ============ Core event emission method ============
     
     async def emit_event(
         self,
@@ -636,16 +636,16 @@ class BaseAgent(ABC):
         message: str,
         **kwargs
     ):
-        """发射事件"""
+        """launch event"""
         if self.event_emitter:
             from ..event_manager import AgentEventData
             
-            # 准备 metadata
+            # Prepare metadata
             metadata = kwargs.get("metadata", {}) or {}
             if "agent_name" not in metadata:
                 metadata["agent_name"] = self.name
             
-            # 分离已知字段和未知字段
+            # Separate known fields and unknown fields
             known_fields = {
                 "phase", "tool_name", "tool_input", "tool_output", 
                 "tool_duration_ms", "finding_id", "tokens_used"
@@ -656,7 +656,7 @@ class BaseAgent(ABC):
                 if k in known_fields:
                     event_kwargs[k] = v
                 elif k != "metadata":
-                    # 将未知字段放入 metadata
+                    # Put unknown fields into metadata
                     metadata[k] = v
             
             await self.event_emitter.emit(AgentEventData(
@@ -666,27 +666,27 @@ class BaseAgent(ABC):
                 **event_kwargs
             ))
     
-    # ============ LLM 思考相关事件 ============
+    # ============ LLM Think about related events ============
     
     async def emit_thinking(self, message: str):
-        """发射 LLM 思考事件"""
+        """launch LLM Think about events"""
         await self.emit_event("thinking", message)
     
     async def emit_llm_start(self, iteration: int):
-        """发射 LLM 开始思考事件"""
+        """launch LLM start thinking about events"""
         await self.emit_event(
             "llm_start",
-            f"[{self.name}] 第 {iteration} 轮迭代开始",
+            f"[{self.name}] No. {iteration} Round iteration starts",
             metadata={"iteration": iteration}
         )
     
     async def emit_llm_thought(self, thought: str, iteration: int):
-        """发射 LLM 思考内容事件 - 这是核心！展示 LLM 在想什么"""
-        # 截断过长的思考内容
+        """launch LLM Think content events - This is the core! show LLM what are you thinking about"""
+        # Cut off long thoughts
         display_thought = thought[:500] + "..." if len(thought) > 500 else thought
         await self.emit_event(
             "llm_thought",
-            f"[{self.name}] 思考: {display_thought}",
+            f"[{self.name}] think: {display_thought}",
             metadata={
                 "thought": thought,
                 "iteration": iteration,
@@ -694,14 +694,14 @@ class BaseAgent(ABC):
         )
     
     async def emit_thinking_start(self):
-        """发射开始思考事件（流式输出用）"""
-        await self.emit_event("thinking_start", "开始思考...")
+        """Emit start thinking event (for streaming output)"""
+        await self.emit_event("thinking_start", "start thinking...")
     
     async def emit_thinking_token(self, token: str, accumulated: str):
-        """发射思考 token 事件（流式输出用）"""
+        """launch thinking token Event (for streaming output)"""
         await self.emit_event(
             "thinking_token",
-            "",  # 不需要 message，前端从 metadata 获取
+            "",  # No need message, the front end starts from metadata get
             metadata={
                 "token": token,
                 "accumulated": accumulated,
@@ -709,18 +709,18 @@ class BaseAgent(ABC):
         )
     
     async def emit_thinking_end(self, full_response: str):
-        """发射思考结束事件（流式输出用）"""
+        """Emit the thought end event (for streaming output)"""
         await self.emit_event(
             "thinking_end",
-            "思考完成",
+            "Thinking completed",
             metadata={"accumulated": full_response}
         )
     
     async def emit_llm_decision(self, decision: str, reason: str = ""):
-        """发射 LLM 决策事件 - 展示 LLM 做了什么决定"""
+        """launch LLM decision event - show LLM what decision was made"""
         await self.emit_event(
             "llm_decision",
-            f"[{self.name}] 决策: {decision}" + (f" ({reason})" if reason else ""),
+            f"[{self.name}] decision making: {decision}" + (f" ({reason})" if reason else ""),
             metadata={
                 "decision": decision,
                 "reason": reason,
@@ -728,20 +728,20 @@ class BaseAgent(ABC):
         )
     
     async def emit_llm_complete(self, result_summary: str, tokens_used: int):
-        """发射 LLM 完成事件"""
+        """launch LLM completion event"""
         await self.emit_event(
             "llm_complete",
-            f"[{self.name}] 完成: {result_summary} (消耗 {tokens_used} tokens)",
+            f"[{self.name}] Complete: {result_summary} (consume {tokens_used} tokens)",
             metadata={
                 "tokens_used": tokens_used,
             }
         )
     
     async def emit_llm_action(self, action: str, action_input: Dict):
-        """发射 LLM 动作决策事件"""
+        """launch LLM action decision event"""
         await self.emit_event(
             "llm_action",
-            f"[{self.name}] 执行动作: {action}",
+            f"[{self.name}] perform action: {action}",
             metadata={
                 "action": action,
                 "action_input": action_input,
@@ -749,49 +749,49 @@ class BaseAgent(ABC):
         )
     
     async def emit_llm_observation(self, observation: str):
-        """发射 LLM 观察事件"""
-        # 截断过长的观察结果
+        """launch LLM Observe events"""
+        # Truncate observations that are too long
         display_obs = observation[:300] + "..." if len(observation) > 300 else observation
         await self.emit_event(
             "llm_observation",
-            f"[{self.name}] 观察结果: {display_obs}",
+            f"[{self.name}] Observations: {display_obs}",
             metadata={
-                "observation": observation[:2000],  # 限制存储长度
+                "observation": observation[:2000],  # Limit storage length
             }
         )
     
-    # ============ 工具调用相关事件 ============
+    # ============ Tool call related events ============
     
     async def emit_tool_call(self, tool_name: str, tool_input: Dict):
-        """发射工具调用事件"""
+        """Emit tool call event"""
         await self.emit_event(
             "tool_call",
-            f"[{self.name}] 调用工具: {tool_name}",
+            f"[{self.name}] Call tool: {tool_name}",
             tool_name=tool_name,
             tool_input=tool_input,
         )
     
     async def emit_tool_result(self, tool_name: str, result: str, duration_ms: int):
-        """发射工具结果事件"""
-        # 🔥 修复：确保 result 不为 None，避免显示 "None" 字符串
+        """Launch tool result event"""
+        #  Fix: Make sure result Not for None, to avoid showing "None" string
         safe_result = result if result and result != "None" else ""
-        tool_output_dict = {"result": safe_result[:2000] if safe_result else ""}  # 截断长输出
+        tool_output_dict = {"result": safe_result[:2000] if safe_result else ""}  # Truncate long output
         await self.emit_event(
             "tool_result",
-            f"[{self.name}] 工具 {tool_name} 完成 ({duration_ms}ms)",
+            f"[{self.name}] Tools {tool_name} Complete ({duration_ms}ms)",
             tool_name=tool_name,
             tool_output=tool_output_dict,
             tool_duration_ms=duration_ms,
         )
     
-    # ============ 发现相关事件 ============
+    # ============ Discover related events ============
 
     async def emit_finding(self, title: str, severity: str, vuln_type: str, file_path: str = "", is_verified: bool = False):
-        """发射漏洞发现事件"""
+        """Launch vulnerability discovery event"""
         import uuid
         finding_id = str(uuid.uuid4())
 
-        # 🔥 使用 EventManager.emit_finding 发送正确的事件类型
+        #  Use EventManager.emit_finding Send the correct event type
         if self.event_emitter and hasattr(self.event_emitter, 'emit_finding'):
             await self.event_emitter.emit_finding(
                 finding_id=finding_id,
@@ -801,18 +801,18 @@ class BaseAgent(ABC):
                 is_verified=is_verified,
             )
         else:
-            # 回退：使用通用事件发射
+            # Fallback: Use generic event emission
             severity_emoji = {
-                "critical": "🔴",
-                "high": "🟠",
-                "medium": "🟡",
-                "low": "🟢",
-            }.get(severity.lower(), "⚪")
+                "critical": "",
+                "high": "",
+                "medium": "",
+                "low": "",
+            }.get(severity.lower(), "")
 
             event_type = "finding_verified" if is_verified else "finding_new"
             await self.emit_event(
                 event_type,
-                f"{severity_emoji} [{self.name}] 发现漏洞: [{severity.upper()}] {title}\n   类型: {vuln_type}\n   位置: {file_path}",
+                f"{severity_emoji} [{self.name}] Discover vulnerabilities: [{severity.upper()}] {title}\n   Type: {vuln_type}\n   location: {file_path}",
                 metadata={
                     "id": finding_id,
                     "title": title,
@@ -823,18 +823,18 @@ class BaseAgent(ABC):
                 }
             )
     
-    # ============ 通用工具方法 ============
+    # ============ common tool methods ============
     
     async def call_tool(self, tool_name: str, **kwargs) -> Any:
         """
-        调用工具
+        Call tool
         
         Args:
-            tool_name: 工具名称
-            **kwargs: 工具参数
+            tool_name: Tool name
+            **kwargs: Tool parameters
             
         Returns:
-            工具执行结果
+            Tool execution results
         """
         tool = self.tools.get(tool_name)
         if not tool:
@@ -860,19 +860,19 @@ class BaseAgent(ABC):
         tools: Optional[List[Dict]] = None,
     ) -> Dict[str, Any]:
         """
-        调用 LLM
+        call LLM
         
         Args:
-            messages: 消息列表
-            tools: 可用工具描述
+            messages: Message list
+            tools: Description of available tools
 
         Returns:
-            LLM 响应
+            LLM response
         """
         self._iteration += 1
 
         try:
-            # 🔥 不传递 temperature 和 max_tokens，让 LLMService 使用用户配置
+            #  Not transitive temperature and max_tokens, let LLMService Use user configuration
             response = await self.llm_service.chat_completion(
                 messages=messages,
                 tools=tools,
@@ -888,7 +888,7 @@ class BaseAgent(ABC):
             raise
     
     def get_tool_descriptions(self) -> List[Dict[str, Any]]:
-        """获取工具描述（用于 LLM）"""
+        """Get tool description (for LLM)"""
         descriptions = []
         
         for name, tool in self.tools.items():
@@ -903,7 +903,7 @@ class BaseAgent(ABC):
                 }
             }
             
-            # 添加参数 schema
+            # Add parameters schema
             if hasattr(tool, 'args_schema') and tool.args_schema:
                 desc["function"]["parameters"] = tool.args_schema.schema()
             
@@ -912,7 +912,7 @@ class BaseAgent(ABC):
         return descriptions
     
     def get_stats(self) -> Dict[str, Any]:
-        """获取执行统计"""
+        """Get execution statistics"""
         return {
             "agent": self.name,
             "type": self.agent_type.value,
@@ -929,14 +929,14 @@ class BaseAgent(ABC):
         max_tokens: int = 100000,
     ) -> List[Dict[str, str]]:
         """
-        如果消息历史过长，自动压缩
+        If the message history is too long, automatically compress it
         
         Args:
-            messages: 消息列表
-            max_tokens: 最大token数
+            messages: Message list
+            max_tokens: maximumtokennumber
             
         Returns:
-            压缩后的消息列表
+            Compressed message list
         """
         from ...llm.memory_compressor import MemoryCompressor
         
@@ -950,7 +950,7 @@ class BaseAgent(ABC):
         
         return messages
     
-    # ============ 统一的流式 LLM 调用 ============
+    # ============ Unified streaming LLM call ============
 
     async def stream_llm_call(
         self,
@@ -960,43 +960,47 @@ class BaseAgent(ABC):
         auto_compress: bool = True,
     ) -> Tuple[str, int]:
         """
-        统一的流式 LLM 调用方法
+        Unified streaming LLM call method
 
-        所有 Agent 共用此方法，避免重复代码
+        all Agent Share this method to avoid duplication of code
 
         Args:
-            messages: 消息列表
-            temperature: 温度（None 时使用用户配置）
-            max_tokens: 最大 token 数（None 时使用用户配置）
-            auto_compress: 是否自动压缩过长的消息历史
+            messages: Message list
+            temperature: temperature (None when using user configuration)
+            max_tokens: maximum token number (None when using user configuration)
+            auto_compress: Whether to automatically compress long message history
 
         Returns:
-            (完整响应内容, token数量)
+            (Full response content, tokenQuantity)
         """
-        # 🔥 自动压缩过长的消息历史
+        #  Automatically compress long message history
         if auto_compress:
             messages = self.compress_messages_if_needed(messages)
 
         accumulated = ""
         total_tokens = 0
 
-        # 🔥 在开始 LLM 调用前检查取消
+        #  at the beginning LLM Check for cancellation before calling
         if self.is_cancelled:
             logger.info(f"[{self.name}] Cancelled before LLM call")
             return "", 0
 
-        logger.info(f"[{self.name}] 🚀 Starting stream_llm_call, emitting thinking_start...")
+        import asyncio
+        logger.info(f"[{self.name}]  API RateLimit protection: sleeping 12s to avoid 429 quota errors...")
+        await asyncio.sleep(12)
+
+        logger.info(f"[{self.name}]  Starting stream_llm_call, emitting thinking_start...")
         await self.emit_thinking_start()
-        logger.info(f"[{self.name}] ✅ thinking_start emitted, starting LLM stream...")
+        logger.info(f"[{self.name}]  thinking_start emitted, starting LLM stream...")
 
         try:
-            # 获取流式迭代器（传入 None 时使用用户配置）
+            # Get the streaming iterator (passed in None when using user configuration)
             stream = self.llm_service.chat_completion_stream(
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
-            # 兼容不同版本的 python async generator
+            # Compatible with different versions python async generator
             iterator = stream.__aiter__()
 
             import time
@@ -1004,14 +1008,14 @@ class BaseAgent(ABC):
             last_activity = time.time()
 
             while True:
-                # 检查取消
+                # Check canceled
                 if self.is_cancelled:
                     logger.info(f"[{self.name}] Cancelled during LLM streaming loop")
                     break
                 
                 try:
-                    # 🔥 使用用户配置的超时时间
-                    # 第一个 token 使用首Token超时，后续 token 使用流式超时
+                    #  Use user-configured timeout
+                    # first one token Use the firstTokentimeout, follow-up token Use streaming timeout
                     first_token_timeout = float(self._timeout_config.get('llm_first_token_timeout', 30))
                     stream_timeout = float(self._timeout_config.get('llm_stream_timeout', 60))
                     timeout = first_token_timeout if not first_token_received else stream_timeout
@@ -1023,17 +1027,17 @@ class BaseAgent(ABC):
                     if chunk["type"] == "token":
                         first_token_received = True
                         token = chunk["content"]
-                        # 🔥 累积 content，确保 accumulated 变量更新
-                        # 注意：某些 adapter 返回的 chunk["accumulated"] 可能已经包含了累积值，
-                        # 但为了安全起见，如果不一致，我们自己累积
+                        #  accumulate content, ensure accumulated Variable update
+                        # Note: some adapter returned chunk["accumulated"] may already contain cumulative values,
+                        # But to be on the safe side, if inconsistent, we accumulate it ourselves
                         if "accumulated" in chunk:
                             accumulated = chunk["accumulated"]
                         else:
-                            # 如果 adapter 没返回 accumulated，我们自己拼
-                            # 注意：如果是 token 类型，content 是增量
-                            # 如果 accumulated 被覆盖了，需要小心。
-                            # 实际上 service.py 中 chat_completion_stream 保证了 accumulated 存在
-                            # 这里我们信任 service 层的 accumulated
+                            # if adapter Did not return accumulated, we fight it ourselves
+                            # NOTE: If it is token type,content is the increment
+                            # if accumulated Covered, need to be careful.
+                            # actually service.py in chat_completion_stream Guaranteed accumulated exist
+                            # Here we trust service layered accumulated
                             pass
 
                         # Double check if accumulated is empty but we have token
@@ -1041,7 +1045,7 @@ class BaseAgent(ABC):
                             accumulated += token # Fallback
 
                         await self.emit_thinking_token(token, accumulated)
-                        # 🔥 CRITICAL: 让出控制权给事件循环，让 SSE 有机会发送事件
+                        #  CRITICAL: Yield control to the event loop and let SSE Opportunity to send events
                         await asyncio.sleep(0)
 
                     elif chunk["type"] == "done":
@@ -1060,12 +1064,12 @@ class BaseAgent(ABC):
                         if chunk.get("usage"):
                             total_tokens = chunk["usage"].get("total_tokens", 0)
 
-                        # 使用特殊前缀标记 API 错误，让调用方能够识别
-                        # 格式：[API_ERROR:error_type] user_message
+                        # Use special prefix tags API Error, so that the caller can identify
+                        # Format:[API_ERROR:error_type] user_message
                         if error_type in ("rate_limit", "quota_exceeded", "authentication", "connection"):
                             accumulated = f"[API_ERROR:{error_type}] {user_message}"
                         elif not accumulated:
-                            accumulated = f"[系统错误: {error_msg}] 请重新思考并输出你的决策。"
+                            accumulated = f"[System error: {error_msg}] Please rethink and output your decision."
                         break
 
                 except StopAsyncIteration:
@@ -1073,24 +1077,24 @@ class BaseAgent(ABC):
                 except asyncio.TimeoutError:
                     timeout_type = "First Token" if not first_token_received else "Stream"
                     logger.error(f"[{self.name}] LLM {timeout_type} Timeout ({timeout}s)")
-                    error_msg = f"LLM 响应超时 ({timeout_type}, {timeout}s)"
+                    error_msg = f"LLM Response timeout ({timeout_type}, {timeout}s)"
                     await self.emit_event("error", error_msg)
                     if not accumulated:
-                         accumulated = f"[超时错误: {timeout}s 无响应] 请尝试简化请求或重试。"
+                         accumulated = f"[timeout error: {timeout}s No response] Please try simplifying the request or try again."
                     break
                     
         except asyncio.CancelledError:
             logger.info(f"[{self.name}] LLM call cancelled")
             raise
         except Exception as e:
-            # 🔥 增强异常处理，避免吞掉错误
+            #  Enhance exception handling to avoid swallowing errors
             logger.error(f"[{self.name}] Unexpected error in stream_llm_call: {e}", exc_info=True)
-            await self.emit_event("error", f"LLM 调用错误: {str(e)}")
-            accumulated = f"[LLM调用错误: {str(e)}] 请重试。"
+            await self.emit_event("error", f"LLM Call error: {str(e)}")
+            accumulated = f"[LLMCall error: {str(e)}] Please try again."
         finally:
             await self.emit_thinking_end(accumulated)
         
-        # 🔥 记录空响应警告，帮助调试
+        #  Log empty response warnings to aid debugging
         if not accumulated or not accumulated.strip():
             logger.warning(f"[{self.name}] Empty LLM response returned (total_tokens: {total_tokens})")
         
@@ -1098,23 +1102,23 @@ class BaseAgent(ABC):
     
     async def execute_tool(self, tool_name: str, tool_input: Dict) -> str:
         """
-        统一的工具执行方法 - 支持取消和超时
+        Unified tool execution method - Supports cancellation and timeout
 
         Args:
-            tool_name: 工具名称
-            tool_input: 工具参数
+            tool_name: Tool name
+            tool_input: Tool parameters
 
         Returns:
-            工具执行结果字符串
+            Tool execution result string
         """
-        # 🔥 在执行工具前检查取消
+        #  Check for cancellation before executing tool
         if self.is_cancelled:
-            return "⚠️ 任务已取消"
+            return " Task canceled"
 
         tool = self.tools.get(tool_name)
 
         if not tool:
-            return f"错误: 工具 '{tool_name}' 不存在。可用工具: {list(self.tools.keys())}"
+            return f"Error: Tools '{tool_name}' Doesn't exist. Available tools: {list(self.tools.keys())}"
 
         try:
             self._tool_calls += 1
@@ -1123,9 +1127,9 @@ class BaseAgent(ABC):
             import time
             start = time.time()
 
-            # 🔥 根据工具类型设置不同的超时时间
+            #  Set different timeouts based on tool type
             tool_timeouts = {
-                "semgrep_scan": 120,      # 外部扫描工具需要更长时间
+                "semgrep_scan": 120,      # External scanning tools take longer
                 "bandit_scan": 90,
                 "gitleaks_scan": 60,
                 "npm_audit": 90,
@@ -1139,18 +1143,18 @@ class BaseAgent(ABC):
                 "sql_injection_test": 30,
                 "xss_test": 30,
             }
-            # 🔥 使用用户配置的默认工具超时时间
+            #  Use user-configured default tool timeout
             default_tool_timeout = self._timeout_config.get('tool_timeout', 60)
             timeout = tool_timeouts.get(tool_name, default_tool_timeout)
 
-            # 🔥 使用 asyncio.wait_for 添加超时控制，同时支持取消
+            #  Use asyncio.wait_for Add timeout control and support cancellation
             async def execute_with_cancel_check():
-                """包装工具执行，定期检查取消状态"""
-                # 创建工具执行任务
+                """Packaging tool execution, periodically checking cancellation status"""
+                # Create tools to perform tasks
                 execute_task = asyncio.create_task(tool.execute(**tool_input))
 
                 try:
-                    # 使用循环定期检查取消状态
+                    # Use a loop to periodically check the cancellation status
                     while not execute_task.done():
                         if self.is_cancelled:
                             execute_task.cancel()
@@ -1158,16 +1162,16 @@ class BaseAgent(ABC):
                                 await execute_task
                             except asyncio.CancelledError:
                                 pass
-                            raise asyncio.CancelledError("任务已取消")
+                            raise asyncio.CancelledError("Task canceled")
 
-                        # 等待任务完成或超时检查间隔
+                        # Wait for task completion or timeout check interval
                         try:
                             return await asyncio.wait_for(
                                 asyncio.shield(execute_task),
-                                timeout=0.5  # 每0.5秒检查一次取消状态
+                                timeout=0.5  # every0.5Check the cancellation status once every second
                             )
                         except asyncio.TimeoutError:
-                            continue  # 继续循环检查
+                            continue  # Continue checking
 
                     return await execute_task
                 except asyncio.CancelledError:
@@ -1182,73 +1186,73 @@ class BaseAgent(ABC):
                 )
             except asyncio.TimeoutError:
                 duration_ms = int((time.time() - start) * 1000)
-                await self.emit_tool_result(tool_name, f"超时 ({timeout}s)", duration_ms)
-                return f"⚠️ 工具 '{tool_name}' 执行超时 ({timeout}秒)，请尝试其他方法或减小操作范围。"
+                await self.emit_tool_result(tool_name, f"timeout ({timeout}s)", duration_ms)
+                return f" Tools '{tool_name}' Execution timeout ({timeout}seconds), please try other methods or reduce the operating range."
             except asyncio.CancelledError:
                 duration_ms = int((time.time() - start) * 1000)
-                await self.emit_tool_result(tool_name, "已取消", duration_ms)
-                return "⚠️ 任务已取消"
+                await self.emit_tool_result(tool_name, "Canceled", duration_ms)
+                return " Task canceled"
 
             duration_ms = int((time.time() - start) * 1000)
-            # 🔥 修复：确保传递有意义的结果字符串，避免 "None"
+            #  Fix: Make sure to pass a meaningful result string, avoid "None"
             result_preview = str(result.data)[:200] if result.data is not None else (result.error[:200] if result.error else "")
             await self.emit_tool_result(tool_name, result_preview, duration_ms)
 
-            # 🔥 工具执行后再次检查取消
+            #  Check again for cancellation after tool execution
             if self.is_cancelled:
-                return "⚠️ 任务已取消"
+                return " Task canceled"
 
             if result.success:
                 output = str(result.data)
 
-                # 包含 metadata 中的额外信息
+                # contains metadata additional information in
                 if result.metadata:
                     if "issues" in result.metadata:
-                        output += f"\n\n发现的问题:\n{json.dumps(result.metadata['issues'], ensure_ascii=False, indent=2)}"
+                        output += f"\n\nIssues found:\n{json.dumps(result.metadata['issues'], ensure_ascii=False, indent=2)}"
                     if "findings" in result.metadata:
-                        output += f"\n\n发现:\n{json.dumps(result.metadata['findings'][:10], ensure_ascii=False, indent=2)}"
+                        output += f"\n\ndiscover:\n{json.dumps(result.metadata['findings'][:10], ensure_ascii=False, indent=2)}"
 
-                # 截断过长输出
+                # Truncate output that is too long
                 if len(output) > 6000:
-                    output = output[:6000] + f"\n\n... [输出已截断，共 {len(str(result.data))} 字符]"
+                    output = output[:6000] + f"\n\n... [The output has been truncated, totaling {len(str(result.data))} character]"
                 return output
             else:
-                # 🔥 输出详细的错误信息，包括原始错误
-                error_msg = f"""⚠️ 工具执行失败
+                #  Output detailed error information, including the original error
+                error_msg = f""" Tool execution failed
 
-**工具**: {tool_name}
-**参数**: {json.dumps(tool_input, ensure_ascii=False, indent=2) if tool_input else '无'}
-**错误**: {result.error}
+**Tools**: {tool_name}
+**parameters**: {json.dumps(tool_input, ensure_ascii=False, indent=2) if tool_input else 'None'}
+**Error**: {result.error}
 
-请根据错误信息调整参数或尝试其他方法。"""
+Please adjust parameters according to the error message or try other methods."""
                 return error_msg
 
         except asyncio.CancelledError:
             logger.info(f"[{self.name}] Tool '{tool_name}' execution cancelled")
-            return "⚠️ 任务已取消"
+            return " Task canceled"
         except Exception as e:
             import traceback
             logger.error(f"Tool execution error: {e}")
-            # 🔥 输出完整的原始错误信息，包括堆栈跟踪
-            error_msg = f"""❌ 工具执行异常
+            #  Output the complete original error message, including stack trace
+            error_msg = f""" Tool execution exception
 
-**工具**: {tool_name}
-**参数**: {json.dumps(tool_input, ensure_ascii=False, indent=2) if tool_input else '无'}
-**错误类型**: {type(e).__name__}
-**错误信息**: {str(e)}
-**堆栈跟踪**:
+**Tools**: {tool_name}
+**parameters**: {json.dumps(tool_input, ensure_ascii=False, indent=2) if tool_input else 'None'}
+**Error type**: {type(e).__name__}
+**error message**: {str(e)}
+**stack trace**:
 ```
 {traceback.format_exc()}
 ```
 
-请分析错误原因，可能需要：
-1. 检查参数格式是否正确
-2. 尝试使用其他工具
-3. 如果是权限或资源问题，跳过该操作"""
+Please analyze the cause of the error. You may need to:
+1. Check whether the parameter format is correct
+2. Try other tools
+3. If it is a permission or resource issue, skip this operation"""
             return error_msg
     
     def get_tools_description(self) -> str:
-        """生成工具描述文本（用于 prompt）"""
+        """Generate tool description text (for prompt)"""
         tools_info = []
         for name, tool in self.tools.items():
             if name.startswith("_"):
