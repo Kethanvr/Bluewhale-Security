@@ -1,5 +1,5 @@
 """
-认证和授权漏洞知识
+Knowledge of Authentication and Authorization Vulnerabilities
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,63 +14,63 @@ AUTH_BYPASS = KnowledgeDocument(
     cwe_ids=["CWE-287", "CWE-306"],
     owasp_ids=["A07:2021"],
     content="""
-认证绕过允许攻击者在不提供有效凭证的情况下访问系统。
+Authentication bypass allows an attacker to access the system without providing valid credentials.
 
-## 危险模式
+## danger mode
 
-### JWT验证缺失
+### JWTMissing validation
 ```python
-# 危险 - 不验证签名
+# danger - Don't verify signature
 jwt.decode(token, options={"verify_signature": False})
 
-# 危险 - 允许none算法
+# danger - allownonealgorithm
 jwt.decode(token, algorithms=["HS256", "none"])
 
-# 危险 - 弱密钥
+# danger - weak key
 jwt.encode(payload, "secret", algorithm="HS256")
 ```
 
-### 会话管理问题
+### Session management issues
 ```python
-# 危险 - 可预测的会话ID
+# danger - Predictable sessionsID
 session_id = str(user_id)
 session_id = hashlib.md5(username.encode()).hexdigest()
 
-# 危险 - 会话固定
-session['user'] = user  # 登录后未重新生成session
+# danger - session pinning
+session['user'] = user  # Not regenerated after loginsession
 ```
 
-### 认证逻辑缺陷
+### Authentication logic flaw
 ```python
-# 危险 - 逻辑绕过
+# danger - Logic bypass
 if user.is_admin or request.args.get('admin') == 'true':
     return admin_panel()
 
-# 危险 - 默认凭证
+# danger - Default credentials
 if username == "admin" and password == "admin":
     return login_success()
 ```
 
-## 检测要点
-1. JWT的算法和签名验证
-2. 会话ID的随机性
-3. 登录后是否重新生成会话
-4. 认证逻辑的完整性
-5. 默认/硬编码凭证
+## Detection points
+1. JWTalgorithm and signature verification
+2. sessionIDof randomness
+3. Whether to regenerate the session after logging in
+4. Authentication logical integrity
+5. Default/Hardcoded credentials
 
-## 安全实践
-1. 强制验证JWT签名
-2. 使用强随机会话ID
-3. 登录后重新生成会话
-4. 多因素认证
-5. 账户锁定机制
+## safety practices
+1. Force verificationJWTsignature
+2. Use strong random sessionsID
+3. Regenerate session after login
+4. Multi-factor authentication
+5. Account lock mechanism
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 正确验证JWT
+# safe - Correct verificationJWT
 jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
 
-# 安全 - 登录后重新生成会话
+# safe - Regenerate session after login
 session.regenerate()
 session['user_id'] = user.id
 ```
@@ -87,52 +87,52 @@ IDOR = KnowledgeDocument(
     cwe_ids=["CWE-639"],
     owasp_ids=["A01:2021"],
     content="""
-IDOR（不安全的直接对象引用）允许攻击者通过修改参数访问其他用户的数据。
+IDOR(Insecure Direct Object Reference) allows an attacker to access other users' data by modifying parameters.
 
-## 危险模式
+## danger mode
 
-### 直接使用用户输入的ID
+### Directly using user inputID
 ```python
-# 危险 - 无权限检查
+# danger - No permission check
 @app.route('/api/user/<user_id>')
 def get_user(user_id):
     return User.query.get(user_id).to_dict()
 
-# 危险 - 文件访问
+# danger - file access
 @app.route('/download/<file_id>')
 def download(file_id):
     return send_file(f"/uploads/{file_id}")
 ```
 
-### API端点
+### APIendpoint
 ```python
-# 危险
-GET /api/orders/12345  # 可以改成其他订单ID
+# danger
+GET /api/orders/12345  # Can be changed to other ordersID
 GET /api/users/100/profile
 DELETE /api/documents/999
 ```
 
-## 攻击方式
-1. 递增/递减ID值
-2. 使用其他用户的ID
-3. 批量枚举
-4. 参数污染
+## Attack method
+1. Increment/DecreasingIDvalue
+2. Use another user'sID
+3. Batch enumeration
+4. Parameter contamination
 
-## 检测要点
-1. 检查所有使用ID参数的端点
-2. 验证是否有权限检查
-3. 检查是否验证资源所有权
-4. 关注批量操作接口
+## Detection points
+1. Check all usesIDendpoint of parameter
+2. Verify permissions check
+3. Check to verify resource ownership
+4. Pay attention to the batch operation interface
 
-## 安全实践
-1. 始终验证资源所有权
-2. 使用UUID代替自增ID
-3. 实现基于角色的访问控制
-4. 记录访问日志
+## safety practices
+1. Always verify resource ownership
+2. UseUUIDreplace auto-incrementID
+3. Implement role-based access control
+4. Record access log
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 验证所有权
+# safe - Verify ownership
 @app.route('/api/user/<user_id>')
 @login_required
 def get_user(user_id):
@@ -141,7 +141,7 @@ def get_user(user_id):
         abort(403)
     return user.to_dict()
 
-# 安全 - 使用当前用户上下文
+# safe - Use current user context
 @app.route('/api/profile')
 @login_required
 def get_profile():
@@ -160,57 +160,57 @@ BROKEN_ACCESS_CONTROL = KnowledgeDocument(
     cwe_ids=["CWE-284", "CWE-285"],
     owasp_ids=["A01:2021"],
     content="""
-访问控制失效允许用户执行超出其权限的操作。
+Access control failures allow users to perform actions beyond their permissions.
 
-## 危险模式
+## danger mode
 
-### 缺少权限检查
+### Missing permission check
 ```python
-# 危险 - 管理功能无权限验证
+# danger - No permission verification for management functions
 @app.route('/admin/delete_user/<user_id>')
 def delete_user(user_id):
     User.query.get(user_id).delete()
     return "Deleted"
 
-# 危险 - 仅前端隐藏
-# 前端隐藏了按钮，但API无保护
+# danger - Only frontend hidden
+# The frontend hides the button, butAPIno protection
 ```
 
-### 权限提升
+### Privilege escalation
 ```python
-# 危险 - 可修改角色
+# danger - Modifiable roles
 @app.route('/api/user/update', methods=['POST'])
 def update_user():
     user = current_user
-    user.role = request.json.get('role')  # 用户可自己提升权限
+    user.role = request.json.get('role')  # Users can upgrade their permissions themselves
     db.commit()
 ```
 
-### 水平越权
+### Horizontal ultra vires
 ```python
-# 危险 - 可访问其他用户数据
+# danger - Can access other user data
 @app.route('/api/orders')
 def get_orders():
-    user_id = request.args.get('user_id')  # 可指定任意用户
+    user_id = request.args.get('user_id')  # Any user can be specified
     return Order.query.filter_by(user_id=user_id).all()
 ```
 
-## 检测要点
-1. 所有敏感操作是否有权限检查
-2. 权限检查是否在服务端
-3. 是否可以修改自己的权限
-4. 是否可以访问其他用户的资源
+## Detection points
+1. Whether all sensitive operations have permission checks
+2. Check whether permissions are on the server side
+3. Can I modify my permissions?
+4. Can you access other users' resources?
 
-## 安全实践
-1. 默认拒绝所有访问
-2. 服务端强制权限检查
-3. 使用RBAC/ABAC
-4. 记录所有访问尝试
-5. 定期审计权限配置
+## safety practices
+1. All access is denied by default
+2. Server-side mandatory permission check
+3. UseRBAC/ABAC
+4. Log all access attempts
+5. Regularly audit permission configuration
 
-## 修复示例
+## Fix example
 ```python
-# 安全 - 装饰器检查权限
+# safe - Decorator checks permissions
 @app.route('/admin/delete_user/<user_id>')
 @login_required
 @admin_required
@@ -218,7 +218,7 @@ def delete_user(user_id):
     User.query.get(user_id).delete()
     return "Deleted"
 
-# 安全 - 白名单可修改字段
+# safe - Whitelist editable fields
 ALLOWED_FIELDS = ['name', 'email', 'avatar']
 @app.route('/api/user/update', methods=['POST'])
 @login_required
