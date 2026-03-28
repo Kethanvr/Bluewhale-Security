@@ -1,11 +1,11 @@
 """
-Agent 注册表和动态Agent树管理
+Agent Registry and updatesAgenttree management
 
-提供：
-- Agent实例注册和管理
-- 动态Agent树结构
-- Agent状态追踪
-- 子Agent创建和销毁
+Provided by:
+- AgentInstance registration and management
+- DynamicAgenttree structure
+- Agentstatus tracking
+- sonAgentCreate and destroy
 """
 
 import logging
@@ -21,34 +21,34 @@ logger = logging.getLogger(__name__)
 
 class AgentRegistry:
     """
-    Agent 注册表
+    Agent Registry
     
-    管理所有Agent实例，维护动态Agent树结构
+    Manage allAgentInstances, maintenance dynamicsAgenttree structure
     """
     
     def __init__(self):
         self._lock = threading.RLock()
         
-        # Agent图结构
+        # Agentgraph structure
         self._agent_graph: Dict[str, Any] = {
             "nodes": {},  # agent_id -> node_info
             "edges": [],  # {from, to, type}
         }
         
-        # Agent实例和状态
+        # AgentInstances and states
         self._agent_instances: Dict[str, Any] = {}  # agent_id -> agent_instance
         self._agent_states: Dict[str, "AgentState"] = {}  # agent_id -> state
         
-        # 消息队列
+        # message queue
         self._agent_messages: Dict[str, List[Dict[str, Any]]] = {}  # agent_id -> messages
         
-        # 根Agent
+        # rootAgent
         self._root_agent_id: Optional[str] = None
         
-        # 运行中的Agent线程
+        # RunningAgentthread
         self._running_agents: Dict[str, threading.Thread] = {}
     
-    # ============ Agent 注册 ============
+    # ============ Agent Register ============
     
     def register_agent(
         self,
@@ -62,23 +62,23 @@ class AgentRegistry:
         knowledge_modules: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
-        注册Agent到注册表
+        RegisterAgentto the registry
         
         Args:
-            agent_id: Agent唯一标识
-            agent_name: Agent名称
-            agent_type: Agent类型
-            task: 任务描述
-            parent_id: 父Agent ID
-            agent_instance: Agent实例
-            state: Agent状态
-            knowledge_modules: 加载的知识模块
+            agent_id: Agentunique identifier
+            agent_name: AgentName
+            agent_type: AgentType
+            task: Task description
+            parent_id: fatherAgent ID
+            agent_instance: AgentExample
+            state: AgentStatus
+            knowledge_modules: Loaded knowledge modules
             
         Returns:
-            注册的节点信息
+            Registered node information
         """
-        logger.debug(f"[AgentRegistry] register_agent 被调用: {agent_name} (id={agent_id}, parent={parent_id})")
-        logger.debug(f"[AgentRegistry] 当前节点数: {len(self._agent_graph['nodes'])}, 节点列表: {list(self._agent_graph['nodes'].keys())}")
+        logger.debug(f"[AgentRegistry] register_agent called: {agent_name} (id={agent_id}, parent={parent_id})")
+        logger.debug(f"[AgentRegistry] Current number of nodes: {len(self._agent_graph['nodes'])}, node list: {list(self._agent_graph['nodes'].keys())}")
         
         with self._lock:
             node = {
@@ -103,11 +103,11 @@ class AgentRegistry:
             if state:
                 self._agent_states[agent_id] = state
             
-            # 初始化消息队列
+            # Initialize message queue
             if agent_id not in self._agent_messages:
                 self._agent_messages[agent_id] = []
             
-            # 添加边（父子关系）
+            # Add edge (parent-child relationship)
             if parent_id:
                 self._agent_graph["edges"].append({
                     "from": parent_id,
@@ -116,20 +116,20 @@ class AgentRegistry:
                     "created_at": datetime.now(timezone.utc).isoformat(),
                 })
                 
-                # 更新父节点的children列表
+                # Update the parent node'schildrenlist
                 if parent_id in self._agent_graph["nodes"]:
                     self._agent_graph["nodes"][parent_id]["children"].append(agent_id)
             
-            # 设置根Agent
+            # Set rootAgent
             if parent_id is None and self._root_agent_id is None:
                 self._root_agent_id = agent_id
             
-            logger.debug(f"[AgentRegistry] 注册完成: {agent_name} ({agent_id}), parent: {parent_id}")
-            logger.debug(f"[AgentRegistry] 注册后节点数: {len(self._agent_graph['nodes'])}, 节点列表: {list(self._agent_graph['nodes'].keys())}")
+            logger.debug(f"[AgentRegistry] Registration completed: {agent_name} ({agent_id}), parent: {parent_id}")
+            logger.debug(f"[AgentRegistry] Number of nodes after registration: {len(self._agent_graph['nodes'])}, node list: {list(self._agent_graph['nodes'].keys())}")
             return node
     
     def unregister_agent(self, agent_id: str) -> None:
-        """注销Agent"""
+        """Log outAgent"""
         with self._lock:
             if agent_id in self._agent_graph["nodes"]:
                 del self._agent_graph["nodes"][agent_id]
@@ -139,7 +139,7 @@ class AgentRegistry:
             self._agent_messages.pop(agent_id, None)
             self._running_agents.pop(agent_id, None)
             
-            # 移除相关边
+            # Remove relevant edges
             self._agent_graph["edges"] = [
                 e for e in self._agent_graph["edges"]
                 if e["from"] != agent_id and e["to"] != agent_id
@@ -147,7 +147,7 @@ class AgentRegistry:
             
             logger.debug(f"Unregistered agent: {agent_id}")
     
-    # ============ Agent 状态更新 ============
+    # ============ Agent status update ============
     
     def update_agent_status(
         self,
@@ -155,7 +155,7 @@ class AgentRegistry:
         status: str,
         result: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """更新Agent状态"""
+        """updateAgentStatus"""
         with self._lock:
             if agent_id in self._agent_graph["nodes"]:
                 node = self._agent_graph["nodes"][agent_id]
@@ -170,32 +170,32 @@ class AgentRegistry:
                 logger.debug(f"Updated agent {agent_id} status to {status}")
     
     def get_agent_status(self, agent_id: str) -> Optional[str]:
-        """获取Agent状态"""
+        """getAgentStatus"""
         with self._lock:
             if agent_id in self._agent_graph["nodes"]:
                 return self._agent_graph["nodes"][agent_id]["status"]
             return None
     
-    # ============ Agent 查询 ============
+    # ============ Agent Query ============
     
     def get_agent(self, agent_id: str) -> Optional[Any]:
-        """获取Agent实例"""
+        """getAgentExample"""
         return self._agent_instances.get(agent_id)
     
     def get_agent_state(self, agent_id: str) -> Optional["AgentState"]:
-        """获取Agent状态"""
+        """getAgentStatus"""
         return self._agent_states.get(agent_id)
     
     def get_agent_node(self, agent_id: str) -> Optional[Dict[str, Any]]:
-        """获取Agent节点信息"""
+        """getAgentNode information"""
         return self._agent_graph["nodes"].get(agent_id)
     
     def get_root_agent_id(self) -> Optional[str]:
-        """获取根Agent ID"""
+        """get rootAgent ID"""
         return self._root_agent_id
     
     def get_children(self, agent_id: str) -> List[str]:
-        """获取子Agent ID列表"""
+        """Get subAgent IDlist"""
         with self._lock:
             node = self._agent_graph["nodes"].get(agent_id)
             if node:
@@ -203,17 +203,17 @@ class AgentRegistry:
             return []
     
     def get_parent(self, agent_id: str) -> Optional[str]:
-        """获取父Agent ID"""
+        """Get parentAgent ID"""
         with self._lock:
             node = self._agent_graph["nodes"].get(agent_id)
             if node:
                 return node.get("parent_id")
             return None
     
-    # ============ Agent 树操作 ============
+    # ============ Agent tree operations ============
     
     def get_agent_tree(self) -> Dict[str, Any]:
-        """获取完整的Agent树结构"""
+        """get completeAgenttree structure"""
         with self._lock:
             return {
                 "nodes": dict(self._agent_graph["nodes"]),
@@ -222,7 +222,7 @@ class AgentRegistry:
             }
     
     def get_agent_tree_view(self, agent_id: Optional[str] = None) -> str:
-        """获取Agent树的文本视图"""
+        """getAgenttree text view"""
         with self._lock:
             lines = ["=== AGENT TREE ==="]
             
@@ -237,12 +237,12 @@ class AgentRegistry:
                 
                 indent = "  " * depth
                 status_emoji = {
-                    "running": "🔄",
-                    "waiting": "⏳",
-                    "completed": "✅",
-                    "failed": "❌",
-                    "stopped": "🛑",
-                }.get(node["status"], "❓")
+                    "running": "",
+                    "waiting": "",
+                    "completed": "",
+                    "failed": "",
+                    "stopped": "",
+                }.get(node["status"], "")
                 
                 lines.append(f"{indent}{status_emoji} {node['name']} ({aid})")
                 lines.append(f"{indent}   Task: {node['task'][:50]}...")
@@ -258,7 +258,7 @@ class AgentRegistry:
             return "\n".join(lines)
     
     def get_statistics(self) -> Dict[str, int]:
-        """获取统计信息"""
+        """Get statistics"""
         with self._lock:
             stats = {
                 "total": len(self._agent_graph["nodes"]),
@@ -276,10 +276,10 @@ class AgentRegistry:
             
             return stats
     
-    # ============ 清理 ============
+    # ============ clean up ============
     
     def clear(self) -> None:
-        """清空注册表"""
+        """Clear registry"""
         with self._lock:
             self._agent_graph = {"nodes": {}, "edges": []}
             self._agent_instances.clear()
@@ -290,7 +290,7 @@ class AgentRegistry:
             logger.debug("Agent registry cleared")
     
     def cleanup_finished_agents(self) -> int:
-        """清理已完成的Agent"""
+        """Clean up completedAgent"""
         with self._lock:
             finished_ids = [
                 aid for aid, node in self._agent_graph["nodes"].items()
@@ -298,12 +298,12 @@ class AgentRegistry:
             ]
             
             for aid in finished_ids:
-                # 保留节点信息，但清理实例
+                # Keep node information but clean up instances
                 self._agent_instances.pop(aid, None)
                 self._running_agents.pop(aid, None)
             
             return len(finished_ids)
 
 
-# 全局注册表实例
+# Global registry instance
 agent_registry = AgentRegistry()
