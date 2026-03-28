@@ -1,6 +1,6 @@
 """
-RAG 检索工具
-支持语义检索代码
+RAG Search tool
+Support semantic retrieval code
 """
 
 from typing import Optional, List
@@ -11,17 +11,17 @@ from app.services.rag import CodeRetriever
 
 
 class RAGQueryInput(BaseModel):
-    """RAG 查询输入参数"""
-    query: str = Field(description="搜索查询，描述你要找的代码功能或特征")
-    top_k: int = Field(default=10, description="返回结果数量")
-    file_path: Optional[str] = Field(default=None, description="限定搜索的文件路径")
-    language: Optional[str] = Field(default=None, description="限定编程语言")
+    """RAG Query input parameters"""
+    query: str = Field(description="Search query that describes the code function or feature you are looking for")
+    top_k: int = Field(default=10, description="Number of results returned")
+    file_path: Optional[str] = Field(default=None, description="Limit the search file path")
+    language: Optional[str] = Field(default=None, description="limited programming language")
     
 
 class RAGQueryTool(AgentTool):
     """
-    RAG 代码检索工具
-    使用语义搜索在代码库中查找相关代码
+    RAG Code retrieval tool
+    Use semantic search to find related code in your code base
     """
     
     def __init__(self, retriever: CodeRetriever):
@@ -34,21 +34,21 @@ class RAGQueryTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """在代码库中进行语义搜索。
-使用场景:
-- 查找特定功能的实现代码
-- 查找调用某个函数的代码
-- 查找处理用户输入的代码
-- 查找数据库操作相关代码
-- 查找认证/授权相关代码
+        return """Semantic search in the code base.
+Usage scenarios:
+- Find implementation code for a specific function
+- Find code that calls a function
+- Find code that handles user input
+- Find code related to database operations
+- Find Certifications/Authorization related codes
 
-输入: 
-- query: 描述你要查找的代码，例如 "处理用户登录的函数"、"SQL查询执行"、"文件上传处理"
-- top_k: 返回结果数量（默认10）
-- file_path: 可选，限定在某个文件中搜索
-- language: 可选，限定编程语言
+input: 
+- query: Describe the code you are looking for, e.g. "Function to handle user login","SQLQuery execution","File upload processing"
+- top_k: Number of results returned (default10)
+- file_path: Optional, limit the search to a certain file
+- language: Optional, limited programming language
 
-输出: 相关的代码片段列表，包含文件路径、行号、代码内容和相似度分数"""
+output: List of related code snippets, including file path, line number, code content and similarity score"""
     
     @property
     def args_schema(self):
@@ -62,7 +62,7 @@ class RAGQueryTool(AgentTool):
         language: Optional[str] = None,
         **kwargs
     ) -> ToolResult:
-        """执行 RAG 检索"""
+        """execute RAG Search"""
         try:
             results = await self.retriever.retrieve(
                 query=query,
@@ -74,22 +74,22 @@ class RAGQueryTool(AgentTool):
             if not results:
                 return ToolResult(
                     success=True,
-                    data="没有找到相关代码",
+                    data="No relevant code found",
                     metadata={"query": query, "results_count": 0}
                 )
             
-            # 格式化输出
-            output_parts = [f"找到 {len(results)} 个相关代码片段:\n"]
+            # Formatted output
+            output_parts = [f"found {len(results)} related code snippets:\n"]
             
             for i, result in enumerate(results):
-                output_parts.append(f"\n--- 结果 {i+1} (相似度: {result.score:.2f}) ---")
-                output_parts.append(f"文件: {result.file_path}")
-                output_parts.append(f"行号: {result.line_start}-{result.line_end}")
+                output_parts.append(f"\n--- result {i+1} (Similarity: {result.score:.2f}) ---")
+                output_parts.append(f"File: {result.file_path}")
+                output_parts.append(f"Line number: {result.line_start}-{result.line_end}")
                 if result.name:
-                    output_parts.append(f"名称: {result.name}")
+                    output_parts.append(f"Name: {result.name}")
                 if result.security_indicators:
-                    output_parts.append(f"安全指标: {', '.join(result.security_indicators)}")
-                output_parts.append(f"代码:\n```{result.language}\n{result.content}\n```")
+                    output_parts.append(f"Security indicators: {', '.join(result.security_indicators)}")
+                output_parts.append(f"code:\n```{result.language}\n{result.content}\n```")
             
             return ToolResult(
                 success=True,
@@ -104,22 +104,22 @@ class RAGQueryTool(AgentTool):
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"RAG 检索失败: {str(e)}",
+                error=f"RAG Retrieval failed: {str(e)}",
             )
 
 
 class SecurityCodeSearchInput(BaseModel):
-    """安全代码搜索输入"""
+    """Security code search input"""
     vulnerability_type: str = Field(
-        description="漏洞类型: sql_injection, xss, command_injection, path_traversal, ssrf, deserialization, auth_bypass, hardcoded_secret"
+        description="Vulnerability type: sql_injection, xss, command_injection, path_traversal, ssrf, deserialization, auth_bypass, hardcoded_secret"
     )
-    top_k: int = Field(default=20, description="返回结果数量")
+    top_k: int = Field(default=20, description="Number of results returned")
 
 
 class SecurityCodeSearchTool(AgentTool):
     """
-    安全相关代码搜索工具
-    专门用于查找可能存在安全漏洞的代码
+    Security related code search tool
+    Designed specifically to find code that may have security vulnerabilities
     """
     
     def __init__(self, retriever: CodeRetriever):
@@ -132,18 +132,18 @@ class SecurityCodeSearchTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """搜索可能存在安全漏洞的代码。
-专门针对特定漏洞类型进行搜索。
+        return """Search code for possible security vulnerabilities.
+Search specifically for specific vulnerability types.
 
-支持的漏洞类型:
-- sql_injection: SQL 注入
-- xss: 跨站脚本
-- command_injection: 命令注入
-- path_traversal: 路径遍历
-- ssrf: 服务端请求伪造
-- deserialization: 不安全的反序列化
-- auth_bypass: 认证绕过
-- hardcoded_secret: 硬编码密钥"""
+Supported vulnerability types:
+- sql_injection: SQL Inject
+- xss: cross-site scripting
+- command_injection: command injection
+- path_traversal: path traversal
+- ssrf: Server request forgery
+- deserialization: Unsafe deserialization
+- auth_bypass: Authentication bypass
+- hardcoded_secret: hardcoded key"""
     
     @property
     def args_schema(self):
@@ -155,7 +155,7 @@ class SecurityCodeSearchTool(AgentTool):
         top_k: int = 20,
         **kwargs
     ) -> ToolResult:
-        """执行安全代码搜索"""
+        """Perform a secure code search"""
         try:
             results = await self.retriever.retrieve_security_related(
                 vulnerability_type=vulnerability_type,
@@ -165,19 +165,19 @@ class SecurityCodeSearchTool(AgentTool):
             if not results:
                 return ToolResult(
                     success=True,
-                    data=f"没有找到与 {vulnerability_type} 相关的代码",
+                    data=f"Not found with {vulnerability_type} Related code",
                     metadata={"vulnerability_type": vulnerability_type, "results_count": 0}
                 )
             
-            # 格式化输出
-            output_parts = [f"找到 {len(results)} 个可能与 {vulnerability_type} 相关的代码:\n"]
+            # Formatted output
+            output_parts = [f"found {len(results)} possible with {vulnerability_type} Related code:\n"]
             
             for i, result in enumerate(results):
-                output_parts.append(f"\n--- 可疑代码 {i+1} ---")
-                output_parts.append(f"文件: {result.file_path}:{result.line_start}")
+                output_parts.append(f"\n--- suspicious code {i+1} ---")
+                output_parts.append(f"File: {result.file_path}:{result.line_start}")
                 if result.security_indicators:
-                    output_parts.append(f"⚠️ 安全指标: {', '.join(result.security_indicators)}")
-                output_parts.append(f"代码:\n```{result.language}\n{result.content}\n```")
+                    output_parts.append(f" Security indicators: {', '.join(result.security_indicators)}")
+                output_parts.append(f"code:\n```{result.language}\n{result.content}\n```")
             
             return ToolResult(
                 success=True,
@@ -190,40 +190,40 @@ class SecurityCodeSearchTool(AgentTool):
             
         except Exception as e:
             error_msg = str(e)
-            # 提供更友好的错误信息
+            # Provide friendlier error messages
             if "401" in error_msg or "Unauthorized" in error_msg:
                 return ToolResult(
                     success=False,
-                    error=f"安全代码搜索失败: API 认证失败（401 Unauthorized）。\n"
-                          f"请检查系统配置中的 LLM API Key 是否正确设置。\n"
-                          f"错误详情: {error_msg[:200]}",
+                    error=f"Security code search failed: API Authentication failed (401 Unauthorized).\n"
+                          f"Please check the system configuration LLM API Key Is it set correctly?\n"
+                          f"Error details: {error_msg[:200]}",
                 )
             elif "403" in error_msg or "Forbidden" in error_msg:
                 return ToolResult(
                     success=False,
-                    error=f"安全代码搜索失败: API 访问被拒绝（403 Forbidden）。\n"
-                          f"请检查 API Key 是否有足够的权限。\n"
-                          f"错误详情: {error_msg[:200]}",
+                    error=f"Security code search failed: API Access Denied (403 Forbidden).\n"
+                          f"please check API Key Do you have sufficient permissions?\n"
+                          f"Error details: {error_msg[:200]}",
                 )
             else:
                 return ToolResult(
                     success=False,
-                    error=f"安全代码搜索失败: {error_msg[:500]}",
+                    error=f"Security code search failed: {error_msg[:500]}",
                 )
 
 
 class FunctionContextInput(BaseModel):
-    """函数上下文搜索输入"""
-    function_name: str = Field(description="函数名称")
-    file_path: Optional[str] = Field(default=None, description="文件路径")
-    include_callers: bool = Field(default=True, description="是否包含调用者")
-    include_callees: bool = Field(default=True, description="是否包含被调用的函数")
+    """Function context search input"""
+    function_name: str = Field(description="function name")
+    file_path: Optional[str] = Field(default=None, description="file path")
+    include_callers: bool = Field(default=True, description="Whether to include the caller")
+    include_callees: bool = Field(default=True, description="Whether to include the called function")
 
 
 class FunctionContextTool(AgentTool):
     """
-    函数上下文搜索工具
-    查找函数的定义、调用者和被调用者
+    Function context search tool
+    Find function definition, caller and callee
     """
     
     def __init__(self, retriever: CodeRetriever):
@@ -236,14 +236,14 @@ class FunctionContextTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """查找函数的上下文信息，包括定义、调用者和被调用的函数。
-用于追踪数据流和理解函数的使用方式。
+        return """Find contextual information about a function, including its definition, caller, and called functions.
+Used to trace data flow and understand how functions are used.
 
-输入:
-- function_name: 要查找的函数名
-- file_path: 可选，限定文件路径
-- include_callers: 是否查找调用此函数的代码
-- include_callees: 是否查找此函数调用的其他函数"""
+input:
+- function_name: function name to look for
+- file_path: Optional, qualified file path
+- include_callers: Whether to find the code that calls this function
+- include_callees: Whether to find other functions called by this function"""
     
     @property
     def args_schema(self):
@@ -257,7 +257,7 @@ class FunctionContextTool(AgentTool):
         include_callees: bool = True,
         **kwargs
     ) -> ToolResult:
-        """执行函数上下文搜索"""
+        """Perform function context search"""
         try:
             context = await self.retriever.retrieve_function_context(
                 function_name=function_name,
@@ -266,27 +266,27 @@ class FunctionContextTool(AgentTool):
                 include_callees=include_callees,
             )
             
-            output_parts = [f"函数 '{function_name}' 的上下文分析:\n"]
+            output_parts = [f"function '{function_name}' contextual analysis:\n"]
             
-            # 函数定义
+            # function definition
             if context["definition"]:
-                output_parts.append("### 函数定义:")
+                output_parts.append("### function definition:")
                 for result in context["definition"]:
-                    output_parts.append(f"文件: {result.file_path}:{result.line_start}")
+                    output_parts.append(f"File: {result.file_path}:{result.line_start}")
                     output_parts.append(f"```{result.language}\n{result.content}\n```")
             else:
-                output_parts.append("未找到函数定义")
+                output_parts.append("Function definition not found")
             
-            # 调用者
+            # caller
             if context["callers"]:
-                output_parts.append(f"\n### 调用此函数的代码 ({len(context['callers'])} 处):")
+                output_parts.append(f"\n### The code that calls this function ({len(context['callers'])} at):")
                 for result in context["callers"][:5]:
                     output_parts.append(f"- {result.file_path}:{result.line_start}")
                     output_parts.append(f"```{result.language}\n{result.content[:500]}\n```")
             
-            # 被调用者
+            # callee
             if context["callees"]:
-                output_parts.append(f"\n### 此函数调用的其他函数:")
+                output_parts.append(f"\n### Other functions called by this function:")
                 for result in context["callees"][:5]:
                     if result.name:
                         output_parts.append(f"- {result.name} ({result.file_path})")
@@ -305,6 +305,6 @@ class FunctionContextTool(AgentTool):
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"函数上下文搜索失败: {str(e)}",
+                error=f"Function context search failed: {str(e)}",
             )
 
