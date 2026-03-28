@@ -1,5 +1,5 @@
 """
-XXE (XML外部实体注入) 漏洞知识
+XXE (XMLExternal entity injection) Vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,34 +14,34 @@ XXE = KnowledgeDocument(
     cwe_ids=["CWE-611"],
     owasp_ids=["A05:2021"],
     content="""
-XXE允许攻击者通过XML外部实体读取服务器文件、执行SSRF攻击或导致拒绝服务。
+XXEAllow attackers to passXMLExternal entities read server files and executeSSRFattack or cause a denial of service.
 
-## 危险模式
+## danger mode
 
 ### Python
 ```python
-# 危险 - lxml默认配置
+# danger - lxmlDefault configuration
 from lxml import etree
 doc = etree.parse(user_xml)
 doc = etree.fromstring(user_xml)
 
-# 危险 - xml.etree (Python < 3.7.1)
+# danger - xml.etree (Python < 3.7.1)
 import xml.etree.ElementTree as ET
 ET.parse(user_xml)
 
-# 危险 - xml.dom
+# danger - xml.dom
 from xml.dom import minidom
 minidom.parseString(user_xml)
 ```
 
 ### Java
 ```java
-// 危险 - DocumentBuilder默认配置
+// danger - DocumentBuilderDefault configuration
 DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
 DocumentBuilder db = dbf.newDocumentBuilder();
 Document doc = db.parse(userInput);
 
-// 危险 - SAXParser
+// danger - SAXParser
 SAXParserFactory spf = SAXParserFactory.newInstance();
 SAXParser parser = spf.newSAXParser();
 parser.parse(userInput, handler);
@@ -49,15 +49,15 @@ parser.parse(userInput, handler);
 
 ### PHP
 ```php
-// 危险
+// danger
 $doc = simplexml_load_string($xml);
 $doc = new DOMDocument();
 $doc->loadXML($xml);
 ```
 
-## 攻击载荷
+## Attack payload
 
-### 文件读取
+### file reading
 ```xml
 <?xml version="1.0"?>
 <!DOCTYPE foo [
@@ -75,7 +75,7 @@ $doc->loadXML($xml);
 <root>&xxe;</root>
 ```
 
-### 拒绝服务 (Billion Laughs)
+### Denial of service (Billion Laughs)
 ```xml
 <?xml version="1.0"?>
 <!DOCTYPE lolz [
@@ -86,23 +86,23 @@ $doc->loadXML($xml);
 <root>&lol3;</root>
 ```
 
-## 检测要点
-1. 所有XML解析代码
-2. 是否禁用了外部实体
-3. 是否禁用了DTD处理
-4. 用户输入是否直接解析
+## Detection points
+1. allXMLparse code
+2. Whether external entities are disabled
+3. Is it disabledDTDProcess
+4. Whether user input is parsed directly
 
-## 安全实践
-1. 禁用外部实体
-2. 禁用DTD处理
-3. 使用JSON代替XML
-4. 输入验证
+## safety practices
+1. Disable external entities
+2. DisableDTDProcess
+3. UseJSONinstead ofXML
+4. Input validation
 
-## 修复示例
+## Fix example
 
 ### Python
 ```python
-# 安全 - lxml禁用实体
+# safe - lxmlDisable entity
 from lxml import etree
 parser = etree.XMLParser(
     resolve_entities=False,
@@ -112,14 +112,14 @@ parser = etree.XMLParser(
 )
 doc = etree.parse(user_xml, parser)
 
-# 安全 - defusedxml
+# safe - defusedxml
 import defusedxml.ElementTree as ET
 doc = ET.parse(user_xml)
 ```
 
 ### Java
 ```java
-// 安全 - 禁用外部实体
+// safe - Disable external entities
 DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
 dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
 dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
