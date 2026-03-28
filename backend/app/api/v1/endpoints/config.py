@@ -157,8 +157,8 @@ async def get_default_config_endpoint() -> Any:
 @router.get("/me", response_model=UserConfigResponse)
 async def get_my_config(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """获取当前用户的配置（合并用户配置和系统默认配置）"""
     result = await db.execute(
         select(UserConfig).where(UserConfig.user_id == current_user.id)
@@ -209,8 +209,8 @@ async def get_my_config(
 async def update_my_config(
     config_in: UserConfigRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """更新当前用户的配置"""
     result = await db.execute(
         select(UserConfig).where(UserConfig.user_id == current_user.id)
@@ -277,8 +277,8 @@ async def update_my_config(
 @router.delete("/me")
 async def delete_my_config(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """删除当前用户的配置（恢复为默认）"""
     result = await db.execute(
         select(UserConfig).where(UserConfig.user_id == current_user.id)
@@ -314,8 +314,8 @@ class LLMTestResponse(BaseModel):
 async def test_llm_connection(
     request: LLMTestRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """测试LLM连接是否正常"""
     from app.services.llm.factory import LLMFactory, NATIVE_ONLY_PROVIDERS
     from app.services.llm.adapters import LiteLLMAdapter, BaiduAdapter, MinimaxAdapter, DoubaoAdapter
