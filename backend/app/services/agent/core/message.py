@@ -1,10 +1,10 @@
 """
-Agent 间通信机制
+Agent communication mechanism
 
-提供：
-- 消息类型定义
-- 消息队列管理
-- Agent间消息传递
+Provided by:
+- Message type definition
+- Message queue management
+- Agentmessage passing
 """
 
 import logging
@@ -18,16 +18,16 @@ logger = logging.getLogger(__name__)
 
 
 class MessageType(str, Enum):
-    """消息类型"""
-    QUERY = "query"              # 查询消息（请求信息）
-    INSTRUCTION = "instruction"  # 指令消息（要求执行操作）
-    INFORMATION = "information"  # 信息消息（分享发现或状态）
-    RESULT = "result"            # 结果消息（任务完成报告）
-    ERROR = "error"              # 错误消息
+    """Message type"""
+    QUERY = "query"              # Query message (request information)
+    INSTRUCTION = "instruction"  # Command message (request to perform an action)
+    INFORMATION = "information"  # Information messages (share findings or status)
+    RESULT = "result"            # Result messages (task completion reports)
+    ERROR = "error"              # error message
 
 
 class MessagePriority(str, Enum):
-    """消息优先级"""
+    """Message priority"""
     LOW = "low"
     NORMAL = "normal"
     HIGH = "high"
@@ -37,9 +37,9 @@ class MessagePriority(str, Enum):
 @dataclass
 class AgentMessage:
     """
-    Agent 消息
+    Agent news
     
-    用于Agent间通信的消息结构
+    used forAgentMessage structure for communication between
     """
     id: str = field(default_factory=lambda: f"msg_{uuid.uuid4().hex[:8]}")
     from_agent: str = ""
@@ -49,15 +49,15 @@ class AgentMessage:
     priority: MessagePriority = MessagePriority.NORMAL
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     
-    # 状态
+    # Status
     delivered: bool = False
     read: bool = False
     
-    # 附加数据
+    # Additional data
     metadata: Dict[str, Any] = field(default_factory=dict)
     
     def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
+        """Convert to dictionary"""
         return {
             "id": self.id,
             "from": self.from_agent,
@@ -73,7 +73,7 @@ class AgentMessage:
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AgentMessage":
-        """从字典创建"""
+        """Create from dictionary"""
         return cls(
             id=data.get("id", f"msg_{uuid.uuid4().hex[:8]}"),
             from_agent=data.get("from", ""),
@@ -88,7 +88,7 @@ class AgentMessage:
         )
     
     def to_xml(self) -> str:
-        """转换为XML格式（用于LLM理解）"""
+        """Convert toXMLformat (forLLMunderstand)"""
         return f"""<inter_agent_message>
     <sender>
         <agent_id>{self.from_agent}</agent_id>
@@ -106,9 +106,9 @@ class AgentMessage:
 
 class MessageBus:
     """
-    消息总线
+    message bus
     
-    管理Agent间的消息传递
+    managementAgentmessage passing between
     """
     
     def __init__(self):
@@ -116,13 +116,13 @@ class MessageBus:
         self._message_history: List[AgentMessage] = []
     
     def create_queue(self, agent_id: str) -> None:
-        """为Agent创建消息队列"""
+        """forAgentCreate message queue"""
         if agent_id not in self._queues:
             self._queues[agent_id] = []
             logger.debug(f"Created message queue for agent: {agent_id}")
     
     def delete_queue(self, agent_id: str) -> None:
-        """删除Agent的消息队列"""
+        """DeleteAgentmessage queue"""
         if agent_id in self._queues:
             del self._queues[agent_id]
             logger.debug(f"Deleted message queue for agent: {agent_id}")
@@ -137,18 +137,18 @@ class MessageBus:
         metadata: Optional[Dict[str, Any]] = None,
     ) -> AgentMessage:
         """
-        发送消息
+        Send message
         
         Args:
-            from_agent: 发送者Agent ID
-            to_agent: 接收者Agent ID
-            content: 消息内容
-            message_type: 消息类型
-            priority: 优先级
-            metadata: 附加数据
+            from_agent: senderAgent ID
+            to_agent: receiverAgent ID
+            content: Message content
+            message_type: Message type
+            priority: priority
+            metadata: Additional data
             
         Returns:
-            发送的消息
+            Sent message
         """
         message = AgentMessage(
             from_agent=from_agent,
@@ -159,15 +159,15 @@ class MessageBus:
             metadata=metadata or {},
         )
         
-        # 确保目标队列存在
+        # Make sure the target queue exists
         if to_agent not in self._queues:
             self.create_queue(to_agent)
         
-        # 添加到队列
+        # add to queue
         self._queues[to_agent].append(message)
         message.delivered = True
         
-        # 记录历史
+        # record history
         self._message_history.append(message)
         
         logger.debug(f"Message sent from {from_agent} to {to_agent}: {content[:50]}...")
@@ -180,15 +180,15 @@ class MessageBus:
         mark_as_read: bool = True,
     ) -> List[AgentMessage]:
         """
-        获取Agent的消息
+        getAgentnews
         
         Args:
             agent_id: Agent ID
-            unread_only: 是否只获取未读消息
-            mark_as_read: 是否标记为已读
+            unread_only: Whether to get only unread messages
+            mark_as_read: Whether to mark as read
             
         Returns:
-            消息列表
+            Message list
         """
         if agent_id not in self._queues:
             return []
@@ -205,13 +205,13 @@ class MessageBus:
         return messages
     
     def has_unread_messages(self, agent_id: str) -> bool:
-        """检查是否有未读消息"""
+        """Check if there are any unread messages"""
         if agent_id not in self._queues:
             return False
         return any(not m.read for m in self._queues[agent_id])
     
     def get_unread_count(self, agent_id: str) -> int:
-        """获取未读消息数量"""
+        """Get the number of unread messages"""
         if agent_id not in self._queues:
             return 0
         return sum(1 for m in self._queues[agent_id] if not m.read)
@@ -222,7 +222,7 @@ class MessageBus:
         content: str,
         priority: MessagePriority = MessagePriority.HIGH,
     ) -> AgentMessage:
-        """发送用户消息到Agent"""
+        """Send user messages toAgent"""
         return self.send_message(
             from_agent="user",
             to_agent=to_agent,
@@ -239,7 +239,7 @@ class MessageBus:
         findings: List[Dict[str, Any]],
         success: bool = True,
     ) -> AgentMessage:
-        """发送任务完成报告"""
+        """Send task completion report"""
         content = f"""<agent_completion_report>
     <status>{"SUCCESS" if success else "FAILED"}</status>
     <summary>{summary}</summary>
@@ -260,12 +260,12 @@ class MessageBus:
         )
     
     def clear_queue(self, agent_id: str) -> None:
-        """清空Agent的消息队列"""
+        """ClearAgentmessage queue"""
         if agent_id in self._queues:
             self._queues[agent_id] = []
     
     def clear_all(self) -> None:
-        """清空所有消息"""
+        """Clear all messages"""
         self._queues.clear()
         self._message_history.clear()
     
@@ -274,7 +274,7 @@ class MessageBus:
         agent_id: Optional[str] = None,
         limit: int = 100,
     ) -> List[AgentMessage]:
-        """获取消息历史"""
+        """Get message history"""
         history = self._message_history
         
         if agent_id:
@@ -286,5 +286,5 @@ class MessageBus:
         return history[-limit:]
 
 
-# 全局消息总线实例
+# Global message bus instance
 message_bus = MessageBus()
