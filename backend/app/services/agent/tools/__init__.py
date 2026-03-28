@@ -1,13 +1,13 @@
 """
-Agent 工具集
+Agent Toolset
 
-提供 Agent 使用的各种工具，包括：
-- 基础工具（文件操作、代码搜索）
-- 分析工具（模式匹配、数据流分析）
-- 外部安全工具（Semgrep、Bandit等）
-- 协作工具（Think、Agent通信）
-- 报告工具（漏洞报告）
-- 🔥 智能扫描工具（批量扫描、快速审计）
+provide Agent Various tools used, including:
+- Basic tools (file operations, code search)
+- Analysis tools (pattern matching, data flow analysis)
+- External security tools (Semgrep,Banditetc.)
+- Collaboration tools (Think,Agentcommunication)
+- Reporting tools (vulnerability reporting)
+-  Intelligent scanning tools (batch scanning, quick audit)
 """
 
 from .base import AgentTool, ToolResult
@@ -22,7 +22,7 @@ from .sandbox_tool import (
     SandboxManager,
 )
 
-# 🔥 多语言代码测试工具
+#  Multilingual code testing tool
 from .sandbox_language import (
     PhpTestTool,
     PythonTestTool,
@@ -34,7 +34,7 @@ from .sandbox_language import (
     UniversalCodeTestTool,
 )
 
-# 🔥 漏洞验证专用工具
+#  Special tools for vulnerability verification
 from .sandbox_vuln import (
     CommandInjectionTestTool,
     SqlInjectionTestTool,
@@ -45,7 +45,7 @@ from .sandbox_vuln import (
     UniversalVulnTestTool,
 )
 
-# 外部安全工具
+# External security tools
 from .external_tools import (
     SemgrepTool,
     BanditTool,
@@ -56,16 +56,16 @@ from .external_tools import (
     OSVScannerTool,
 )
 
-# 🔥 新增：思考和推理工具
+#  NEW: Thinking and Reasoning Tools
 from .thinking_tool import ThinkTool, ReflectTool
 
-# 🔥 新增：漏洞报告工具
+#  New: Vulnerability Reporting Tool
 from .reporting_tool import CreateVulnerabilityReportTool
 
-# 🔥 新增：扫描完成工具
+#  New: Scan Completion Tool
 from .finish_tool import FinishScanTool
 
-# 🔥 新增：Agent协作工具
+#  New:AgentCollaboration tools
 from .agent_tools import (
     CreateSubAgentTool,
     SendMessageTool,
@@ -76,43 +76,43 @@ from .agent_tools import (
     CollectSubAgentResultsTool,
 )
 
-# 🔥 新增：智能扫描工具
+#  New: Smart Scan Tool
 from .smart_scan_tool import SmartScanTool, QuickAuditTool
 
-# 🔥 新增：Kunlun-M 静态代码分析工具 (MIT License)
+#  New:Kunlun-M Static code analysis tools (MIT License)
 from .kunlun_tool import KunlunMTool, KunlunRuleListTool, KunlunPluginTool
 
-# 🔥 新增：通用代码执行工具 (LLM 驱动的 Fuzzing Harness)
+#  New: Universal code execution tool (LLM driven Fuzzing Harness)
 from .run_code import RunCodeTool, ExtractFunctionTool
 
 __all__ = [
-    # 基础
+    # Basics
     "AgentTool",
     "ToolResult",
     
-    # RAG 工具
+    # RAG Tools
     "RAGQueryTool",
     "SecurityCodeSearchTool",
     "FunctionContextTool",
     
-    # 代码分析
+    # code analysis
     "PatternMatchTool",
     "CodeAnalysisTool",
     "DataFlowAnalysisTool",
     "VulnerabilityValidationTool",
     
-    # 文件操作
+    # File operations
     "FileReadTool",
     "FileSearchTool",
     "ListFilesTool",
     
-    # 沙箱
+    # sandbox
     "SandboxTool",
     "SandboxHttpTool",
     "VulnerabilityVerifyTool",
     "SandboxManager",
 
-    # 🔥 多语言代码测试工具
+    #  Multilingual code testing tool
     "PhpTestTool",
     "PythonTestTool",
     "JavaScriptTestTool",
@@ -122,7 +122,7 @@ __all__ = [
     "ShellTestTool",
     "UniversalCodeTestTool",
 
-    # 🔥 漏洞验证专用工具
+    #  Special tools for vulnerability verification
     "CommandInjectionTestTool",
     "SqlInjectionTestTool",
     "XssTestTool",
@@ -131,7 +131,7 @@ __all__ = [
     "DeserializationTestTool",
     "UniversalVulnTestTool",
     
-    # 外部安全工具
+    # External security tools
     "SemgrepTool",
     "BanditTool",
     "GitleaksTool",
@@ -140,17 +140,17 @@ __all__ = [
     "TruffleHogTool",
     "OSVScannerTool",
     
-    # 🔥 思考和推理工具
+    #  Thinking and Reasoning Tools
     "ThinkTool",
     "ReflectTool",
     
-    # 🔥 漏洞报告工具
+    #  Vulnerability reporting tool
     "CreateVulnerabilityReportTool",
     
-    # 🔥 扫描完成工具
+    #  Scan completion tool
     "FinishScanTool",
     
-    # 🔥 Agent协作工具
+    #  AgentCollaboration tools
     "CreateSubAgentTool",
     "SendMessageTool",
     "ViewAgentGraphTool",
@@ -159,16 +159,16 @@ __all__ = [
     "RunSubAgentsTool",
     "CollectSubAgentResultsTool",
     
-    # 🔥 智能扫描工具
+    #  Smart Scan Tool
     "SmartScanTool",
     "QuickAuditTool",
 
-    # 🔥 Kunlun-M 工具 (MIT License - https://github.com/LoRexxar/Kunlun-M)
+    #  Kunlun-M Tools (MIT License - https://github.com/LoRexxar/Kunlun-M)
     "KunlunMTool",
     "KunlunRuleListTool",
     "KunlunPluginTool",
 
-    # 🔥 通用代码执行工具 (LLM 驱动的 Fuzzing Harness)
+    #  Universal code execution tool (LLM driven Fuzzing Harness)
     "RunCodeTool",
     "ExtractFunctionTool",
 ]
