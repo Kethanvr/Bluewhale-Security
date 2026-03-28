@@ -1,5 +1,5 @@
 """
-SSRF (服务端请求伪造) 漏洞知识
+SSRF (Server request forgery) Vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,73 +14,73 @@ SSRF = KnowledgeDocument(
     cwe_ids=["CWE-918"],
     owasp_ids=["A10:2021"],
     content="""
-SSRF允许攻击者诱使服务器向内部资源或任意外部地址发起请求。
+SSRFAllows an attacker to trick the server into making a request to an internal resource or any external address.
 
-## 危险模式
+## danger mode
 
 ### Python
 ```python
-# 危险 - 直接使用用户URL
+# danger - Directly use the userURL
 response = requests.get(user_provided_url)
 urllib.request.urlopen(url_from_user)
 httpx.get(user_url)
 
-# 危险 - URL拼接
+# danger - URLSplicing
 base_url = "http://internal-api/"
 requests.get(base_url + user_path)
 
-# 危险 - 图片/文件获取
+# danger - pictures/File acquisition
 image_url = request.args.get('url')
 response = requests.get(image_url)
 ```
 
 ### Node.js
 ```javascript
-// 危险
+// danger
 fetch(req.body.url);
 axios.get(userUrl);
 http.get(url, callback);
 ```
 
-## 攻击目标
-1. 内部服务 (localhost, 127.0.0.1, 内网IP)
-2. 云元数据服务
+## attack target
+1. Internal services (localhost, 127.0.0.1, IntranetIP)
+2. Cloud Metadata Service
    - AWS: http://169.254.169.254/latest/meta-data/
    - GCP: http://metadata.google.internal/
    - Azure: http://169.254.169.254/metadata/
-3. 内部API和数据库
-4. 文件协议 (file://)
+3. internalAPIand database
+4. file protocol (file://)
 
-## 绕过技术
+## Bypass technology
 ```
-# IP绕过
+# IPbypass
 http://127.0.0.1 -> http://127.1 -> http://0
 http://localhost -> http://[::1]
-http://2130706433 (十进制)
-http://0x7f000001 (十六进制)
+http://2130706433 (decimal)
+http://0x7f000001 (hexadecimal)
 
-# DNS重绑定
-attacker.com -> 解析到内网IP
+# DNSrebind
+attacker.com -> Resolve to intranetIP
 
-# URL解析差异
+# URLparse differences
 http://evil.com@internal/
 http://internal#@evil.com
 ```
 
-## 检测要点
-1. 所有发起HTTP请求的地方
-2. URL参数是否来自用户
-3. 是否有URL白名单验证
-4. 是否限制了协议和端口
+## Detection points
+1. All initiatedHTTPrequest place
+2. URLWhether the parameter comes from the user
+3. Is thereURLWhitelist verification
+4. Are protocols and ports restricted?
 
-## 安全实践
-1. URL白名单验证
-2. 禁止访问内部IP地址
-3. 使用DNS解析验证
-4. 限制协议（仅http/https）
-5. 禁用重定向或限制重定向
+## safety practices
+1. URLWhitelist verification
+2. No access to internalIPaddress
+3. UseDNSParse verification
+4. Restriction Agreement (onlyhttp/https)
+5. Disable or limit redirects
 
-## 修复示例
+## Fix example
 ```python
 import ipaddress
 from urllib.parse import urlparse
@@ -89,20 +89,20 @@ def is_safe_url(url):
     try:
         parsed = urlparse(url)
         
-        # 只允许http/https
+        # only allowedhttp/https
         if parsed.scheme not in ['http', 'https']:
             return False
         
-        # 解析IP
+        # parseIP
         import socket
         ip = socket.gethostbyname(parsed.hostname)
         ip_obj = ipaddress.ip_address(ip)
         
-        # 禁止私有IP
+        # No privateIP
         if ip_obj.is_private or ip_obj.is_loopback:
             return False
         
-        # 白名单域名
+        # Whitelist domain name
         if parsed.hostname not in ALLOWED_HOSTS:
             return False
             
@@ -110,7 +110,7 @@ def is_safe_url(url):
     except:
         return False
 
-# 使用
+# Use
 if is_safe_url(user_url):
     response = requests.get(user_url, allow_redirects=False)
 ```
