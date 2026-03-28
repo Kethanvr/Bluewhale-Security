@@ -1,5 +1,5 @@
 """
-SSH密钥管理API端点
+SSHKey managementAPIendpoint
 """
 
 import logging
@@ -50,15 +50,15 @@ async def generate_ssh_key(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    生成新的SSH密钥对
+    generate newSSHkey pair
 
-    生成RSA 4096格式的SSH密钥对，私钥加密存储在用户配置中，公钥返回给用户
+    generateRSA 4096FormattedSSHKey pair, the private key is encrypted and stored in the user configuration, and the public key is returned to the user
     """
     try:
-        # 生成SSH密钥对 (RSA 4096)
+        # generateSSHkey pair (RSA 4096)
         private_key, public_key = SSHKeyService.generate_rsa_key(key_size=4096)
 
-        # 获取或创建用户配置
+        # Get or create user configuration
         result = await db.execute(
             select(UserConfig).where(UserConfig.user_id == current_user.id)
         )
@@ -72,31 +72,31 @@ async def generate_ssh_key(
             )
             db.add(user_config)
 
-        # 解析现有的other_config
+        # parse existingother_config
         other_config = json.loads(user_config.other_config) if user_config.other_config else {}
 
-        # 加密并存储私钥
+        # Encrypt and store private key
         encrypted_private_key = encrypt_sensitive_data(private_key)
         other_config['sshPrivateKey'] = encrypted_private_key
-        other_config['sshPublicKey'] = public_key  # 公钥不需要加密
+        other_config['sshPublicKey'] = public_key  # Check cancellation status again after execution
 
-        # 更新配置
+        # Update configuration
         user_config.other_config = json.dumps(other_config)
 
         await db.commit()
 
-        # 计算公钥指纹
+        # Calculate public key fingerprint
         fingerprint = SSHKeyService.get_public_key_fingerprint(public_key)
 
         return {
             "public_key": public_key,
             "fingerprint": fingerprint,
-            "message": "SSH密钥生成成功，请将公钥添加到您的GitHub/GitLab账户"
+            "message": "SSHKey generation successful, please add the public key to yourGitHub/GitLabAccount"
         }
 
     except Exception as e:
         logger.error(f"Failed to generate SSH key for user {current_user.id}: {e}")
-        raise HTTPException(status_code=500, detail="生成SSH密钥失败，请稍后重试")
+        raise HTTPException(status_code=500, detail="generateSSHKey failed, please try again later")
 
 
 @router.get("/", response_model=SSHKeyResponse)
@@ -105,10 +105,10 @@ async def get_ssh_key(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取当前用户的SSH公钥
+    Get the current user'sSSHpublic key
     """
     try:
-        # 获取用户配置
+        # Get user configuration
         result = await db.execute(
             select(UserConfig).where(UserConfig.user_id == current_user.id)
         )
@@ -117,7 +117,7 @@ async def get_ssh_key(
         if not user_config or not user_config.other_config:
             return {"has_key": False}
 
-        # 解析配置
+        # Parse configuration
         other_config = json.loads(user_config.other_config)
 
         if 'sshPublicKey' in other_config:
@@ -134,7 +134,7 @@ async def get_ssh_key(
 
     except Exception as e:
         logger.error(f"Failed to get SSH key for user {current_user.id}: {e}")
-        raise HTTPException(status_code=500, detail="获取SSH密钥失败，请稍后重试")
+        raise HTTPException(status_code=500, detail="getSSHKey failed, please try again later")
 
 
 @router.delete("/")
@@ -143,38 +143,38 @@ async def delete_ssh_key(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    删除当前用户的SSH密钥
+    Delete the current user'sSSHkey
     """
     try:
-        # 获取用户配置
+        # Get user configuration
         result = await db.execute(
             select(UserConfig).where(UserConfig.user_id == current_user.id)
         )
         user_config = result.scalar_one_or_none()
 
         if not user_config or not user_config.other_config:
-            raise HTTPException(status_code=404, detail="未找到SSH密钥")
+            raise HTTPException(status_code=404, detail="not foundSSHkey")
 
-        # 解析配置
+        # Parse configuration
         other_config = json.loads(user_config.other_config)
 
-        # 删除SSH密钥
+        # DeleteSSHkey
         if 'sshPrivateKey' in other_config:
             del other_config['sshPrivateKey']
         if 'sshPublicKey' in other_config:
             del other_config['sshPublicKey']
 
-        # 更新配置
+        # Update configuration
         user_config.other_config = json.dumps(other_config)
         await db.commit()
 
-        return {"message": "SSH密钥已删除"}
+        return {"message": "SSHKey deleted"}
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Failed to delete SSH key for user {current_user.id}: {e}")
-        raise HTTPException(status_code=500, detail="删除SSH密钥失败，请稍后重试")
+        raise HTTPException(status_code=500, detail="DeleteSSHKey failed, please try again later")
 
 
 @router.post("/test", response_model=SSHKeyTestResponse)
@@ -185,43 +185,43 @@ async def test_ssh_key(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    测试SSH密钥是否有效
+    testSSHIs the key valid?
 
     Args:
-        test_request: 包含repo_url的测试请求
+        test_request: containsrepo_urltest request
     """
     try:
-        # 获取用户配置
+        # Get user configuration
         result = await db.execute(
             select(UserConfig).where(UserConfig.user_id == current_user.id)
         )
         user_config = result.scalar_one_or_none()
 
         if not user_config or not user_config.other_config:
-            raise HTTPException(status_code=404, detail="未找到SSH密钥，请先生成SSH密钥")
+            raise HTTPException(status_code=404, detail="not foundSSHKey, please generate it firstSSHkey")
 
-        # 解析配置
+        # Parse configuration
         other_config = json.loads(user_config.other_config)
 
         if 'sshPrivateKey' not in other_config:
-            raise HTTPException(status_code=404, detail="未找到SSH密钥，请先生成SSH密钥")
+            raise HTTPException(status_code=404, detail="not foundSSHKey, please generate it firstSSHkey")
 
-        # 解密私钥
+        # Decrypt private key
         private_key = decrypt_sensitive_data(other_config['sshPrivateKey'])
         public_key = other_config.get('sshPublicKey', '')
 
-        # 验证密钥对是否匹配
+        # Verify that the key pair matches
         is_valid = SSHKeyService.verify_key_pair(private_key, public_key)
         logger.debug(f"Key pair validation result: {is_valid}")
 
         if not is_valid:
             return {
                 "success": False,
-                "message": "密钥对验证失败：私钥和公钥不匹配",
-                "output": "请重新生成SSH密钥"
+                "message": "Key pair verification failed: private and public keys do not match",
+                "output": "Please regenerateSSHkey"
             }
 
-        # 测试SSH连接
+        # testSSHconnect
         result = GitSSHOperations.test_ssh_key(test_request.repo_url, private_key)
 
         return result
@@ -230,7 +230,7 @@ async def test_ssh_key(
         raise
     except Exception as e:
         logger.error(f"Failed to test SSH key for user {current_user.id}: {e}")
-        raise HTTPException(status_code=500, detail="测试SSH密钥失败，请稍后重试")
+        raise HTTPException(status_code=500, detail="testSSHKey failed, please try again later")
 
 
 @router.delete("/known-hosts")
@@ -238,10 +238,10 @@ async def clear_known_hosts_file(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    清理known_hosts文件
+    clean upknown_hostsFile
 
-    清空SSH known_hosts文件中保存的所有主机密钥。
-    下次连接时会重新接受并保存新的host key。
+    ClearSSH known_hostsAll host keys saved in the file.
+    New ones will be accepted and saved the next time you connect.host key.
     """
     try:
         success = clear_known_hosts()
@@ -249,13 +249,13 @@ async def clear_known_hosts_file(
         if success:
             return {
                 "success": True,
-                "message": "known_hosts文件已清理，下次连接时会重新保存主机密钥"
+                "message": "known_hostsThe file has been cleaned and the host key will be re-saved the next time you connect"
             }
         else:
-            raise HTTPException(status_code=500, detail="清理known_hosts文件失败")
+            raise HTTPException(status_code=500, detail="clean upknown_hostsFile failed")
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Failed to clear known_hosts for user {current_user.id}: {e}")
-        raise HTTPException(status_code=500, detail="清理失败，请稍后重试")
+        raise HTTPException(status_code=500, detail="Cleanup failed, please try again later")
