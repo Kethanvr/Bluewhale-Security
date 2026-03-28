@@ -40,8 +40,8 @@ async def list_rule_sets(
     rule_type: Optional[str] = Query(None, description="类型过滤"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """获取审计规则集列表"""
     query = select(AuditRuleSet).options(selectinload(AuditRuleSet.rules))
     
@@ -135,8 +135,8 @@ async def list_rule_sets(
 async def get_rule_set(
     rule_set_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """获取单个规则集"""
     result = await db.execute(
         select(AuditRuleSet)
@@ -202,8 +202,8 @@ async def get_rule_set(
 async def create_rule_set(
     rule_set_in: AuditRuleSetCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """创建审计规则集"""
     rule_set = AuditRuleSet(
         name=rule_set_in.name,
@@ -286,8 +286,8 @@ async def update_rule_set(
     rule_set_id: str,
     rule_set_in: AuditRuleSetUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """更新审计规则集"""
     result = await db.execute(
         select(AuditRuleSet)
@@ -370,8 +370,8 @@ async def update_rule_set(
 async def delete_rule_set(
     rule_set_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """删除审计规则集"""
     result = await db.execute(
         select(AuditRuleSet).where(AuditRuleSet.id == rule_set_id)
@@ -397,8 +397,8 @@ async def delete_rule_set(
 async def export_rule_set(
     rule_set_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """导出规则集为JSON"""
     result = await db.execute(
         select(AuditRuleSet)
@@ -460,8 +460,8 @@ async def export_rule_set(
 async def import_rule_set(
     import_data: AuditRuleSetImport,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """导入规则集"""
     rule_set = AuditRuleSet(
         name=import_data.name,
@@ -544,8 +544,8 @@ async def add_rule_to_set(
     rule_set_id: str,
     rule_in: AuditRuleCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """向规则集添加规则"""
     result = await db.execute(
         select(AuditRuleSet).where(AuditRuleSet.id == rule_set_id)
@@ -603,8 +603,8 @@ async def update_rule(
     rule_id: str,
     rule_in: AuditRuleUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """更新规则"""
     result = await db.execute(
         select(AuditRuleSet).where(AuditRuleSet.id == rule_set_id)
@@ -661,8 +661,8 @@ async def delete_rule(
     rule_set_id: str,
     rule_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """删除规则"""
     result = await db.execute(
         select(AuditRuleSet).where(AuditRuleSet.id == rule_set_id)
@@ -700,8 +700,8 @@ async def toggle_rule(
     rule_set_id: str,
     rule_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """切换规则启用状态"""
     result = await db.execute(
         select(AuditRuleSet).where(AuditRuleSet.id == rule_set_id)
