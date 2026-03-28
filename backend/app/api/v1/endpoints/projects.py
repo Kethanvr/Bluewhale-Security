@@ -30,7 +30,7 @@ router = APIRouter()
 # Schemas
 class ProjectCreate(BaseModel):
     name: str
-    source_type: Optional[str] = "repository"  # 'repository' 或 'zip'
+    source_type: Optional[str] = "repository"  # 'repository' or 'zip'
     repository_url: Optional[str] = None
     repository_type: Optional[str] = "other"  # github, gitlab, other
     description: Optional[str] = None
@@ -60,7 +60,7 @@ class ProjectResponse(BaseModel):
     id: str
     name: str
     description: Optional[str] = None
-    source_type: Optional[str] = "repository"  # 'repository' 或 'zip'
+    source_type: Optional[str] = "repository"  # 'repository' or 'zip'
     repository_url: Optional[str] = None
     repository_type: Optional[str] = None  # github, gitlab, other
     default_branch: Optional[str] = None
@@ -93,7 +93,7 @@ async def create_project(
     Create new project.
     """
     import json
-    # 根据 source_type 设置默认值
+    # According to source_type Set default value
     source_type = project_in.source_type or "repository"
     
     project = Project(
@@ -123,7 +123,7 @@ async def read_projects(
     Retrieve projects for current user.
     """
     query = select(Project).options(selectinload(Project.owner))
-    # 只返回当前用户的项目
+    # Return only projects for the current user
     query = query.where(Project.owner_id == current_user.id)
     if not include_deleted:
         query = query.where(Project.is_active == True)
@@ -156,40 +156,40 @@ async def get_stats(
     """
     Get statistics for current user.
     """
-    # 只统计当前用户的项目
+    # Only count the projects of the current user
     projects_result = await db.execute(
         select(Project).where(Project.owner_id == current_user.id)
     )
     projects = projects_result.scalars().all()
     project_ids = [p.id for p in projects]
 
-    # 统计旧的 AuditTask
+    # Statistics old AuditTask
     tasks_result = await db.execute(
         select(AuditTask).where(AuditTask.project_id.in_(project_ids)) if project_ids else select(AuditTask).where(False)
     )
     tasks = tasks_result.scalars().all()
     task_ids = [t.id for t in tasks]
 
-    # 统计旧的 AuditIssue
+    # Statistics old AuditIssue
     issues_result = await db.execute(
         select(AuditIssue).where(AuditIssue.task_id.in_(task_ids)) if task_ids else select(AuditIssue).where(False)
     )
     issues = issues_result.scalars().all()
 
-    # 🔥 同时统计新的 AgentTask
+    #  Also count new AgentTask
     agent_tasks_result = await db.execute(
         select(AgentTask).where(AgentTask.project_id.in_(project_ids)) if project_ids else select(AgentTask).where(False)
     )
     agent_tasks = agent_tasks_result.scalars().all()
     agent_task_ids = [t.id for t in agent_tasks]
 
-    # 🔥 统计 AgentFinding
+    #  statistics AgentFinding
     agent_findings_result = await db.execute(
         select(AgentFinding).where(AgentFinding.task_id.in_(agent_task_ids)) if agent_task_ids else select(AgentFinding).where(False)
     )
     agent_findings = agent_findings_result.scalars().all()
 
-    # 合并统计（旧任务 + 新 Agent 任务）
+    # Merge statistics (old task + new Agent task)
     total_tasks = len(tasks) + len(agent_tasks)
     completed_tasks = (
         len([t for t in tasks if t.status == "completed"]) +
@@ -201,7 +201,7 @@ async def get_stats(
         len([f for f in agent_findings if f.status in ("fixed", "wont_fix", "false_positive")])
     )
 
-    # 计算平均质量分（只统计已完成且有质量分的任务）
+    # Calculate the average quality score (only completed tasks with quality scores are counted)
     quality_scores = (
         [t.quality_score for t in tasks if t.status == "completed" and t.quality_score and t.quality_score > 0] +
         [t.quality_score for t in agent_tasks if t.status == AgentTaskStatus.COMPLETED and t.quality_score and t.quality_score > 0]
@@ -234,11 +234,11 @@ async def read_project(
     )
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限：只有项目所有者可以查看
+    # Check permissions: Only project owners can view
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权查看此项目")
+        raise HTTPException(status_code=403, detail="Don't have permission to view this item")
     
     return project
 
@@ -257,11 +257,11 @@ async def update_project(
     result = await db.execute(select(Project).where(Project.id == id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限：只有项目所有者可以更新
+    # Check permissions: Only project owners can update
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权更新此项目")
+        raise HTTPException(status_code=403, detail="Don't have permission to update this item")
     
     update_data = project_in.model_dump(exclude_unset=True)
     if "programming_languages" in update_data and update_data["programming_languages"] is not None:
@@ -287,16 +287,16 @@ async def delete_project(
     result = await db.execute(select(Project).where(Project.id == id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限：只有项目所有者可以删除
+    # Check permissions: Only project owners can delete
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权删除此项目")
+        raise HTTPException(status_code=403, detail="Don't have permission to delete this item")
     
     project.is_active = False
     project.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    return {"message": "项目已删除"}
+    return {"message": "Project deleted"}
 
 @router.post("/{id}/restore")
 async def restore_project(
@@ -310,16 +310,16 @@ async def restore_project(
     result = await db.execute(select(Project).where(Project.id == id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限：只有项目所有者可以恢复
+    # Check permissions: Only the project owner can restore
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权恢复此项目")
+        raise HTTPException(status_code=403, detail="No permission to restore this item")
     
     project.is_active = True
     project.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    return {"message": "项目已恢复"}
+    return {"message": "Project has been restored"}
 
 @router.delete("/{id}/permanent")
 async def permanently_delete_project(
@@ -333,23 +333,23 @@ async def permanently_delete_project(
     result = await db.execute(select(Project).where(Project.id == id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限：只有项目所有者可以永久删除
+    # Check permissions: only project owners can delete permanently
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权永久删除此项目")
+        raise HTTPException(status_code=403, detail="No permission to permanently delete this item")
     
-    # 如果是ZIP类型项目，删除关联的ZIP文件和元数据
+    # if yesZIPtype item, delete associatedZIPFiles and metadata
     if project.source_type == "zip":
         try:
             await delete_project_zip(id)
-            print(f"[Project] 已删除项目 {id} 的ZIP文件")
+            print(f"[Project] Deleted item {id} ofZIPFile")
         except Exception as e:
-            print(f"[Warning] 删除ZIP文件失败: {e}")
+            print(f"[Warning] DeleteZIPFile failed: {e}")
     
     await db.delete(project)
     await db.commit()
-    return {"message": "项目已永久删除"}
+    return {"message": "Item has been permanently deleted"}
 
 
 @router.get("/{id}/files")
@@ -362,19 +362,19 @@ async def get_project_files(
     current_user = deps.get_current_user()
     """
     Get list of files in the project.
-    可选参数:
-    - branch: 指定仓库分支（仅对仓库类型项目有效）
-    - exclude_patterns: JSON 格式的排除模式数组，如 ["node_modules/**", "*.log"]
+    Optional parameters:
+    - branch: Specify warehouse branch (valid only for warehouse type projects)
+    - exclude_patterns: JSON An array of exclusion patterns in the format, such as ["node_modules/**", "*.log"]
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
     # Check permissions
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权查看此项目")
+        raise HTTPException(status_code=403, detail="Don't have permission to view this item")
     
-    # 解析排除模式
+    # Parse exclusion patterns
     parsed_exclude_patterns = []
     if exclude_patterns:
         try:
@@ -387,9 +387,9 @@ async def get_project_files(
     if project.source_type == "zip":
         # Handle ZIP project
         zip_path = await load_project_zip(id)
-        print(f"📦 ZIP项目 {id} 文件路径: {zip_path}")
+        print(f" ZIPProject {id} file path: {zip_path}")
         if not zip_path or not os.path.exists(zip_path):
-            print(f"⚠️ ZIP文件不存在: {zip_path}")
+            print(f" ZIPFile does not exist: {zip_path}")
             return []
             
         try:
@@ -397,16 +397,16 @@ async def get_project_files(
                 for file_info in zip_ref.infolist():
                     if not file_info.is_dir():
                         name = file_info.filename
-                        # 使用统一的排除逻辑，支持用户自定义排除模式
+                        # Use unified exclusion logic and support user-defined exclusion patterns
                         if should_exclude(name, parsed_exclude_patterns):
                             continue
-                        # 只显示支持的代码文件
+                        # Show only supported code files
                         if not is_text_file(name):
                             continue
                         files.append({"path": name, "size": file_info.file_size})
         except Exception as e:
             print(f"Error reading zip file: {e}")
-            raise HTTPException(status_code=500, detail="无法读取项目文件")
+            raise HTTPException(status_code=500, detail="Unable to read project file")
             
     elif project.source_type == "repository":
         # Handle Repository project
@@ -442,20 +442,20 @@ async def get_project_files(
                     elif field == 'sshPrivateKey':
                         ssh_private_key = decrypted_val
 
-        # 检查是否为SSH URL
+        # Check if it isSSH URL
         is_ssh_url = GitSSHOperations.is_ssh_url(project.repository_url)
         target_branch = branch or project.default_branch or "main"
 
         try:
             if is_ssh_url:
-                # 使用SSH方式获取文件列表
+                # UseSSHHow to get file list
                 if not ssh_private_key:
                     raise HTTPException(
                         status_code=400,
-                        detail="仓库使用SSH URL，但未配置SSH密钥。请先在设置中生成SSH密钥。"
+                        detail="Warehouse useSSH URL, but not configuredSSHkey. Please generate it in settings firstSSHkey."
                     )
 
-                print(f"🔐 使用SSH方式获取文件列表: {project.repository_url}")
+                print(f" UseSSHHow to get file list: {project.repository_url}")
                 files_with_content = GitSSHOperations.get_repo_files_via_ssh(
                     project.repository_url,
                     ssh_private_key,
@@ -464,24 +464,24 @@ async def get_project_files(
                 )
                 files = [{"path": f["path"], "size": len(f.get("content", ""))} for f in files_with_content]
             else:
-                # 使用API方式获取文件列表
+                # UseAPIHow to get file list
                 repo_type = project.repository_type or "other"
 
                 if repo_type == "github":
-                    # 传入用户自定义排除模式
+                    # Pass in user-defined exclusion pattern
                     repo_files = await get_github_files(project.repository_url, target_branch, github_token, parsed_exclude_patterns)
                     files = [{"path": f["path"], "size": 0} for f in repo_files]
                 elif repo_type == "gitlab":
-                    # 传入用户自定义排除模式
+                    # Pass in user-defined exclusion pattern
                     repo_files = await get_gitlab_files(project.repository_url, target_branch, gitlab_token, parsed_exclude_patterns)
                     files = [{"path": f["path"], "size": 0} for f in repo_files]
                 else:
-                    raise HTTPException(status_code=400, detail="不支持的仓库类型")
+                    raise HTTPException(status_code=400, detail="Unsupported warehouse type")
         except HTTPException:
             raise
         except Exception as e:
              print(f"Error fetching repo files: {e}")
-             raise HTTPException(status_code=500, detail=f"无法获取仓库文件: {str(e)}")
+             raise HTTPException(status_code=500, detail=f"Deep thinking tools. Used for:: {str(e)}")
 
     return files
 
@@ -505,9 +505,9 @@ async def scan_project(
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
 
-    # 获取分支和排除模式
+    # Get branch and exclude patterns
     branch_name = scan_request.branch_name if scan_request else None
     exclude_patterns = scan_request.exclude_patterns if scan_request else None
 
@@ -525,10 +525,10 @@ async def scan_project(
     await db.commit()
     await db.refresh(task)
 
-    # 获取用户配置（包含解密敏感字段）
+    # Get user configuration (including decryption sensitive fields)
     from app.core.encryption import decrypt_sensitive_data
 
-    # 需要解密的敏感字段列表
+    # List of sensitive fields that need to be decrypted
     SENSITIVE_LLM_FIELDS = [
         'llmApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey',
         'qwenApiKey', 'deepseekApiKey', 'zhipuApiKey', 'moonshotApiKey',
@@ -537,7 +537,7 @@ async def scan_project(
     SENSITIVE_OTHER_FIELDS = ['githubToken', 'gitlabToken']
 
     def decrypt_config(config_dict: dict, sensitive_fields: list) -> dict:
-        """解密配置中的敏感字段"""
+        """Decrypt sensitive fields in configuration"""
         decrypted = config_dict.copy()
         for field in sensitive_fields:
             if field in decrypted and decrypted[field]:
@@ -552,7 +552,7 @@ async def scan_project(
     if config:
         llm_config = json.loads(config.llm_config) if config.llm_config else {}
         other_config = json.loads(config.other_config) if config.other_config else {}
-        # 解密敏感字段
+        # Decrypt sensitive fields
         llm_config = decrypt_config(llm_config, SENSITIVE_LLM_FIELDS)
         other_config = decrypt_config(other_config, SENSITIVE_OTHER_FIELDS)
         user_config = {
@@ -560,7 +560,7 @@ async def scan_project(
             'otherConfig': other_config,
         }
 
-    # 将扫描配置注入到 user_config 中，以便 scan_repo_task 使用
+    # Inject scan configuration into user_config in so that scan_repo_task Use
     if scan_request and scan_request.file_paths:
         user_config['scan_config'] = {'file_paths': scan_request.file_paths}
 
@@ -570,7 +570,7 @@ async def scan_project(
     return {"task_id": task.id, "status": "started"}
 
 
-# ============ ZIP文件管理端点 ============
+# ============ ZIPFile management endpoint ============
 
 class ZipFileMetaResponse(BaseModel):
     has_file: bool
@@ -586,18 +586,18 @@ async def get_project_zip_info(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取项目ZIP文件信息
+    Get projectZIPFile information
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查是否有ZIP文件
+    # Check if there isZIPFile
     has_file = await has_project_zip(id)
     if not has_file:
         return {"has_file": False}
     
-    # 获取元数据
+    # Get metadata
     meta = await get_project_zip_meta(id)
     if meta:
         return {
@@ -618,25 +618,25 @@ async def upload_project_zip(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    上传或更新项目ZIP文件
+    Upload or update projectZIPFile
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限
+    # Check permissions
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权操作此项目")
+        raise HTTPException(status_code=403, detail="No permission to operate this project")
     
-    # 检查项目类型
+    # Check item type
     if project.source_type != "zip":
-        raise HTTPException(status_code=400, detail="仅ZIP类型项目可以上传ZIP文件")
+        raise HTTPException(status_code=400, detail="onlyZIPType projects can be uploadedZIPFile")
     
-    # 验证文件类型
+    # Verify file type
     if not file.filename.lower().endswith('.zip'):
-        raise HTTPException(status_code=400, detail="请上传ZIP格式文件")
+        raise HTTPException(status_code=400, detail="Please uploadZIPformat file")
     
-    # 保存到临时文件
+    # Save to temporary file
     temp_file_id = str(uuid.uuid4())
     temp_file_path = f"/tmp/{temp_file_id}.zip"
     
@@ -644,22 +644,22 @@ async def upload_project_zip(
         with open(temp_file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        # 检查文件大小
+        # Check file size
         file_size = os.path.getsize(temp_file_path)
         if file_size > 500 * 1024 * 1024:  # 500MB limit
-            raise HTTPException(status_code=400, detail="文件大小不能超过500MB")
+            raise HTTPException(status_code=400, detail="File size cannot exceed500MB")
         
-        # 保存到持久化存储
+        # Save to persistent storage
         meta = await save_project_zip(id, temp_file_path, file.filename)
         
         return {
-            "message": "ZIP文件上传成功",
+            "message": "ZIPFile uploaded successfully",
             "original_filename": meta["original_filename"],
             "file_size": meta["file_size"],
             "uploaded_at": meta["uploaded_at"]
         }
     finally:
-        # 清理临时文件
+        # Clean temporary files
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
 
@@ -671,25 +671,25 @@ async def delete_project_zip_file(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    删除项目ZIP文件
+    Delete projectZIPFile
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查权限
+    # Check permissions
     if project.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="无权操作此项目")
+        raise HTTPException(status_code=403, detail="No permission to operate this project")
     
     deleted = await delete_project_zip(id)
     
     if deleted:
-        return {"message": "ZIP文件已删除"}
+        return {"message": "ZIPFile deleted"}
     else:
-        return {"message": "没有找到ZIP文件"}
+        return {"message": "not foundZIPFile"}
 
 
-# ============ 分支管理端点 ============
+# ============ branch management endpoint ============
 
 @router.get("/{id}/branches")
 async def get_project_branches(
@@ -698,20 +698,20 @@ async def get_project_branches(
 ) -> Any:
     current_user = deps.get_current_user()
     """
-    获取项目仓库的分支列表
+    Get the branch list of the project repository
     """
     project = await db.get(Project, id)
     if not project:
-        raise HTTPException(status_code=404, detail="项目不存在")
+        raise HTTPException(status_code=404, detail="Project does not exist")
     
-    # 检查是否为仓库类型项目
+    # Check if it is a warehouse type project
     if project.source_type != "repository":
-        raise HTTPException(status_code=400, detail="仅仓库类型项目支持获取分支")
+        raise HTTPException(status_code=400, detail="Only warehouse type projects support getting branches")
     
     if not project.repository_url:
-        raise HTTPException(status_code=400, detail="项目未配置仓库地址")
+        raise HTTPException(status_code=400, detail="The project does not configure the warehouse address")
     
-    # 获取用户配置的 Token
+    # Get user configuration Token
     from app.core.config import settings
     from app.core.encryption import decrypt_sensitive_data
     
@@ -741,30 +741,30 @@ async def get_project_branches(
     
     repo_type = project.repository_type or "other"
     
-    # 详细日志
-    print(f"[Branch] 项目: {project.name}, 类型: {repo_type}, URL: {project.repository_url}")
+    # Detailed log
+    print(f"[Branch] Project: {project.name}, Type: {repo_type}, URL: {project.repository_url}")
     
     try:
         if repo_type == "github":
             if not github_token:
-                print("[Branch] 警告: GitHub Token 未配置，可能会遇到 API 限制")
+                print("[Branch] warning: GitHub Token Not configured, you may encounter API Limit")
             branches = await get_github_branches(project.repository_url, github_token)
         elif repo_type == "gitlab":
             if not gitlab_token:
-                print("[Branch] 警告: GitLab Token 未配置，可能无法访问私有仓库")
+                print("[Branch] warning: GitLab Token Not configured, private repository may not be accessible")
             branches = await get_gitlab_branches(project.repository_url, gitlab_token)
         elif repo_type == "gitea":
             if not gitea_token:
-                print("[Branch] 警告: Gitea Token 未配置，可能无法访问私有仓库")
+                print("[Branch] warning: Gitea Token Not configured, private repository may not be accessible")
             branches = await get_gitea_branches(project.repository_url, gitea_token)
         else:
-            # 对于其他类型，返回默认分支
-            print(f"[Branch] 仓库类型 '{repo_type}' 不支持获取分支，返回默认分支")
+            # For other types, returns the default branch
+            print(f"[Branch] Warehouse type '{repo_type}' Fetching branches is not supported and returns to the default branch.")
             branches = [project.default_branch or "main"]
         
-        print(f"[Branch] 成功获取 {len(branches)} 个分支")
+        print(f"[Branch] successfully obtained {len(branches)} branches")
         
-        # 将默认分支放在第一位
+        # Put default branch first
         default_branch = project.default_branch or "main"
         if default_branch in branches:
             branches.remove(default_branch)
@@ -774,8 +774,8 @@ async def get_project_branches(
     
     except Exception as e:
         error_msg = str(e)
-        print(f"[Branch] 获取分支列表失败: {error_msg}")
-        # 返回默认分支作为后备
+        print(f"[Branch] Failed to get branch list: {error_msg}")
+        # Return to default branch as fallback
         return {
             "branches": [project.default_branch or "main"],
             "default_branch": project.default_branch or "main",
