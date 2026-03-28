@@ -94,14 +94,14 @@ async def list_tasks(
     """
     List tasks for current user's projects.
     """
-    # 先获取当前用户的项目ID列表
+    # First get the current users projectsIDlist
     projects_result = await db.execute(
         select(Project.id).where(Project.owner_id == current_user.id)
     )
     user_project_ids = [p[0] for p in projects_result.fetchall()]
     
     query = select(AuditTask).options(selectinload(AuditTask.project))
-    # 只返回当前用户项目的任务
+    # Only returns tasks for the current user project
     query = query.where(AuditTask.project_id.in_(user_project_ids)) if user_project_ids else query.where(False)
     if project_id:
         query = query.where(AuditTask.project_id == project_id)
@@ -126,11 +126,11 @@ async def read_task(
     )
     task = result.scalars().first()
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
-    # 检查权限：只有任务创建者可以查看
+    # Check permissions: only task creator can view
     if task.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权查看此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to view this task")
     
     return task
 
@@ -147,24 +147,24 @@ async def cancel_task(
     result = await db.execute(select(AuditTask).where(AuditTask.id == id))
     task = result.scalars().first()
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
-    # 检查权限：只有任务创建者可以取消
+    # Check permissions: Only the task creator can cancel
     if task.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权取消此任务")
+        raise HTTPException(status_code=403, detail="Don't have permission to cancel this task")
     
     if task.status not in ["pending", "running"]:
-        raise HTTPException(status_code=400, detail="只能取消待处理或运行中的任务")
+        raise HTTPException(status_code=400, detail="Only pending or running tasks can be canceled")
     
-    # 标记任务为取消
+    # Mark task as canceled
     task_control.cancel_task(id)
     
-    # 更新数据库状态
+    # Update database status
     task.status = "cancelled"
     task.completed_at = datetime.now(timezone.utc)
     await db.commit()
     
-    return {"message": "任务已取消", "task_id": id}
+    return {"message": "Task canceled", "task_id": id}
 
 
 @router.get("/{id}/issues", response_model=List[AuditIssueSchema])
@@ -176,23 +176,23 @@ async def read_task_issues(
     """
     Get issues for a specific task.
     """
-    # 先检查任务是否存在且属于当前用户
+    # First check whether the task exists and belongs to the current user
     task_result = await db.execute(
         select(AuditTask).where(AuditTask.id == id)
     )
     task = task_result.scalars().first()
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
-    # 检查权限：只有任务创建者可以查看问题
+    # Check permissions: Only task creator can view issues
     if task.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权查看此任务的问题")
+        raise HTTPException(status_code=403, detail="Don't have permission to view issues with this task")
     
     result = await db.execute(
         select(AuditIssue)
         .where(AuditIssue.task_id == id)
         .order_by(
-            # 按严重程度排序
+            # Sort by severity
             AuditIssue.severity.desc(),
             AuditIssue.created_at.desc()
         )
@@ -217,7 +217,7 @@ async def update_issue(
     )
     issue = result.scalars().first()
     if not issue:
-        raise HTTPException(status_code=404, detail="问题不存在")
+        raise HTTPException(status_code=404, detail="The problem does not exist")
     
     if issue_update.status:
         issue.status = issue_update.status
@@ -242,7 +242,7 @@ async def export_task_report_pdf(
     from fastapi.responses import Response
     from app.services.report_generator import ReportGenerator
     
-    # 获取任务
+    # Get tasks
     result = await db.execute(
         select(AuditTask)
         .options(selectinload(AuditTask.project))
@@ -250,13 +250,13 @@ async def export_task_report_pdf(
     )
     task = result.scalars().first()
     if not task:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task does not exist")
     
-    # 检查权限
+    # Check permissions
     if task.created_by != current_user.id:
-        raise HTTPException(status_code=403, detail="无权导出此任务报告")
+        raise HTTPException(status_code=403, detail="No permission to export this task report")
     
-    # 获取问题列表
+    # Get a list of questions
     issues_result = await db.execute(
         select(AuditIssue)
         .where(AuditIssue.task_id == id)
@@ -264,7 +264,7 @@ async def export_task_report_pdf(
     )
     issues = issues_result.scalars().all()
     
-    # 转换为字典
+    # Convert to dictionary
     task_dict = {
         'id': task.id,
         'status': task.status,
@@ -295,10 +295,10 @@ async def export_task_report_pdf(
     
     project_name = task.project.name if task.project else "Unknown Project"
     
-    # 生成 PDF
+    # generate PDF
     pdf_bytes = ReportGenerator.generate_task_report(task_dict, issues_list, project_name)
     
-    # 返回 PDF 文件
+    # Return PDF File
     filename = f"audit-report-{task.id[:8]}-{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
     return Response(
         content=pdf_bytes,
