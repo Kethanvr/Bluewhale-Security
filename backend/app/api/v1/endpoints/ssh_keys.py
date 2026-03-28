@@ -47,8 +47,8 @@ class SSHKeyTestResponse(BaseModel):
 async def generate_ssh_key(
     *,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     生成新的SSH密钥对
 
@@ -102,8 +102,8 @@ async def generate_ssh_key(
 @router.get("/", response_model=SSHKeyResponse)
 async def get_ssh_key(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取当前用户的SSH公钥
     """
@@ -140,8 +140,8 @@ async def get_ssh_key(
 @router.delete("/")
 async def delete_ssh_key(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     删除当前用户的SSH密钥
     """
@@ -181,9 +181,9 @@ async def delete_ssh_key(
 async def test_ssh_key(
     *,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user),
     test_request: SSHKeyTestRequest,
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     测试SSH密钥是否有效
 
@@ -235,8 +235,8 @@ async def test_ssh_key(
 
 @router.delete("/known-hosts")
 async def clear_known_hosts_file(
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     清理known_hosts文件
 
