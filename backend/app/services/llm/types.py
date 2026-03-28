@@ -1,5 +1,5 @@
 """
-LLM服务类型定义
+LLMService type definition
 """
 
 from enum import Enum
@@ -8,23 +8,23 @@ from dataclasses import dataclass, field
 
 
 class LLMProvider(str, Enum):
-    """支持的LLM提供商类型"""
+    """supportedLLMProvider type"""
     GEMINI = "gemini"        # Google Gemini
-    OPENAI = "openai"        # OpenAI (GPT系列)
+    OPENAI = "openai"        # OpenAI (GPTSeries)
     CLAUDE = "claude"        # Anthropic Claude
-    QWEN = "qwen"            # 阿里云通义千问
+    QWEN = "qwen"            # Alibaba Cloud Tongyi Qianwen
     DEEPSEEK = "deepseek"    # DeepSeek
-    ZHIPU = "zhipu"          # 智谱AI (GLM系列)
-    MOONSHOT = "moonshot"    # 月之暗面 Kimi
-    BAIDU = "baidu"          # 百度文心一言
+    ZHIPU = "zhipu"          # Wisdom spectrumAI (GLMSeries)
+    MOONSHOT = "moonshot"    # dark side of the moon Kimi
+    BAIDU = "baidu"          # Baidu Wenxin Yiyan
     MINIMAX = "minimax"      # MiniMax
-    DOUBAO = "doubao"        # 字节豆包
-    OLLAMA = "ollama"        # Ollama 本地大模型
+    DOUBAO = "doubao"        # Byte bean bag
+    OLLAMA = "ollama"        # Ollama local large model
 
 
 @dataclass
 class LLMConfig:
-    """LLM配置"""
+    """LLMConfiguration"""
     provider: LLMProvider
     api_key: str
     model: str
@@ -40,14 +40,14 @@ class LLMConfig:
 
 @dataclass
 class LLMMessage:
-    """LLM请求消息"""
+    """LLMrequest message"""
     role: str  # 'system', 'user', 'assistant'
     content: str
 
 
 @dataclass
 class LLMRequest:
-    """LLM请求参数"""
+    """LLMRequest parameters"""
     messages: List[LLMMessage]
     temperature: Optional[float] = None
     max_tokens: Optional[int] = None
@@ -57,7 +57,7 @@ class LLMRequest:
 
 @dataclass
 class LLMUsage:
-    """Token使用统计"""
+    """Tokenusage statistics"""
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
@@ -65,7 +65,7 @@ class LLMUsage:
 
 @dataclass
 class LLMResponse:
-    """LLM响应"""
+    """LLMresponse"""
     content: str
     model: Optional[str] = None
     usage: Optional[LLMUsage] = None
@@ -73,7 +73,7 @@ class LLMResponse:
 
 
 class LLMError(Exception):
-    """LLM错误"""
+    """LLMError"""
     def __init__(
         self,
         message: str,
@@ -86,10 +86,10 @@ class LLMError(Exception):
         self.provider = provider
         self.status_code = status_code
         self.original_error = original_error
-        self.api_response = api_response  # API 服务器返回的原始错误信息
+        self.api_response = api_response  # API The original error message returned by the server
 
 
-# 各平台默认模型 (2025年最新推荐)
+# Default model for each platform (2025Latest recommendation of the year)
 DEFAULT_MODELS: Dict[LLMProvider, str] = {
     LLMProvider.GEMINI: "gemini-3-pro",
     LLMProvider.OPENAI: "gpt-5",
@@ -105,7 +105,7 @@ DEFAULT_MODELS: Dict[LLMProvider, str] = {
 }
 
 
-# 各平台API端点
+# Each platformAPIendpoint
 DEFAULT_BASE_URLS: Dict[LLMProvider, str] = {
     LLMProvider.OPENAI: "https://api.openai.com/v1",
     LLMProvider.QWEN: "https://dashscope.aliyuncs.com/compatible-mode/v1",
