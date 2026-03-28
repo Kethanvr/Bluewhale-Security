@@ -1,7 +1,7 @@
 """
-知识模块基础定义
+Basic definition of knowledge module
 
-定义知识文档的数据结构和类别
+Define data structures and categories of knowledge documents
 """
 
 from dataclasses import dataclass, field
@@ -10,18 +10,18 @@ from typing import Any, Dict, List, Optional
 
 
 class KnowledgeCategory(Enum):
-    """知识类别"""
-    VULNERABILITY = "vulnerability"      # 漏洞类型
-    FRAMEWORK = "framework"              # 框架安全
-    BEST_PRACTICE = "best_practice"      # 最佳实践
-    REMEDIATION = "remediation"          # 修复建议
-    CODE_PATTERN = "code_pattern"        # 代码模式
-    COMPLIANCE = "compliance"            # 合规要求
+    """knowledge category"""
+    VULNERABILITY = "vulnerability"      # Vulnerability type
+    FRAMEWORK = "framework"              # Frame safe
+    BEST_PRACTICE = "best_practice"      # best practices
+    REMEDIATION = "remediation"          # Repair suggestions
+    CODE_PATTERN = "code_pattern"        # code pattern
+    COMPLIANCE = "compliance"            # Compliance requirements
 
 
 @dataclass
 class KnowledgeDocument:
-    """知识文档"""
+    """knowledge document"""
     id: str
     title: str
     content: str
@@ -46,7 +46,7 @@ class KnowledgeDocument:
         }
     
     def to_embedding_text(self) -> str:
-        """生成用于嵌入的文本"""
+        """Generate text for embedding"""
         parts = [
             f"Title: {self.title}",
             f"Category: {self.category.value}",
