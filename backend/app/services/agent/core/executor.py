@@ -1,11 +1,11 @@
 """
-动态 Agent 树执行器
+Dynamic Agent tree executor
 
-实现完整的动态 Agent 树执行逻辑：
-- 子 Agent 实际执行
-- 并行 Agent 执行
-- 结果汇总
-- 执行状态追踪
+Achieve complete dynamics Agent Tree execution logic:
+- son Agent actual execution
+- Parallel Agent execute
+- Summary of results
+- Estimate input
 """
 
 import asyncio
@@ -24,23 +24,23 @@ logger = logging.getLogger(__name__)
 
 
 class ExecutionMode(str, Enum):
-    """执行模式"""
-    SEQUENTIAL = "sequential"  # 顺序执行
-    PARALLEL = "parallel"      # 并行执行
-    ADAPTIVE = "adaptive"      # 自适应（根据任务类型决定）
+    """execution mode"""
+    SEQUENTIAL = "sequential"  # sequential execution
+    PARALLEL = "parallel"      # Parallel execution
+    ADAPTIVE = "adaptive"      # Adaptive (depending on task type)
 
 
 @dataclass
 class ExecutionTask:
-    """执行任务"""
+    """perform tasks"""
     agent_id: str
     agent_type: str
     task: str
     context: Dict[str, Any] = field(default_factory=dict)
-    priority: int = 0  # 优先级，数字越大优先级越高
-    dependencies: List[str] = field(default_factory=list)  # 依赖的其他任务 ID
+    priority: int = 0  # Priority, the larger the number, the higher the priority.
+    dependencies: List[str] = field(default_factory=list)  # Other tasks that depend on ID
     
-    # 执行状态
+    # Execution status
     status: str = "pending"  # pending, running, completed, failed
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
@@ -50,36 +50,36 @@ class ExecutionTask:
 
 @dataclass
 class ExecutionResult:
-    """执行结果"""
+    """Execution result"""
     success: bool
     total_agents: int = 0
     completed_agents: int = 0
     failed_agents: int = 0
     
-    # 汇总的发现
+    # Summary of findings
     all_findings: List[Dict[str, Any]] = field(default_factory=list)
     
-    # 各 Agent 的结果
+    # each Agent the result
     agent_results: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     
-    # 执行统计
+    # Execution statistics
     total_duration_ms: int = 0
     total_tokens: int = 0
     total_tool_calls: int = 0
     
-    # 错误信息
+    # error message
     errors: List[str] = field(default_factory=list)
 
 
 class DynamicAgentExecutor:
     """
-    动态 Agent 树执行器
+    Dynamic Agent tree executor
     
-    负责：
-    1. 管理 Agent 的创建和执行
-    2. 处理并行执行和依赖关系
-    3. 汇总执行结果
-    4. 处理错误和超时
+    Responsible for:
+    1. management Agent creation and execution of
+    2. Handle parallel execution and dependencies
+    3. Summary execution results
+    4. Handling errors and timeouts
     """
     
     def __init__(
@@ -91,14 +91,14 @@ class DynamicAgentExecutor:
         default_timeout: int = 600,
     ):
         """
-        初始化执行器
+        Initialize the executor
         
         Args:
-            llm_service: LLM 服务
-            tools: 可用工具
-            event_emitter: 事件发射器
-            max_parallel: 最大并行 Agent 数
-            default_timeout: 默认超时时间（秒）
+            llm_service: LLM service
+            tools: Available tools
+            event_emitter: event emitter
+            max_parallel: maximum parallelism Agent number
+            default_timeout: Default timeout (seconds)
         """
         self.llm_service = llm_service
         self.tools = tools
@@ -106,19 +106,19 @@ class DynamicAgentExecutor:
         self.max_parallel = max_parallel
         self.default_timeout = default_timeout
         
-        # 执行状态
+        # Execution status
         self._tasks: Dict[str, ExecutionTask] = {}
         self._running_tasks: Dict[str, asyncio.Task] = {}
         self._semaphore = asyncio.Semaphore(max_parallel)
         
-        # 取消标志
+        # Cancel sign
         self._cancelled = False
     
     def cancel(self):
-        """取消所有执行"""
+        """Cancel all executions"""
         self._cancelled = True
         
-        # 取消所有运行中的任务
+        # Cancel all running tasks
         for task_id, task in self._running_tasks.items():
             if not task.done():
                 task.cancel()
@@ -137,24 +137,24 @@ class DynamicAgentExecutor:
         knowledge_modules: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
-        执行单个 Agent
+        Execute a single Agent
         
         Args:
-            agent_class: Agent 类
-            agent_config: Agent 配置
-            input_data: 输入数据
-            parent_id: 父 Agent ID
-            knowledge_modules: 知识模块列表
+            agent_class: Agent class
+            agent_config: Agent Configuration
+            input_data: Enter data
+            parent_id: father Agent ID
+            knowledge_modules: Knowledge module list
             
         Returns:
-            Agent 执行结果
+            Agent Execution result
         """
         if self._cancelled:
             return {"success": False, "error": "Execution cancelled"}
         
         async with self._semaphore:
             try:
-                # 创建 Agent 实例
+                # create Agent Example
                 agent = agent_class(
                     llm_service=self.llm_service,
                     tools=self.tools,
@@ -164,7 +164,7 @@ class DynamicAgentExecutor:
                     **agent_config,
                 )
                 
-                # 执行 Agent
+                # execute Agent
                 start_time = time.time()
                 result = await asyncio.wait_for(
                     agent.run(input_data),
@@ -200,28 +200,28 @@ class DynamicAgentExecutor:
         agent_factory: Callable[[ExecutionTask], Awaitable[Dict[str, Any]]],
     ) -> ExecutionResult:
         """
-        并行执行多个 Agent 任务
+        Execute multiple in parallel Agent Task
         
         Args:
-            tasks: 任务列表
-            agent_factory: Agent 工厂函数，接收任务返回执行结果
+            tasks: task list
+            agent_factory: Agent Factory function, receives tasks and returns execution results
             
         Returns:
-            汇总的执行结果
+            Aggregated execution results
         """
         if not tasks:
             return ExecutionResult(success=True)
         
         start_time = time.time()
         
-        # 按优先级排序
+        # Sort by priority
         sorted_tasks = sorted(tasks, key=lambda t: t.priority, reverse=True)
         
-        # 分离有依赖和无依赖的任务
+        # Separate dependent and non-dependent tasks
         independent_tasks = [t for t in sorted_tasks if not t.dependencies]
         dependent_tasks = [t for t in sorted_tasks if t.dependencies]
         
-        # 存储任务
+        # Store tasks
         for task in sorted_tasks:
             self._tasks[task.agent_id] = task
         
@@ -230,25 +230,25 @@ class DynamicAgentExecutor:
             total_agents=len(tasks),
         )
         
-        # 先执行无依赖的任务
+        # Execute tasks without dependencies first
         if independent_tasks:
             await self._execute_task_batch(independent_tasks, agent_factory, result)
         
-        # 然后执行有依赖的任务
+        # Then execute dependent tasks
         for task in dependent_tasks:
             if self._cancelled:
                 break
             
-            # 等待依赖完成
+            # Wait for dependencies to complete
             await self._wait_for_dependencies(task)
             
-            # 执行任务
+            # perform tasks
             await self._execute_single_task(task, agent_factory, result)
         
-        # 计算总时长
+        # Calculate total duration
         result.total_duration_ms = int((time.time() - start_time) * 1000)
         
-        # 判断整体成功状态
+        # Determine overall success status
         result.success = result.failed_agents == 0
         
         return result
@@ -259,7 +259,7 @@ class DynamicAgentExecutor:
         agent_factory: Callable[[ExecutionTask], Awaitable[Dict[str, Any]]],
         result: ExecutionResult,
     ):
-        """执行一批任务"""
+        """Execute a batch of tasks"""
         async_tasks = []
         
         for task in tasks:
@@ -272,7 +272,7 @@ class DynamicAgentExecutor:
             self._running_tasks[task.agent_id] = async_task
             async_tasks.append(async_task)
         
-        # 等待所有任务完成
+        # Note: some
         if async_tasks:
             await asyncio.gather(*async_tasks, return_exceptions=True)
     
@@ -282,12 +282,12 @@ class DynamicAgentExecutor:
         agent_factory: Callable[[ExecutionTask], Awaitable[Dict[str, Any]]],
         result: ExecutionResult,
     ):
-        """执行单个任务"""
+        """Perform a single task"""
         task.status = "running"
         task.started_at = datetime.now(timezone.utc)
         
         try:
-            # 调用工厂函数执行 Agent
+            # Call factory function to execute Agent
             agent_result = await agent_factory(task)
             
             task.finished_at = datetime.now(timezone.utc)
@@ -297,11 +297,11 @@ class DynamicAgentExecutor:
                 task.status = "completed"
                 result.completed_agents += 1
                 
-                # 收集发现
+                # collect discoveries
                 findings = agent_result.get("data", {}).get("findings", [])
                 result.all_findings.extend(findings)
                 
-                # 统计
+                # statistics
                 result.total_tokens += agent_result.get("tokens_used", 0)
                 result.total_tool_calls += agent_result.get("tool_calls", 0)
             else:
@@ -310,7 +310,7 @@ class DynamicAgentExecutor:
                 result.failed_agents += 1
                 result.errors.append(f"{task.agent_id}: {task.error}")
             
-            # 保存结果
+            # Save results
             result.agent_results[task.agent_id] = agent_result
             
         except Exception as e:
@@ -322,24 +322,24 @@ class DynamicAgentExecutor:
             logger.error(f"Task {task.agent_id} failed: {e}", exc_info=True)
         
         finally:
-            # 清理运行中的任务
+            # Clean up running tasks
             self._running_tasks.pop(task.agent_id, None)
     
     async def _wait_for_dependencies(self, task: ExecutionTask):
-        """等待任务的依赖完成"""
+        """Wait for task dependencies to complete"""
         for dep_id in task.dependencies:
             dep_task = self._tasks.get(dep_id)
             if not dep_task:
                 continue
             
-            # 等待依赖任务完成
+            # Wait for dependent tasks to complete
             while dep_task.status in ["pending", "running"]:
                 if self._cancelled:
                     return
                 await asyncio.sleep(0.1)
     
     def get_execution_summary(self) -> Dict[str, Any]:
-        """获取执行摘要"""
+        """Get executive summary"""
         return {
             "total_tasks": len(self._tasks),
             "completed": sum(1 for t in self._tasks.values() if t.status == "completed"),
@@ -359,9 +359,9 @@ class DynamicAgentExecutor:
 
 class SubAgentExecutor:
     """
-    子 Agent 执行器
+    son Agent actuator
     
-    专门用于从父 Agent 创建和执行子 Agent
+    Knowledge query failed Agent Create and execute sub Agent
     """
     
     def __init__(
@@ -391,20 +391,20 @@ class SubAgentExecutor:
         knowledge_modules: List[str] = None,
     ) -> Dict[str, Any]:
         """
-        创建并运行子 Agent
+        Create and run sub Agent
         
         Args:
-            agent_type: Agent 类型 (analysis, specialist)
-            task: 任务描述
-            context: 任务上下文
-            knowledge_modules: 知识模块
+            agent_type: Agent Type (analysis, specialist)
+            task: Task description
+            context: task context
+            knowledge_modules: Knowledge module
             
         Returns:
-            子 Agent 执行结果
+            son Agent Execution result
         """
         from ..agents import AnalysisAgent
         
-        # 根据类型选择 Agent 类
+        # Choose according to type Agent class
         agent_class_map = {
             "analysis": AnalysisAgent,
         }
@@ -413,7 +413,7 @@ class SubAgentExecutor:
         if not agent_class:
             return {"success": False, "error": f"Unknown agent type: {agent_type}"}
         
-        # 准备输入数据
+        # Prepare to enter data
         input_data = {
             "task": task,
             "task_context": context or {},
@@ -421,11 +421,11 @@ class SubAgentExecutor:
             "config": context.get("config", {}) if context else {},
         }
         
-        # 如果父 Agent 有 handoff，传递给子 Agent
+        # if parent Agent Yes handoff, passed to the child Agent
         if hasattr(self.parent_agent, "_incoming_handoff") and self.parent_agent._incoming_handoff:
             input_data["parent_handoff"] = self.parent_agent._incoming_handoff.to_dict()
         
-        # 执行子 Agent
+        # executor Agent
         result = await self._executor.execute_agent(
             agent_class=agent_class,
             agent_config={},
@@ -434,7 +434,7 @@ class SubAgentExecutor:
             knowledge_modules=knowledge_modules,
         )
         
-        # 记录子 Agent
+        # recorder Agent
         if result.get("agent_id"):
             self._child_agents[result["agent_id"]] = result
         
@@ -445,14 +445,14 @@ class SubAgentExecutor:
         sub_agent_configs: List[Dict[str, Any]],
     ) -> ExecutionResult:
         """
-        并行运行多个子 Agent
+        Run multiple subs in parallel Agent
         
         Args:
-            sub_agent_configs: 子 Agent 配置列表
+            sub_agent_configs: son Agent Configuration list
                 [{"agent_type": "analysis", "task": "...", "context": {...}, "knowledge_modules": [...]}]
                 
         Returns:
-            汇总的执行结果
+            Aggregated execution results
         """
         tasks = []
         
@@ -478,11 +478,11 @@ class SubAgentExecutor:
         return await self._executor.execute_parallel(tasks, agent_factory)
     
     def get_child_results(self) -> Dict[str, Dict[str, Any]]:
-        """获取所有子 Agent 的结果"""
+        """Get all children Agent the result"""
         return self._child_agents.copy()
     
     def get_all_findings(self) -> List[Dict[str, Any]]:
-        """获取所有子 Agent 发现的漏洞"""
+        """Get all children Agent Vulnerabilities discovered"""
         findings = []
         for result in self._child_agents.values():
             if result.get("success") and result.get("data"):
