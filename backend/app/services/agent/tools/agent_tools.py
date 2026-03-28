@@ -1,7 +1,7 @@
 """
-Agent 协作工具
+Agent Collaboration tools
 
-提供动态Agent创建、通信和管理功能
+Provide updatesAgentCreation, communication and management capabilities
 """
 
 import logging
@@ -16,41 +16,41 @@ logger = logging.getLogger(__name__)
 
 
 class CreateAgentInput(BaseModel):
-    """创建Agent输入参数"""
-    name: str = Field(..., description="Agent名称")
-    task: str = Field(..., description="任务描述")
+    """createAgentinput parameters"""
+    name: str = Field(..., description="AgentName")
+    task: str = Field(..., description="Task description")
     agent_type: str = Field(
         default="specialist",
-        description="Agent类型: analysis(分析), verification(验证), specialist(专家)"
+        description="AgentType: analysis(analysis), verification(Verify), specialist(expert)"
     )
     knowledge_modules: Optional[str] = Field(
         default=None,
-        description="知识模块，逗号分隔，最多5个。如: sql_injection,xss,authentication"
+        description="Knowledge modules, comma separated, max5. Such as: sql_injection,xss,authentication"
     )
     inherit_context: bool = Field(
         default=True,
-        description="是否继承父Agent的上下文"
+        description="Whether to inherit from parentAgentcontext"
     )
     execute_immediately: bool = Field(
         default=False,
-        description="是否立即执行子Agent（否则只创建不执行）"
+        description="Whether to execute the child immediatelyAgent(Otherwise it will only be created but not executed)"
     )
     context: Optional[Dict[str, Any]] = Field(
         default=None,
-        description="传递给子Agent的上下文数据"
+        description="passed to childAgentcontextual data"
     )
 
 
 class CreateSubAgentTool(AgentTool):
     """
-    创建子Agent工具
+    Create childAgentTools
     
-    允许Agent动态创建专业化的子Agent来处理特定任务。
-    子Agent可以加载特定的知识模块，专注于特定领域。
+    allowAgentDynamically create specialized sub-Agentto handle specific tasks.
+    sonAgentSpecific knowledge modules can be loaded to focus on specific areas.
     
-    支持两种模式：
-    1. 仅创建：创建Agent但不执行，后续可以批量执行
-    2. 立即执行：创建并立即执行Agent，等待结果返回
+    Two modes are supported:
+    1. Create only: createAgentBut it is not executed. It can be executed in batches later.
+    2. Execute immediately: Create and execute immediatelyAgent, wait for the result to return
     """
     
     def __init__(
@@ -66,14 +66,14 @@ class CreateSubAgentTool(AgentTool):
         self.tools = tools or {}
         self.event_emitter = event_emitter
         
-        # 子Agent执行器（延迟初始化）
+        # sonAgentExecutor (lazy initialization)
         self._sub_executor = None
     
     def _get_executor(self):
-        """获取子Agent执行器"""
+        """Get subAgentactuator"""
         if self._sub_executor is None and self.llm_service:
             from ..core.executor import SubAgentExecutor
-            # 需要获取父Agent实例
+            # Need to get parentAgentExample
             parent_agent = agent_registry.get_agent(self.parent_agent_id)
             if parent_agent:
                 self._sub_executor = SubAgentExecutor(
@@ -90,23 +90,23 @@ class CreateSubAgentTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """创建专业化的子Agent来处理特定任务。
+        return """Create specialized subAgentto handle specific tasks.
 
-使用场景：
-1. 发现需要深入分析的特定漏洞类型
-2. 需要专业知识来验证某个发现
-3. 任务过于复杂需要分解
+Usage scenarios:
+1. Discover specific vulnerability types that require in-depth analysis
+2. Expertise is required to verify a finding
+3. The task is too complex and needs to be broken down
 
-参数:
-- name: Agent名称（如 "SQL注入专家"）
-- task: 具体任务描述
-- agent_type: Agent类型 (analysis/verification/specialist)
-- knowledge_modules: 知识模块，逗号分隔（如 "sql_injection,database_security"）
-- inherit_context: 是否继承当前上下文
-- execute_immediately: 是否立即执行（默认false，仅创建）
-- context: 传递给子Agent的上下文数据
+parameters:
+- name: AgentName (such as "SQLDetailed status list")
+- task: Specific task description
+- agent_type: AgentType (analysis/verification/specialist)
+- knowledge_modules: Knowledge modules, comma separated (e.g. "sql_injection,database_security")
+- inherit_context: Whether to inherit the current context
+- execute_immediately: Whether to execute immediately (defaultfalse, create only)
+- context: passed to childAgentcontextual data
 
-注意：每个Agent最多加载5个知识模块。"""
+NOTE: EachAgentMost loaded5knowledge module."""
     
     @property
     def args_schema(self):
@@ -123,25 +123,25 @@ class CreateSubAgentTool(AgentTool):
         context: Optional[Dict[str, Any]] = None,
         **kwargs
     ) -> ToolResult:
-        """创建子Agent"""
+        """Create childAgent"""
         
         if not name or not name.strip():
-            return ToolResult(success=False, error="Agent名称不能为空")
+            return ToolResult(success=False, error="AgentName cannot be empty")
         
         if not task or not task.strip():
-            return ToolResult(success=False, error="任务描述不能为空")
+            return ToolResult(success=False, error="Task description cannot be empty")
         
-        # 解析知识模块
+        # Analytical knowledge module
         modules = []
         if knowledge_modules:
             modules = [m.strip() for m in knowledge_modules.split(",") if m.strip()]
             if len(modules) > 5:
                 return ToolResult(
                     success=False,
-                    error="知识模块数量不能超过5个"
+                    error="The number of knowledge modules cannot exceed5a"
                 )
         
-        # 验证知识模块（如果有）
+        # Verify knowledge module (if any)
         if modules:
             from ..knowledge import knowledge_loader
             validation = knowledge_loader.validate_modules(modules)
@@ -149,14 +149,14 @@ class CreateSubAgentTool(AgentTool):
                 available = knowledge_loader.get_all_module_names()
                 return ToolResult(
                     success=False,
-                    error=f"无效的知识模块: {validation['invalid']}。可用模块: {', '.join(available)}"
+                    error=f"Invalid knowledge module: {validation['invalid']}. Available modules: {', '.join(available)}"
                 )
         
-        # 生成Agent ID
+        # generateAgent ID
         from ..core.state import _generate_agent_id
         agent_id = _generate_agent_id()
         
-        # 注册到注册表
+        # Register to the registry
         node = agent_registry.register_agent(
             agent_id=agent_id,
             agent_name=name.strip(),
@@ -166,20 +166,20 @@ class CreateSubAgentTool(AgentTool):
             knowledge_modules=modules,
         )
         
-        # 创建消息队列
+        # Create message queue
         message_bus.create_queue(agent_id)
         
         logger.info(f"Created sub-agent: {name} ({agent_id}), parent: {self.parent_agent_id}")
         
-        # 如果需要立即执行
+        # If you need to execute it immediately
         if execute_immediately:
             executor = self._get_executor()
             if executor:
-                # 准备上下文
+                # Prepare context
                 exec_context = context or {}
                 exec_context["knowledge_modules"] = modules
                 
-                # 执行子Agent
+                # executorAgent
                 exec_result = await executor.create_and_run_sub_agent(
                     agent_type=agent_type if agent_type in ["analysis", "verification"] else "analysis",
                     task=task.strip(),
@@ -187,7 +187,7 @@ class CreateSubAgentTool(AgentTool):
                     knowledge_modules=modules,
                 )
                 
-                # 更新注册表状态
+                # Update registry status
                 if exec_result.get("success"):
                     agent_registry.update_agent_status(agent_id, "completed", exec_result)
                 else:
@@ -196,7 +196,7 @@ class CreateSubAgentTool(AgentTool):
                 return ToolResult(
                     success=exec_result.get("success", False),
                     data={
-                        "message": f"子Agent '{name}' 已执行完成" if exec_result.get("success") else f"子Agent '{name}' 执行失败",
+                        "message": f"sonAgent '{name}' Execution completed" if exec_result.get("success") else f"sonAgent '{name}' Execution failed",
                         "agent_id": agent_id,
                         "execution_result": exec_result,
                         "findings": exec_result.get("data", {}).get("findings", []) if exec_result.get("success") else [],
@@ -210,7 +210,7 @@ class CreateSubAgentTool(AgentTool):
         return ToolResult(
             success=True,
             data={
-                "message": f"子Agent '{name}' 已创建",
+                "message": f"sonAgent '{name}' Created",
                 "agent_id": agent_id,
                 "agent_info": {
                     "id": agent_id,
@@ -227,24 +227,24 @@ class CreateSubAgentTool(AgentTool):
 
 
 class SendMessageInput(BaseModel):
-    """发送消息输入参数"""
-    target_agent_id: str = Field(..., description="目标Agent ID")
-    message: str = Field(..., description="消息内容")
+    """Send message input parameters"""
+    target_agent_id: str = Field(..., description="targetAgent ID")
+    message: str = Field(..., description="Message content")
     message_type: str = Field(
         default="information",
-        description="消息类型: query(查询), instruction(指令), information(信息)"
+        description="Message type: query(Query), instruction(instructions), information(information)"
     )
     priority: str = Field(
         default="normal",
-        description="优先级: low, normal, high, urgent"
+        description="priority: low, normal, high, urgent"
     )
 
 
 class SendMessageTool(AgentTool):
     """
-    发送消息工具
+    Send message tool
     
-    向其他Agent发送消息，实现Agent间通信
+    to otherAgentSend message, implementAgentcommunication between
     """
     
     def __init__(self, sender_agent_id: str):
@@ -257,18 +257,18 @@ class SendMessageTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """向其他Agent发送消息。
+        return """to otherAgentSend message.
 
-使用场景：
-1. 向子Agent发送指令
-2. 向父Agent报告进展
-3. 请求其他Agent提供信息
+Usage scenarios:
+1. XiangziAgentSend command
+2. XiangfuAgentReport progress
+3. Request otherAgentprovide information
 
-参数:
-- target_agent_id: 目标Agent的ID
-- message: 消息内容
-- message_type: 消息类型 (query/instruction/information)
-- priority: 优先级 (low/normal/high/urgent)"""
+parameters:
+- target_agent_id: targetAgentofID
+- message: Message content
+- message_type: Message type (query/instruction/information)
+- priority: priority (low/normal/high/urgent)"""
     
     @property
     def args_schema(self):
@@ -282,23 +282,23 @@ class SendMessageTool(AgentTool):
         priority: str = "normal",
         **kwargs
     ) -> ToolResult:
-        """发送消息"""
+        """Send message"""
         
         if not target_agent_id:
-            return ToolResult(success=False, error="目标Agent ID不能为空")
+            return ToolResult(success=False, error="targetAgent IDcannot be empty")
         
         if not message or not message.strip():
-            return ToolResult(success=False, error="消息内容不能为空")
+            return ToolResult(success=False, error="Message content cannot be empty")
         
-        # 检查目标Agent是否存在
+        # Check targetAgentexists
         target_node = agent_registry.get_agent_node(target_agent_id)
         if not target_node:
             return ToolResult(
                 success=False,
-                error=f"目标Agent '{target_agent_id}' 不存在"
+                error=f"targetAgent '{target_agent_id}' does not exist"
             )
         
-        # 转换消息类型
+        # Convert message type
         try:
             msg_type = MessageType(message_type)
         except ValueError:
@@ -309,7 +309,7 @@ class SendMessageTool(AgentTool):
         except ValueError:
             msg_priority = MessagePriority.NORMAL
         
-        # 发送消息
+        # Send message
         sent_message = message_bus.send_message(
             from_agent=self.sender_agent_id,
             to_agent=target_agent_id,
@@ -321,7 +321,7 @@ class SendMessageTool(AgentTool):
         return ToolResult(
             success=True,
             data={
-                "message": f"消息已发送到 '{target_node['name']}'",
+                "message": f"Message has been sent to '{target_node['name']}'",
                 "message_id": sent_message.id,
                 "target_agent": {
                     "id": target_agent_id,
@@ -335,9 +335,9 @@ class SendMessageTool(AgentTool):
 
 class ViewAgentGraphTool(AgentTool):
     """
-    查看Agent图工具
+    ViewAgentDiagram tools
     
-    查看当前的Agent树结构和状态
+    view currentAgentTree structure and status
     """
     
     def __init__(self, current_agent_id: str):
@@ -350,19 +350,19 @@ class ViewAgentGraphTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """查看当前的Agent树结构和状态。
+        return """view currentAgentTree structure and status.
 
-显示：
-- 所有Agent及其层级关系
-- 每个Agent的状态和任务
-- 加载的知识模块"""
+Display:
+- allAgentand its hierarchical relationship
+- eachAgentstatus and tasks
+- Loaded knowledge modules"""
     
     @property
     def args_schema(self):
         return None
     
     async def _execute(self, **kwargs) -> ToolResult:
-        """查看Agent图"""
+        """ViewAgentFigure"""
         
         tree_view = agent_registry.get_agent_tree_view()
         stats = agent_registry.get_statistics()
@@ -379,9 +379,9 @@ class ViewAgentGraphTool(AgentTool):
 
 class WaitForMessageTool(AgentTool):
     """
-    等待消息工具
+    Waiting message tool
     
-    让Agent进入等待状态，等待其他Agent的消息
+    letAgentEnter the waiting state and wait for otherAgentnews
     """
     
     def __init__(self, agent_id: str, agent_state=None):
@@ -395,15 +395,15 @@ class WaitForMessageTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """进入等待状态，等待其他Agent或用户的消息。
+        return """Enter the waiting state and wait for otherAgentor user messages.
 
-使用场景：
-1. 等待子Agent完成任务并报告
-2. 等待用户提供更多信息
-3. 等待其他Agent的协作响应
+Usage scenarios:
+1. waiting subAgentComplete tasks and report
+2. Waiting for more information from the user
+3. waiting for otherAgentcollaborative response
 
-参数:
-- reason: 等待原因"""
+parameters:
+- reason: Waiting reason"""
     
     @property
     def args_schema(self):
@@ -411,46 +411,46 @@ class WaitForMessageTool(AgentTool):
     
     async def _execute(
         self,
-        reason: str = "等待消息",
+        reason: str = "waiting for news",
         **kwargs
     ) -> ToolResult:
-        """进入等待状态"""
+        """Enter waiting state"""
         
-        # 更新Agent状态
+        # updateAgentStatus
         if self.agent_state:
             self.agent_state.enter_waiting_state(reason)
         
-        # 更新注册表
+        # Update registry
         agent_registry.update_agent_status(self.agent_id, "waiting")
         
         return ToolResult(
             success=True,
             data={
                 "status": "waiting",
-                "message": f"Agent正在等待: {reason}",
+                "message": f"Agentwaiting: {reason}",
                 "agent_id": self.agent_id,
                 "resume_conditions": [
-                    "收到其他Agent的消息",
-                    "收到用户消息",
-                    "等待超时",
+                    "received otherAgentnews",
+                    "Receive user message",
+                    "Wait timeout",
                 ],
             },
         )
 
 
 class AgentFinishInput(BaseModel):
-    """Agent完成输入参数"""
-    result_summary: str = Field(..., description="结果摘要")
-    findings: Optional[List[str]] = Field(default=None, description="发现列表")
-    success: bool = Field(default=True, description="是否成功")
-    recommendations: Optional[List[str]] = Field(default=None, description="建议列表")
+    """AgentDetect data source type"""
+    result_summary: str = Field(..., description="summary of results")
+    findings: Optional[List[str]] = Field(default=None, description="discovery list")
+    success: bool = Field(default=True, description="Is it successful?")
+    recommendations: Optional[List[str]] = Field(default=None, description="Suggestion list")
 
 
 class AgentFinishTool(AgentTool):
     """
-    Agent完成工具
+    Agentcompletion tools
     
-    子Agent完成任务后调用，向父Agent报告结果
+    sonAgentCalled after completing the task and reporting to the parentAgentReport results
     """
     
     def __init__(self, agent_id: str, agent_state=None):
@@ -464,15 +464,15 @@ class AgentFinishTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """完成当前Agent的任务并向父Agent报告。
+        return """Complete the currentAgentmission and report to the fatherAgentReport.
 
-只有子Agent才能使用此工具。根Agent应使用finish_scan。
+Only sonAgentto use this tool. rootAgentshould be usedfinish_scan.
 
-参数:
-- result_summary: 结果摘要
-- findings: 发现列表
-- success: 是否成功完成
-- recommendations: 建议列表"""
+parameters:
+- result_summary: summary of results
+- findings: discovery list
+- success: completed successfully
+- recommendations: Suggestion list"""
     
     @property
     def args_schema(self):
@@ -486,18 +486,18 @@ class AgentFinishTool(AgentTool):
         recommendations: Optional[List[str]] = None,
         **kwargs
     ) -> ToolResult:
-        """完成Agent任务"""
+        """CompleteAgentTask"""
         
-        # 获取父Agent ID
+        # Get parentAgent ID
         parent_id = agent_registry.get_parent(self.agent_id)
         
         if not parent_id:
             return ToolResult(
                 success=False,
-                error="此工具只能由子Agent使用。根Agent请使用finish_scan。"
+                error="This tool can only be used by subAgentUse. rootAgentPlease usefinish_scan."
             )
         
-        # 更新状态
+        # update status
         result = {
             "summary": result_summary,
             "findings": findings or [],
@@ -514,7 +514,7 @@ class AgentFinishTool(AgentTool):
         if self.agent_state:
             self.agent_state.set_completed(result)
         
-        # 向父Agent发送完成报告
+        # XiangfuAgentSend completion report
         message_bus.send_completion_report(
             from_agent=self.agent_id,
             to_agent=parent_id,
@@ -541,16 +541,16 @@ class AgentFinishTool(AgentTool):
 
 
 class RunSubAgentsInput(BaseModel):
-    """批量执行子Agent输入参数"""
-    agent_ids: List[str] = Field(..., description="要执行的Agent ID列表")
-    parallel: bool = Field(default=True, description="是否并行执行")
+    """batch executorAgentinput parameters"""
+    agent_ids: List[str] = Field(..., description="to be executedAgent IDlist")
+    parallel: bool = Field(default=True, description="Whether to execute in parallel")
 
 
 class RunSubAgentsTool(AgentTool):
     """
-    批量执行子Agent工具
+    batch executorAgentTools
     
-    执行已创建的子Agent，支持并行执行
+    Execute the created subAgent, supports parallel execution
     """
     
     def __init__(
@@ -572,15 +572,15 @@ class RunSubAgentsTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """批量执行已创建的子Agent。
+        return """Execute created children in batchesAgent.
 
-使用场景：
-1. 创建多个子Agent后批量执行
-2. 并行执行多个分析任务
+Usage scenarios:
+1. Create multiple childrenAgentLater batch execution
+2. Execute multiple analysis tasks in parallel
 
-参数:
-- agent_ids: 要执行的Agent ID列表
-- parallel: 是否并行执行（默认true）"""
+parameters:
+- agent_ids: to be executedAgent IDlist
+- parallel: Whether to execute in parallel (defaulttrue)"""
     
     @property
     def args_schema(self):
@@ -592,12 +592,12 @@ class RunSubAgentsTool(AgentTool):
         parallel: bool = True,
         **kwargs
     ) -> ToolResult:
-        """批量执行子Agent"""
+        """batch executorAgent"""
         
         if not agent_ids:
-            return ToolResult(success=False, error="Agent ID列表不能为空")
+            return ToolResult(success=False, error="Agent IDList cannot be empty")
         
-        # 验证所有Agent存在且是当前Agent的子Agent
+        # Verify allAgentexists and is currentAgentsonAgent
         valid_agents = []
         for aid in agent_ids:
             node = agent_registry.get_agent_node(aid)
@@ -612,10 +612,10 @@ class RunSubAgentsTool(AgentTool):
         if not valid_agents:
             return ToolResult(
                 success=False,
-                error="没有找到可执行的子Agent"
+                error="No executable sub was foundAgent"
             )
         
-        # 构建执行任务
+        # Build execution tasks
         from ..core.executor import DynamicAgentExecutor, ExecutionTask
         
         executor = DynamicAgentExecutor(
@@ -636,13 +636,13 @@ class RunSubAgentsTool(AgentTool):
             )
             tasks.append(task)
         
-        # 定义Agent工厂函数
+        # definitionAgentFactory function
         async def agent_factory(task: ExecutionTask) -> Dict[str, Any]:
             from ..agents import AnalysisAgent
             
             agent_class_map = {
                 "analysis": AnalysisAgent,
-                "specialist": AnalysisAgent,  # 默认使用分析Agent
+                "specialist": AnalysisAgent,  # Use analytics by defaultAgent
             }
             
             agent_class = agent_class_map.get(task.agent_type, AnalysisAgent)
@@ -658,22 +658,22 @@ class RunSubAgentsTool(AgentTool):
                 knowledge_modules=task.context.get("knowledge_modules"),
             )
         
-        # 执行
+        # execute
         if parallel:
             result = await executor.execute_parallel(tasks, agent_factory)
         else:
-            # 顺序执行
+            # sequential execution
             result = await executor.execute_parallel(tasks, agent_factory)
         
         return ToolResult(
             success=result.success,
             data={
-                "message": f"执行完成: {result.completed_agents}/{result.total_agents} 成功",
+                "message": f"Execution completed: {result.completed_agents}/{result.total_agents} success",
                 "total_agents": result.total_agents,
                 "completed": result.completed_agents,
                 "failed": result.failed_agents,
                 "findings_count": len(result.all_findings),
-                "findings": result.all_findings[:20],  # 限制返回数量
+                "findings": result.all_findings[:20],  # Limit the number of returns
                 "duration_ms": result.total_duration_ms,
                 "tokens_used": result.total_tokens,
             },
@@ -692,9 +692,9 @@ class RunSubAgentsTool(AgentTool):
 
 class CollectSubAgentResultsTool(AgentTool):
     """
-    收集子Agent结果工具
+    collectorAgentResults tools
     
-    收集所有子Agent的执行结果和发现
+    collect all subAgentexecution results and findings
     """
     
     def __init__(self, parent_agent_id: str):
@@ -707,28 +707,28 @@ class CollectSubAgentResultsTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """收集所有子Agent的执行结果。
+        return """collect all subAgentexecution results.
 
-返回：
-- 所有子Agent的状态
-- 汇总的发现列表
-- 执行统计"""
+Return:
+- All childrenAgentstatus
+- Summary list of findings
+- Execution statistics"""
     
     @property
     def args_schema(self):
         return None
     
     async def _execute(self, **kwargs) -> ToolResult:
-        """收集子Agent结果"""
+        """collectorAgentresult"""
         
-        # 获取所有子Agent
+        # Get all childrenAgent
         children = agent_registry.get_children(self.parent_agent_id)
         
         if not children:
             return ToolResult(
                 success=True,
                 data={
-                    "message": "没有子Agent",
+                    "message": "No sonAgent",
                     "children_count": 0,
                     "findings": [],
                 }
@@ -750,7 +750,7 @@ class CollectSubAgentResultsTool(AgentTool):
             
             if status == "completed":
                 completed += 1
-                # 收集发现
+                # collect discoveries
                 result = node.get("result", {})
                 if isinstance(result, dict):
                     findings = result.get("findings", [])
@@ -772,7 +772,7 @@ class CollectSubAgentResultsTool(AgentTool):
         return ToolResult(
             success=True,
             data={
-                "message": f"收集完成: {completed} 完成, {failed} 失败, {running} 运行中",
+                "message": f"Collection completed: {completed} Complete, {failed} failed, {running} Running",
                 "children_count": len(children),
                 "completed": completed,
                 "failed": failed,
