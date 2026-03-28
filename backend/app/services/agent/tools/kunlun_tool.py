@@ -1,8 +1,8 @@
 """
-Kunlun-M 静态代码分析工具集成
+Kunlun-M Static code analysis tool integration
 
-Kunlun-M (昆仑镜) 是一款开源的静态代码安全审计工具，
-支持 PHP、JavaScript 等语言的语义分析和漏洞检测。
+Kunlun-M (Kunlun Mirror) It is an open source static code security audit tool.
+support PHP,JavaScript Semantic analysis and vulnerability detection of other languages.
 
 MIT License
 Copyright (c) 2017 Feei. <feei@feei.cn> All rights reserved
@@ -25,7 +25,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-原始项目: https://github.com/LoRexxar/Kunlun-M
+original project: https://github.com/LoRexxar/Kunlun-M
 """
 
 import asyncio
@@ -43,7 +43,7 @@ from .base import AgentTool, ToolResult
 
 logger = logging.getLogger(__name__)
 
-# Kunlun-M 安装路径（相对于项目根目录）
+# Kunlun-M Installation path (relative to project root)
 KUNLUN_M_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))),
     "Kunlun-M-master"
@@ -51,69 +51,69 @@ KUNLUN_M_PATH = os.path.join(
 
 
 class KunlunScanInput(BaseModel):
-    """Kunlun-M 扫描输入"""
+    """Kunlun-M Scan input"""
     target_path: str = Field(
-        description="要扫描的目录或文件路径（相对于项目根目录）"
+        description="Directory or file path to scan (relative to project root)"
     )
     language: Optional[str] = Field(
         default=None,
-        description="指定扫描语言: php, javascript, solidity, chromeext。不指定则自动检测"
+        description="Specify scanning language: php, javascript, solidity, chromeext. If not specified, it will be automatically detected."
     )
     rules: Optional[str] = Field(
         default=None,
-        description="指定规则ID，多个规则用逗号分隔，如: 1000,1001,1002"
+        description="Specify rulesID, multiple rules separated by commas, such as: 1000,1001,1002"
     )
     tamper: Optional[str] = Field(
         default=None,
-        description="指定 tamper 名称，用于自定义修复函数检测"
+        description="Specify tamper Name, used for custom repair function detection"
     )
     include_unconfirmed: bool = Field(
         default=False,
-        description="是否包含未确认的漏洞（疑似漏洞）"
+        description="Whether it contains unconfirmed vulnerabilities (suspected vulnerabilities)"
     )
     max_results: int = Field(
         default=50,
-        description="最大返回结果数"
+        description="Maximum number of results returned"
     )
 
 
 class KunlunRuleListInput(BaseModel):
-    """Kunlun-M 规则列表输入"""
+    """Kunlun-M Rule list input"""
     language: Optional[str] = Field(
         default=None,
-        description="按语言过滤规则: php, javascript, solidity, chromeext"
+        description="Filter rules by language: php, javascript, solidity, chromeext"
     )
 
 
 class KunlunMTool(AgentTool):
     """
-    Kunlun-M (昆仑镜) 静态代码安全审计工具
+    Kunlun-M (Kunlun Mirror) Static code security audit tool
 
-    特点：
-    - 语义分析：深度AST分析，减少误报
-    - 多语言支持：PHP、JavaScript 语义分析，Solidity、Chrome Extension 基础扫描
-    - 函数回溯：支持污点追踪和数据流分析
-    - 丰富的规则库：覆盖 OWASP Top 10 等常见漏洞
+    Features:
+    - Semantic Analysis: DeepASTAnalysis to reduce false positives
+    - Multi-language support:PHP,JavaScript semantic analysis,Solidity,Chrome Extension Basic scan
+    - Function backtracing: supports taint tracking and data flow analysis
+    - Rich rule base: coverage OWASP Top 10 and other common vulnerabilities
 
-    支持的漏洞类型：
-    - SQL 注入
-    - XSS 跨站脚本
-    - 命令注入
-    - 代码执行
-    - 文件包含
-    - 文件上传
-    - 反序列化
+    Supported vulnerability types:
+    - SQL Inject
+    - XSS cross-site scripting
+    - command injection
+    - code execution
+    - File contains
+    - File upload
+    - Deserialization
     - SSRF
     - XXE
-    - 等等...
+    - Wait...
 
-    使用场景：
-    - PHP 代码深度安全审计
-    - JavaScript 代码安全扫描
-    - 智能合约安全检查
-    - Chrome 扩展安全审计
+    Usage scenarios:
+    - PHP Code in-depth security audit
+    - JavaScript Code security scanning
+    - Smart contract security check
+    - Chrome Extended security audit
 
-    原始项目: https://github.com/LoRexxar/Kunlun-M
+    original project: https://github.com/LoRexxar/Kunlun-M
     License: MIT
     """
 
@@ -132,37 +132,37 @@ class KunlunMTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """使用 Kunlun-M (昆仑镜) 进行静态代码安全审计。
-Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 JavaScript 的语义分析。
+        return """Use Kunlun-M (Kunlun Mirror) Conduct static code security audits.
+Kunlun-M It is a tool that focuses on code security auditing and is particularly good at PHP and JavaScript semantic analysis.
 
-支持的语言：
-- php: PHP 语义分析（最完善）
-- javascript: JavaScript 语义分析
-- solidity: 智能合约基础扫描
-- chromeext: Chrome 扩展安全检查
+Supported languages:
+- php: PHP Semantic analysis (most complete)
+- javascript: JavaScript Semantic analysis
+- solidity: Smart contract basic scanning
+- chromeext: Chrome Extended security checks
 
-主要功能：
-- 深度 AST 语义分析
-- 污点追踪和函数回溯
-- 自定义规则和 tamper 支持
-- 支持识别常见安全漏洞
+Main functions:
+- Depth AST Semantic analysis
+- Taint tracking and function backtracing
+- custom rules and tamper support
+- Supports identification of common security vulnerabilities
 
-使用场景：
-- 对 PHP/JS 代码进行深度安全审计
-- 检测 SQL 注入、XSS、命令注入等漏洞
-- 分析代码中的危险函数调用
-- 追踪用户输入的传播路径"""
+Usage scenarios:
+- Yes PHP/JS Conduct in-depth security audits of code
+- Detection SQL injection,XSS, command injection and other vulnerabilities
+- Analyze dangerous function calls in your code
+- Track the propagation path of user input"""
 
     @property
     def args_schema(self):
         return KunlunScanInput
 
     async def _ensure_initialized(self) -> bool:
-        """确保 Kunlun-M 已初始化"""
+        """ensure Kunlun-M Initialized"""
         if self._initialized:
             return True
 
-        # 检查 Kunlun-M 是否存在
+        # Check Kunlun-M exists
         if not os.path.exists(self.kunlun_path):
             logger.error(f"Kunlun-M not found at {self.kunlun_path}")
             return False
@@ -172,7 +172,7 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
             logger.error(f"kunlun.py not found at {kunlun_py}")
             return False
 
-        # 检查数据库是否已初始化
+        # Check if the database has been initialized
         db_path = os.path.join(self.kunlun_path, "db.sqlite3")
         if not os.path.exists(db_path):
             logger.info("Kunlun-M database not found, initializing...")
@@ -186,8 +186,8 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         return True
 
     async def _initialize_database(self):
-        """初始化 Kunlun-M 数据库"""
-        # 复制 settings.py
+        """initialization Kunlun-M database"""
+        # Copy settings.py
         settings_bak = os.path.join(self.kunlun_path, "Kunlun_M", "settings.py.bak")
         settings_py = os.path.join(self.kunlun_path, "Kunlun_M", "settings.py")
 
@@ -195,7 +195,7 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
             import shutil
             shutil.copy(settings_bak, settings_py)
 
-        # 运行初始化命令
+        # Run initialization command
         init_cmd = [
             sys.executable,
             os.path.join(self.kunlun_path, "kunlun.py"),
@@ -215,7 +215,7 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         if process.returncode != 0:
             raise Exception(f"Database init failed: {stderr.decode()}")
 
-        # 加载规则
+        # Load rules
         load_cmd = [
             sys.executable,
             os.path.join(self.kunlun_path, "kunlun.py"),
@@ -245,16 +245,16 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         max_results: int = 50,
         **kwargs
     ) -> ToolResult:
-        """执行 Kunlun-M 扫描"""
+        """execute Kunlun-M Scan"""
 
-        # 确保初始化
+        # Ensure initialization
         if not await self._ensure_initialized():
             return ToolResult(
                 success=False,
-                error="Kunlun-M 未正确安装或初始化失败。请确保 Kunlun-M-master 目录存在且依赖已安装。"
+                error="Kunlun-M Not installed correctly or failed to initialize. please make sure Kunlun-M-master The directory exists and dependencies are installed."
             )
 
-        # 构建完整目标路径
+        # Build full target path
         if target_path.startswith("/"):
             full_target = target_path
         else:
@@ -263,50 +263,50 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         if not os.path.exists(full_target):
             return ToolResult(
                 success=False,
-                error=f"目标路径不存在: {target_path}"
+                error=f"Target path does not exist: {target_path}"
             )
 
-        # 构建扫描命令
+        # Build scan command
         cmd = [
             sys.executable,
             os.path.join(self.kunlun_path, "kunlun.py"),
             "scan",
             "-t", full_target,
-            "-o", "json"  # JSON 输出格式
+            "-o", "json"  # JSON Output format
         ]
 
-        # 添加语言参数
+        # Add language parameter
         if language:
             if language.lower() not in self.SUPPORTED_LANGUAGES:
                 return ToolResult(
                     success=False,
-                    error=f"不支持的语言: {language}。支持: {', '.join(self.SUPPORTED_LANGUAGES)}"
+                    error=f"Unsupported language: {language}. support: {', '.join(self.SUPPORTED_LANGUAGES)}"
                 )
             cmd.extend(["-l", language.lower()])
 
-        # 添加规则参数
+        # Add rule parameters
         if rules:
             cmd.extend(["-r", rules])
 
-        # 添加 tamper 参数
+        # add tamper parameters
         if tamper:
             cmd.extend(["-tp", tamper])
 
-        # 包含未确认漏洞
+        # Contains unidentified vulnerabilities
         if include_unconfirmed:
             cmd.append("-uc")
 
         try:
-            # 创建临时输出文件
+            # Create temporary output file
             with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
                 output_file = f.name
 
-            # 修改命令使用输出文件
+            # Modify command to use output file
             cmd.extend(["-o", output_file])
 
             logger.debug(f"Running Kunlun-M: {' '.join(cmd)}")
 
-            # 执行扫描
+            # perform scan
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 cwd=self.kunlun_path,
@@ -317,16 +317,16 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
 
             stdout, stderr = await asyncio.wait_for(
                 process.communicate(),
-                timeout=600  # 10 分钟超时
+                timeout=600  # 10 minutes timeout
             )
 
             stdout_text = stdout.decode('utf-8', errors='ignore')
             stderr_text = stderr.decode('utf-8', errors='ignore')
 
-            # 解析结果
+            # Parse results
             findings = await self._parse_results(stdout_text, stderr_text, output_file)
 
-            # 清理临时文件
+            # Clean temporary files
             try:
                 os.unlink(output_file)
             except:
@@ -335,7 +335,7 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
             if not findings:
                 return ToolResult(
                     success=True,
-                    data="🛡️ Kunlun-M 扫描完成，未发现安全问题",
+                    data=" Kunlun-M Scan completed, no security issues found",
                     metadata={
                         "findings_count": 0,
                         "target": target_path,
@@ -343,7 +343,7 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
                     }
                 )
 
-            # 格式化输出
+            # Formatted output
             output = self._format_findings(findings[:max_results], target_path)
 
             return ToolResult(
@@ -353,20 +353,20 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
                     "findings_count": len(findings),
                     "target": target_path,
                     "language": language,
-                    "findings": findings[:10]  # 只在 metadata 中保存前10个
+                    "findings": findings[:10]  # only in metadata before saving in10a
                 }
             )
 
         except asyncio.TimeoutError:
             return ToolResult(
                 success=False,
-                error="Kunlun-M 扫描超时（10分钟）"
+                error="Kunlun-M Scan timeout (10minutes)"
             )
         except Exception as e:
             logger.error(f"Kunlun-M scan error: {e}", exc_info=True)
             return ToolResult(
                 success=False,
-                error=f"扫描执行失败: {str(e)}"
+                error=f"Scan execution failed: {str(e)}"
             )
 
     async def _parse_results(
@@ -375,10 +375,10 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         stderr: str,
         output_file: str
     ) -> List[Dict[str, Any]]:
-        """解析 Kunlun-M 扫描结果"""
+        """parse Kunlun-M Scan results"""
         findings = []
 
-        # 尝试从输出文件读取 JSON
+        # Try reading from the output file JSON
         try:
             if os.path.exists(output_file):
                 with open(output_file, 'r', encoding='utf-8') as f:
@@ -390,9 +390,9 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         except Exception as e:
             logger.debug(f"Failed to parse output file: {e}")
 
-        # 如果没有 JSON 输出，尝试从 stdout 解析
+        # Tool execution failed JSON output, try to get from stdout parse
         if not findings and stdout:
-            # 尝试提取 JSON 部分
+            # Try to extract JSON part
             try:
                 json_start = stdout.find('[')
                 json_end = stdout.rfind(']') + 1
@@ -402,19 +402,19 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
             except:
                 pass
 
-            # 尝试解析表格格式输出
+            # Try parsing tabular format output
             if not findings:
                 findings = self._parse_table_output(stdout)
 
         return findings
 
     def _parse_table_output(self, output: str) -> List[Dict[str, Any]]:
-        """解析 Kunlun-M 表格格式输出"""
+        """parse Kunlun-M Table format output"""
         findings = []
         lines = output.split('\n')
 
         for line in lines:
-            # 匹配漏洞行格式: | index | CVI-xxxx | rule_name | language | file:line | ...
+            # Match vulnerability line format: | index | CVI-xxxx | rule_name | language | file:line | ...
             if '|' in line and 'CVI' in line:
                 parts = [p.strip() for p in line.split('|') if p.strip()]
                 if len(parts) >= 6:
@@ -435,23 +435,23 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
         return findings
 
     def _format_findings(self, findings: List[Dict[str, Any]], target: str) -> str:
-        """格式化漏洞发现"""
+        """Format vulnerability discovery"""
         output_parts = [
-            f"🔍 Kunlun-M 扫描结果",
-            f"目标: {target}",
-            f"发现 {len(findings)} 个潜在安全问题:\n"
+            f" Kunlun-M Scan results",
+            f"target: {target}",
+            f"discover {len(findings)} potential security issues:\n"
         ]
 
         severity_icons = {
-            "CRITICAL": "🔴",
-            "HIGH": "🟠",
-            "MEDIUM": "🟡",
-            "LOW": "🟢",
-            "INFO": "⚪"
+            "CRITICAL": "",
+            "HIGH": "",
+            "MEDIUM": "",
+            "LOW": "",
+            "INFO": ""
         }
 
         for i, finding in enumerate(findings, 1):
-            # 获取严重程度
+            # Get severity
             severity = finding.get("severity", "MEDIUM")
             if isinstance(severity, int):
                 if severity >= 9:
@@ -463,37 +463,37 @@ Kunlun-M 是一款专注于代码安全审计的工具，特别擅长 PHP 和 Ja
                 else:
                     severity = "LOW"
 
-            icon = severity_icons.get(severity.upper(), "⚪")
+            icon = severity_icons.get(severity.upper(), "")
 
             output_parts.append(f"\n{icon} [{i}] {finding.get('rule_name', 'Unknown')}")
             output_parts.append(f"   ID: {finding.get('id', 'N/A')}")
-            output_parts.append(f"   语言: {finding.get('language', 'N/A')}")
+            output_parts.append(f"   language: {finding.get('language', 'N/A')}")
 
             location = finding.get('location') or finding.get('file_path', '')
             line_number = finding.get('line_number', '')
             if location:
                 if line_number:
-                    output_parts.append(f"   位置: {location}:{line_number}")
+                    output_parts.append(f"   location: {location}:{line_number}")
                 else:
-                    output_parts.append(f"   位置: {location}")
+                    output_parts.append(f"   location: {location}")
 
             code = finding.get('code') or finding.get('code_content', '')
             if code:
                 code_preview = code[:100].strip().replace('\n', ' ')
-                output_parts.append(f"   代码: {code_preview}")
+                output_parts.append(f"   code: {code_preview}")
 
             analysis = finding.get('analysis', '')
             if analysis:
-                output_parts.append(f"   分析: {analysis}")
+                output_parts.append(f"   analysis: {analysis}")
 
         return "\n".join(output_parts)
 
 
 class KunlunRuleListTool(AgentTool):
     """
-    查看 Kunlun-M 可用的扫描规则
+    View Kunlun-M Available scan rules
 
-    可以按语言过滤规则，了解支持检测的漏洞类型。
+    You can filter rules by language to see what types of vulnerabilities are supported for detection.
     """
 
     def __init__(self, project_root: str):
@@ -507,15 +507,15 @@ class KunlunRuleListTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """查看 Kunlun-M 可用的扫描规则。
+        return """View Kunlun-M Available scan rules.
 
-可以按语言过滤：
-- php: PHP 规则
-- javascript: JavaScript 规则
-- solidity: 智能合约规则
-- chromeext: Chrome 扩展规则
+You can filter by language:
+- php: PHP rules
+- javascript: JavaScript rules
+- solidity: Smart contract rules
+- chromeext: Chrome Extended rules
 
-返回规则ID、名称、描述等信息，帮助选择合适的规则进行扫描。"""
+Return rulesID, name, description and other information to help select appropriate rules for scanning."""
 
     @property
     def args_schema(self):
@@ -526,15 +526,15 @@ class KunlunRuleListTool(AgentTool):
         language: Optional[str] = None,
         **kwargs
     ) -> ToolResult:
-        """列出可用规则"""
+        """List available rules"""
 
         if not os.path.exists(self.kunlun_path):
             return ToolResult(
                 success=False,
-                error="Kunlun-M 未安装"
+                error="Kunlun-M Not installed"
             )
 
-        # 构建命令
+        # Build command
         cmd = [
             sys.executable,
             os.path.join(self.kunlun_path, "kunlun.py"),
@@ -563,54 +563,54 @@ class KunlunRuleListTool(AgentTool):
             if not output.strip():
                 return ToolResult(
                     success=True,
-                    data="未找到匹配的规则" if language else "规则列表为空，请先运行初始化",
+                    data="No matching rule found" if language else "The rule list is empty, please run initialization first",
                     metadata={"language": language}
                 )
 
             return ToolResult(
                 success=True,
-                data=f"📋 Kunlun-M 规则列表{f' ({language})' if language else ''}:\n\n{output}",
+                data=f" Kunlun-M Rule list{f' ({language})' if language else ''}:\n\n{output}",
                 metadata={"language": language}
             )
 
         except asyncio.TimeoutError:
             return ToolResult(
                 success=False,
-                error="获取规则列表超时"
+                error="Timeout getting rule list"
             )
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"获取规则列表失败: {str(e)}"
+                error=f"Failed to get rule list: {str(e)}"
             )
 
 
 class KunlunPluginInput(BaseModel):
-    """Kunlun-M 插件输入"""
+    """Kunlun-M Plug-in input"""
     plugin_name: str = Field(
-        description="插件名称: php_unserialize_chain_tools (PHP反序列化链分析), entrance_finder (入口点发现)"
+        description="Plugin name: php_unserialize_chain_tools (PHPDeserialization chain analysis), entrance_finder (Entry point discovery)"
     )
     target_path: str = Field(
-        description="要分析的目标路径（相对于项目根目录）"
+        description="The target path to analyze (relative to the project root)"
     )
     depth: int = Field(
         default=3,
-        description="分析深度（仅对 entrance_finder 有效）"
+        description="Analysis depth (only for entrance_finder valid)"
     )
 
 
 class KunlunPluginTool(AgentTool):
     """
-    Kunlun-M 插件工具
+    Kunlun-M Plug-in tools
 
-    提供额外的分析功能：
-    - php_unserialize_chain_tools: 自动化寻找 PHP 反序列化链
-    - entrance_finder: 发现 PHP 代码中的入口点/路由
+    Provides additional analysis capabilities:
+    - php_unserialize_chain_tools: Automated search PHP Deserialization chain
+    - entrance_finder: discover PHP Entry points in code/routing
     """
 
     AVAILABLE_PLUGINS = {
-        "php_unserialize_chain_tools": "PHP 反序列化链分析工具，用于发现潜在的反序列化攻击链",
-        "entrance_finder": "入口点发现工具，帮助找到 PHP 代码中的入口页面和路由",
+        "php_unserialize_chain_tools": "PHP Deserialization chain analysis tool to discover potential deserialization attack chains",
+        "entrance_finder": "Entry point discovery tool to help find PHP Entry page and routing in code",
     }
 
     def __init__(self, project_root: str):
@@ -624,15 +624,15 @@ class KunlunPluginTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """运行 Kunlun-M 插件进行专项分析。
+        return """Assess whether the discovered vulnerabilities actually exist Kunlun-M Plug-in performs special analysis.
 
-可用插件：
-- php_unserialize_chain_tools: 自动分析 PHP 反序列化链，寻找 POP 链
-- entrance_finder: 发现 PHP 入口点和路由
+Available plugins:
+- php_unserialize_chain_tools: automatic analysis PHP Deserialization chain, looking for POP chain
+- entrance_finder: discover PHP Entry points and routes
 
-使用场景：
-- 分析 PHP 框架的反序列化漏洞利用链
-- 快速定位大型 PHP 项目的入口文件"""
+Usage scenarios:
+- analysis PHP The frameworks deserialization exploit chain
+- Quickly locate large PHP Project entry file"""
 
     @property
     def args_schema(self):
@@ -645,21 +645,21 @@ class KunlunPluginTool(AgentTool):
         depth: int = 3,
         **kwargs
     ) -> ToolResult:
-        """执行插件"""
+        """Execute plugin"""
 
         if plugin_name not in self.AVAILABLE_PLUGINS:
             return ToolResult(
                 success=False,
-                error=f"未知插件: {plugin_name}。可用插件: {', '.join(self.AVAILABLE_PLUGINS.keys())}"
+                error=f"Unknown plugin: {plugin_name}. Available plugins: {', '.join(self.AVAILABLE_PLUGINS.keys())}"
             )
 
         if not os.path.exists(self.kunlun_path):
             return ToolResult(
                 success=False,
-                error="Kunlun-M 未安装"
+                error="Kunlun-M Not installed"
             )
 
-        # 构建完整目标路径
+        # Build full target path
         if target_path.startswith("/"):
             full_target = target_path
         else:
@@ -668,10 +668,10 @@ class KunlunPluginTool(AgentTool):
         if not os.path.exists(full_target):
             return ToolResult(
                 success=False,
-                error=f"目标路径不存在: {target_path}"
+                error=f"Target path does not exist: {target_path}"
             )
 
-        # 构建命令
+        # Build command
         cmd = [
             sys.executable,
             os.path.join(self.kunlun_path, "kunlun.py"),
@@ -693,7 +693,7 @@ class KunlunPluginTool(AgentTool):
 
             stdout, stderr = await asyncio.wait_for(
                 process.communicate(),
-                timeout=300  # 5 分钟超时
+                timeout=300  # 5 minutes timeout
             )
 
             output = stdout.decode('utf-8', errors='ignore')
@@ -701,23 +701,23 @@ class KunlunPluginTool(AgentTool):
             if not output.strip():
                 return ToolResult(
                     success=True,
-                    data=f"插件 {plugin_name} 执行完成，未发现结果",
+                    data=f"plug-in {plugin_name} Execution completed, no results found",
                     metadata={"plugin": plugin_name, "target": target_path}
                 )
 
             return ToolResult(
                 success=True,
-                data=f"🔌 Kunlun-M 插件 [{plugin_name}] 分析结果:\n\n{output}",
+                data=f" Kunlun-M plug-in [{plugin_name}] Analyze results:\n\n{output}",
                 metadata={"plugin": plugin_name, "target": target_path}
             )
 
         except asyncio.TimeoutError:
             return ToolResult(
                 success=False,
-                error=f"插件 {plugin_name} 执行超时"
+                error=f"plug-in {plugin_name} Execution timeout"
             )
         except Exception as e:
             return ToolResult(
                 success=False,
-                error=f"插件执行失败: {str(e)}"
+                error=f"Plugin execution failed: {str(e)}"
             )
