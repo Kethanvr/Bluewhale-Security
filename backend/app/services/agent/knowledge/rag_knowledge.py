@@ -1,7 +1,7 @@
 """
-基于RAG的安全知识检索系统
+Based onRAGsecurity knowledge retrieval system
 
-利用现有的RAG模块实现安全知识的向量检索
+use existingRAGModule implements vector retrieval of security knowledge
 """
 
 import logging
@@ -14,9 +14,9 @@ logger = logging.getLogger(__name__)
 
 class SecurityKnowledgeRAG:
     """
-    安全知识RAG检索系统
+    Safety knowledgeRAGSearch system
     
-    使用现有的RAG模块进行向量检索
+    Use existingRAGmodule for vector retrieval
     """
     
     COLLECTION_NAME = "security_knowledge"
@@ -30,11 +30,11 @@ class SecurityKnowledgeRAG:
         self._retriever = None
         self._initialized = False
         
-        # 内置知识库 - 从模块化文件加载
+        # Built-in knowledge base - Load from modular file
         self._builtin_knowledge = self._load_builtin_knowledge()
     
     async def initialize(self):
-        """初始化RAG组件"""
+        """initializationRAGcomponents"""
         if self._initialized:
             return
         
@@ -58,7 +58,7 @@ class SecurityKnowledgeRAG:
             await self._indexer.initialize()
             await self._retriever.initialize()
             
-            # 检查是否需要索引内置知识
+            # Check if index built-in knowledge is required
             count = await self._indexer.get_chunk_count()
             if count == 0:
                 await self._index_builtin_knowledge()
@@ -68,13 +68,13 @@ class SecurityKnowledgeRAG:
             
         except Exception as e:
             logger.warning(f"Failed to initialize RAG: {e}, using fallback")
-            self._initialized = True  # 标记为已初始化，使用fallback
+            self._initialized = True  # To mark as initialized, usefallback
     
     def _load_builtin_knowledge(self) -> List[KnowledgeDocument]:
-        """从模块化文件加载内置安全知识"""
+        """Load built-in security knowledge from modular files"""
         all_docs = []
         
-        # 加载漏洞知识
+        # Load vulnerability knowledge
         try:
             from .vulnerabilities import ALL_VULNERABILITY_DOCS
             all_docs.extend(ALL_VULNERABILITY_DOCS)
@@ -82,7 +82,7 @@ class SecurityKnowledgeRAG:
         except ImportError as e:
             logger.warning(f"Failed to load vulnerability docs: {e}")
         
-        # 加载框架知识
+        # Loading framework knowledge
         try:
             from .frameworks import ALL_FRAMEWORK_DOCS
             all_docs.extend(ALL_FRAMEWORK_DOCS)
@@ -94,13 +94,13 @@ class SecurityKnowledgeRAG:
         return all_docs
     
     async def _index_builtin_knowledge(self):
-        """索引内置知识到向量数据库"""
+        """Index built-in knowledge into vector databases"""
         if not self._indexer:
             return
         
         logger.info("Indexing builtin security knowledge...")
         
-        # 转换为RAG可索引的格式
+        # Convert toRAGindexable format
         files = []
         for doc in self._builtin_knowledge:
             files.append({
@@ -120,19 +120,19 @@ class SecurityKnowledgeRAG:
         top_k: int = 5,
     ) -> List[Dict[str, Any]]:
         """
-        搜索安全知识
+        Search security knowledge
         
         Args:
-            query: 搜索查询
-            category: 知识类别过滤
-            top_k: 返回数量
+            query: search query
+            category: Knowledge category filtering
+            top_k: Return quantity
             
         Returns:
-            匹配的知识文档列表
+            List of matching knowledge documents
         """
         await self.initialize()
         
-        # 如果RAG可用，使用向量检索
+        # ifRAGAvailable, use vector retrieval
         if self._retriever:
             try:
                 results = await self._retriever.retrieve(
@@ -152,7 +152,7 @@ class SecurityKnowledgeRAG:
             except Exception as e:
                 logger.warning(f"RAG search failed: {e}, using fallback")
         
-        # Fallback: 简单关键词匹配
+        # Fallback: Simple keyword matching
         return self._fallback_search(query, category, top_k)
     
     def _fallback_search(
@@ -161,7 +161,7 @@ class SecurityKnowledgeRAG:
         category: Optional[KnowledgeCategory],
         top_k: int,
     ) -> List[Dict[str, Any]]:
-        """简单的关键词匹配搜索（fallback）"""
+        """Simple keyword matching search (fallback)"""
         query_lower = query.lower()
         query_terms = query_lower.split()
         results = []
@@ -170,30 +170,30 @@ class SecurityKnowledgeRAG:
             if category and doc.category != category:
                 continue
             
-            # 计算匹配分数
+            # Calculate match score
             score = 0
             content_lower = doc.content.lower()
             title_lower = doc.title.lower()
             
-            # 标题匹配权重更高
+            # Title matches are more weighted
             for term in query_terms:
                 if term in title_lower:
                     score += 0.3
                 if term in content_lower:
                     score += 0.1
             
-            # 完整查询匹配
+            # Complete query match
             if query_lower in title_lower:
                 score += 0.5
             if query_lower in content_lower:
                 score += 0.2
             
-            # 标签匹配
+            # tag matching
             for tag in doc.tags:
                 if query_lower in tag.lower() or any(t in tag.lower() for t in query_terms):
                     score += 0.15
             
-            # CWE/OWASP匹配
+            # CWE/OWASPmatch
             for cwe in doc.cwe_ids:
                 if query_lower in cwe.lower():
                     score += 0.25
@@ -213,7 +213,7 @@ class SecurityKnowledgeRAG:
                     "severity": doc.severity,
                 })
         
-        # 按分数排序
+        # Sort by score
         results.sort(key=lambda x: x["score"], reverse=True)
         return results[:top_k]
     
@@ -222,28 +222,28 @@ class SecurityKnowledgeRAG:
         vuln_type: str,
     ) -> Optional[Dict[str, Any]]:
         """
-        获取特定漏洞类型的知识
+        Gain knowledge about specific vulnerability types
         
         Args:
-            vuln_type: 漏洞类型（如sql_injection, xss等）
+            vuln_type: Vulnerability type (e.g.sql_injection, xssetc.)
             
         Returns:
-            漏洞知识文档
+            Vulnerability knowledge document
         """
-        # 标准化漏洞类型名称
+        # Standardized vulnerability type names
         vuln_type_normalized = vuln_type.lower().replace("-", "_").replace(" ", "_")
         
-        # 先尝试精确匹配
+        # Try an exact match first
         for doc in self._builtin_knowledge:
             if doc.id == f"vuln_{vuln_type_normalized}" or doc.id == vuln_type_normalized:
                 return doc.to_dict()
         
-        # 尝试部分匹配
+        # try partial match
         for doc in self._builtin_knowledge:
             if vuln_type_normalized in doc.id:
                 return doc.to_dict()
         
-        # 使用搜索
+        # Use search
         results = await self.search(vuln_type, top_k=1)
         return results[0] if results else None
     
@@ -252,13 +252,13 @@ class SecurityKnowledgeRAG:
         framework: str,
     ) -> Optional[Dict[str, Any]]:
         """
-        获取特定框架的安全知识
+        Gain security knowledge about a specific framework
         
         Args:
-            framework: 框架名称（如fastapi, django等）
+            framework: Frame name (e.g.fastapi, djangoetc.)
             
         Returns:
-            框架安全知识文档
+            Framework security knowledge document
         """
         framework_normalized = framework.lower().replace("-", "_").replace(" ", "_")
         
@@ -267,12 +267,12 @@ class SecurityKnowledgeRAG:
                 if doc.id == f"framework_{framework_normalized}" or framework_normalized in doc.id:
                     return doc.to_dict()
         
-        # 使用搜索
+        # Use search
         results = await self.search(framework, category=KnowledgeCategory.FRAMEWORK, top_k=1)
         return results[0] if results else None
     
     def get_all_vulnerability_types(self) -> List[str]:
-        """获取所有支持的漏洞类型"""
+        """Get all supported vulnerability types"""
         return [
             doc.id.replace("vuln_", "")
             for doc in self._builtin_knowledge
@@ -280,7 +280,7 @@ class SecurityKnowledgeRAG:
         ]
     
     def get_all_frameworks(self) -> List[str]:
-        """获取所有支持的框架"""
+        """Get all supported frameworks"""
         return [
             doc.id.replace("framework_", "")
             for doc in self._builtin_knowledge
@@ -288,7 +288,7 @@ class SecurityKnowledgeRAG:
         ]
     
     def get_knowledge_by_tags(self, tags: List[str]) -> List[Dict[str, Any]]:
-        """根据标签获取知识"""
+        """Get knowledge based on tags"""
         results = []
         tags_lower = [t.lower() for t in tags]
         
@@ -300,7 +300,7 @@ class SecurityKnowledgeRAG:
         return results
     
     def get_knowledge_stats(self) -> Dict[str, Any]:
-        """获取知识库统计信息"""
+        """Get knowledge base statistics"""
         stats = {
             "total": len(self._builtin_knowledge),
             "by_category": {},
@@ -318,5 +318,5 @@ class SecurityKnowledgeRAG:
         return stats
 
 
-# 全局实例
+# global instance
 security_knowledge_rag = SecurityKnowledgeRAG()
