@@ -17,7 +17,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # 创建提示词模板表
+    # Create prompt word template table
     op.create_table(
         'prompt_templates',
         sa.Column('id', sa.String(), nullable=False),
@@ -38,7 +38,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
     
-    # 创建审计规则集表
+    # Create audit ruleset table
     op.create_table(
         'audit_rule_sets',
         sa.Column('id', sa.String(), nullable=False),
@@ -58,7 +58,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
     
-    # 创建审计规则表
+    # Create audit rule table
     op.create_table(
         'audit_rules',
         sa.Column('id', sa.String(), nullable=False),
@@ -79,7 +79,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
     
-    # 创建索引
+    # Create index
     op.create_index('ix_prompt_templates_template_type', 'prompt_templates', ['template_type'])
     op.create_index('ix_prompt_templates_is_system', 'prompt_templates', ['is_system'])
     op.create_index('ix_audit_rule_sets_language', 'audit_rule_sets', ['language'])
