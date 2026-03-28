@@ -1,5 +1,5 @@
 """
-Django 框架安全知识
+Django Correct verification
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -11,85 +11,85 @@ DJANGO_SECURITY = KnowledgeDocument(
     category=KnowledgeCategory.FRAMEWORK,
     tags=["django", "python", "web", "orm"],
     content="""
-Django 内置了许多安全保护，但不当使用仍可能引入漏洞。
+Django There are many security protections built in, but improper use can still introduce vulnerabilities.
 
-## 内置安全特性
-1. CSRF保护
-2. XSS防护（模板自动转义）
-3. SQL注入防护（ORM）
-4. 点击劫持防护
-5. 安全的密码哈希
+## Built-in security features
+1. CSRFprotect
+2. XSSProtection (template automatic escaping)
+3. SQLinjection protection (ORM)
+4. Clickjacking protection
+5. Secure password hashing
 
-## 常见漏洞模式
+## Common vulnerability patterns
 
-### SQL注入
+### SQLInject
 ```python
-# 危险 - raw()和extra()
+# danger - raw()andextra()
 User.objects.raw(f"SELECT * FROM users WHERE name = '{name}'")
 User.objects.extra(where=[f"name = '{name}'"])
 
-# 危险 - RawSQL
+# danger - RawSQL
 from django.db.models.expressions import RawSQL
 User.objects.annotate(val=RawSQL(f"SELECT {user_input}"))
 
-# 安全 - 使用ORM
+# safe - UseORM
 User.objects.filter(name=name)
 User.objects.raw("SELECT * FROM users WHERE name = %s", [name])
 ```
 
 ### XSS
 ```python
-# 危险 - 禁用自动转义
+# danger - Disable auto-escaping
 {{ user_input|safe }}
 {% autoescape off %}{{ user_input }}{% endautoescape %}
 mark_safe(user_input)
 
-# 安全 - 默认转义
+# safe - Default escape
 {{ user_input }}
 ```
 
-### CSRF绕过
+### CSRFbypass
 ```python
-# 危险 - 禁用CSRF
+# danger - DisableCSRF
 @csrf_exempt
 def my_view(request):
     pass
 
-# 危险 - 全局禁用
+# danger - Build message
 MIDDLEWARE = [
-    # 'django.middleware.csrf.CsrfViewMiddleware',  # 被注释
+    # 'django.middleware.csrf.CsrfViewMiddleware',  # annotated
 ]
 ```
 
-### 不安全的反序列化
+### Unsafe deserialization
 ```python
-# 危险 - 签名数据可被篡改
+# danger - Signature data can be tampered with
 from django.core import signing
-data = signing.loads(user_input)  # 如果SECRET_KEY泄露
+data = signing.loads(user_input)  # ifSECRET_KEYleak
 
-# 危险 - pickle
+# danger - pickle
 import pickle
 data = pickle.loads(request.body)
 ```
 
-### 敏感信息泄露
+### Sensitive information leaked
 ```python
-# 危险 - DEBUG模式在生产环境
+# danger - DEBUGMode in production environment
 DEBUG = True  # settings.py
 
-# 危险 - 详细错误信息
-ALLOWED_HOSTS = []  # 空列表在DEBUG=False时会报错
+# danger - Detailed error message
+ALLOWED_HOSTS = []  # The empty list is inDEBUG=FalseAn error will be reported when
 ```
 
-### 文件上传
+### File upload
 ```python
-# 危险 - 不验证文件类型
+# danger - Do not verify file type
 def upload(request):
     file = request.FILES['file']
     with open(f'/uploads/{file.name}', 'wb') as f:
         f.write(file.read())
 
-# 安全 - 验证和重命名
+# safe - Verify and rename
 import uuid
 def upload(request):
     file = request.FILES['file']
@@ -97,13 +97,13 @@ def upload(request):
     if ext not in ['.jpg', '.png', '.pdf']:
         raise ValidationError("Invalid file type")
     safe_name = f"{uuid.uuid4()}{ext}"
-    # 使用Django的文件存储
+    # UseDjangofile storage
     default_storage.save(safe_name, file)
 ```
 
-## 安全配置检查
+## Security configuration check
 ```python
-# settings.py 安全配置
+# settings.py Security configuration
 DEBUG = False
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 ALLOWED_HOSTS = ['example.com']
