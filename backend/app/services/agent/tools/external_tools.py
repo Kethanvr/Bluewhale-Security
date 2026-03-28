@@ -1,6 +1,6 @@
 """
-外部安全工具集成
-集成 Semgrep、Bandit、Gitleaks、TruffleHog、npm audit 等专业安全工具
+External security tool integration
+Integrate Semgrep,Bandit,Gitleaks,TruffleHog,npm audit and other professional security tools
 """
 
 import asyncio
@@ -19,7 +19,7 @@ from .sandbox_tool import SandboxManager
 logger = logging.getLogger(__name__)
 
 
-# ============ 公共辅助函数 ============
+# ============ public helper function ============
 
 def _smart_resolve_target_path(
     target_path: str, 
@@ -27,87 +27,87 @@ def _smart_resolve_target_path(
     tool_name: str = "Tool"
 ) -> tuple[str, str, Optional[str]]:
     """
-    智能解析目标路径
+    Intelligent analysis of target paths
     
     Args:
-        target_path: 用户/Agent 传入的目标路径
-        project_root: 项目根目录（绝对路径）
-        tool_name: 工具名称（用于日志）
+        target_path: User/Agent path
+        project_root: Project root directory (absolute path)
+        tool_name: Tool name (for logging)
     
     Returns:
         (safe_target_path, host_check_path, error_msg)
-        - safe_target_path: 容器内使用的安全路径
-        - host_check_path: 宿主机上的检查路径
-        - error_msg: 如果有错误返回错误信息，否则为 None
+        - safe_target_path: The safe path used within the container
+        - host_check_path: Check path on host machine
+        - error_msg: If there is an error, return an error message, otherwise None
     """
-    # 获取项目根目录名
+    # Get the project root directory name
     project_dir_name = os.path.basename(project_root.rstrip('/'))
     
     if target_path in (".", "", "./"):
-        # 扫描整个项目根目录，在容器内对应 /workspace
+        # Scan the entire project root directory and correspond within the container /workspace
         safe_target_path = "."
         host_check_path = project_root
     elif target_path == project_dir_name or target_path == f"./{project_dir_name}":
-        # 🔥 智能修复：Agent 可能把项目名当作子目录传入
-        logger.info(f"[{tool_name}] 智能路径修复: '{target_path}' -> '.' (项目根目录名: {project_dir_name})")
+        #  Smart repair:Agent Maybe pass the project name as a subdirectory
+        logger.info(f"[{tool_name}] Smart path repair: '{target_path}' -> '.' (Project root directory name: {project_dir_name})")
         safe_target_path = "."
         host_check_path = project_root
     else:
-        # 相对路径，需要验证是否存在
+        # Relative path, need to verify whether it exists
         safe_target_path = target_path.lstrip("/") if target_path.startswith("/") else target_path
         host_check_path = os.path.join(project_root, safe_target_path)
         
-        # 🔥 智能回退：如果路径不存在，尝试扫描整个项目
+        #  Smart fallback: if the path does not exist, try to scan the entire project
         if not os.path.exists(host_check_path):
             logger.warning(
-                f"[{tool_name}] 路径 '{target_path}' 不存在于项目中，自动回退到扫描整个项目 "
+                f"[{tool_name}] path '{target_path}' Does not exist in the project, automatically falls back to scanning the entire project "
                 f"(project_root={project_root}, project_dir_name={project_dir_name})"
             )
-            # 回退到扫描整个项目
+            # Fallback to scanning the entire project
             safe_target_path = "."
             host_check_path = project_root
     
-    # 最终检查
+    # final inspection
     if not os.path.exists(host_check_path):
-        error_msg = f"目标路径不存在: {target_path} (完整路径: {host_check_path})"
+        error_msg = f"Target path does not exist: {target_path} (full path: {host_check_path})"
         logger.error(f"[{tool_name}] {error_msg}")
         return safe_target_path, host_check_path, error_msg
     
     return safe_target_path, host_check_path, None
 
 
-# ============ Semgrep 工具 ============
+# ============ Semgrep Tools ============
 
 class SemgrepInput(BaseModel):
-    """Semgrep 扫描输入"""
+    """Semgrep Scan input"""
     target_path: str = Field(
         default=".",
-        description="要扫描的路径。⚠️ 重要：使用 '.' 扫描整个项目（推荐），或使用 'src/' 等子目录。不要使用项目目录名如 'PHP-Project'！"
+        description="The path to scan.  Important: use '.' Scan the entire project (recommended), or use 'src/' and other subdirectories. Do not use project directory names such as 'PHP-Project'!"
     )
     rules: Optional[str] = Field(
         default="p/security-audit",
-        description="规则集: p/security-audit, p/owasp-top-ten, p/r2c-security-audit"
+        description="ruleset: p/security-audit, p/owasp-top-ten, p/r2c-security-audit"
     )
     severity: Optional[str] = Field(
         default=None,
-        description="过滤严重程度: ERROR, WARNING, INFO"
+        description="filter severity: ERROR, WARNING, INFO"
     )
-    max_results: int = Field(default=50, description="最大返回结果数")
+    max_results: int = Field(default=50, description="Maximum number of results returned")
 
 
 class SemgrepTool(AgentTool):
     """
-    Semgrep 静态分析工具
+    Semgrep Static analysis tools
     
-    Semgrep 是一款快速、轻量级的静态分析工具，支持多种编程语言。
-    提供丰富的安全规则库，可以检测各种安全漏洞。
+    Semgrep It is a fast, lightweight static analysis tool that supports multiple programming languages.
+    Provides a rich security rule base that can detect various security vulnerabilities.
     
-    官方规则集:
-    - p/security-audit: 综合安全审计
-    - p/owasp-top-ten: OWASP Top 10 漏洞
-    - p/r2c-security-audit: R2C 安全审计规则
-    - p/python: Python 特定规则
-    - p/javascript: JavaScript 特定规则
+    Official ruleset:
+    - p/security-audit: Comprehensive Security Audit
+    - p/owasp-top-ten: OWASP Top 10 loopholes
+    - p/r2c-security-audit: R2C Security audit rules
+    - p/python: Python specific rules
+    - p/javascript: JavaScript specific rules
     """
     
     AVAILABLE_RULESETS = [
@@ -129,9 +129,9 @@ class SemgrepTool(AgentTool):
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -140,23 +140,23 @@ class SemgrepTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 Semgrep 进行静态安全分析。
-Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
+        return """Use Semgrep Perform static security analysis.
+Semgrep It is the industry's leading static analysis tool that supports 30+ a programming language.
 
-⚠️ 重要提示:
-- target_path 使用 '.' 扫描整个项目（推荐）
-- 或使用子目录如 'src/'、'app/' 等
-- 不要使用项目目录名（如 'PHP-Project'、'MyApp'）！
+ Important tips:
+- target_path Use '.' Scan the entire project (recommended)
+- Or use a subdirectory like 'src/','app/' Wait
+- Do not use project directory names (such as 'PHP-Project','MyApp')!
 
-可用规则集:
-- p/security-audit: 综合安全审计（推荐）
-- p/owasp-top-ten: OWASP Top 10 漏洞检测
-- p/secrets: 密钥泄露检测
-- p/sql-injection: SQL 注入检测
+Available rule sets:
+- p/security-audit: Comprehensive security audit (recommended)
+- p/owasp-top-ten: OWASP Top 10 Vulnerability detection
+- p/secrets: Key leak detection
+- p/sql-injection: SQL Injection detection
 
-使用场景:
-- 快速全面的代码安全扫描
-- 检测常见安全漏洞模式"""
+Usage scenarios:
+- Fast and comprehensive code security scanning
+- Detect common security vulnerability patterns"""
     
     @property
     def args_schema(self):
@@ -170,18 +170,18 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
         max_results: int = 50,
         **kwargs
     ) -> ToolResult:
-        """执行 Semgrep 扫描"""
-        # 确保 Docker 可用
+        """execute Semgrep Scan"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"Semgrep unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(
                 success=False,
-                data=error_msg,  # 🔥 修复：设置 data 字段避免 None
+                data=error_msg,  #  Fix: Settings data field avoidance None
                 error=error_msg
             )
 
-        # 🔥 使用公共函数进行智能路径解析
+        #  Smart path resolution using public functions
         safe_target_path, host_check_path, error_msg = _smart_resolve_target_path(
             target_path, self.project_root, "Semgrep"
         )
@@ -191,7 +191,7 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
         cmd = ["semgrep", "--json", "--quiet"]
         
         if rules == "auto":
-            # 🔥 Fallback if user explicitly requests 'auto', but prefer security-audit
+            #  Fallback if user explicitly requests 'auto', but prefer security-audit
             cmd.extend(["--config", "p/security-audit"])
         elif rules.startswith("p/"):
             cmd.extend(["--config", rules])
@@ -201,7 +201,7 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
         if severity:
             cmd.extend(["--severity", severity])
         
-        # 在容器内，路径相对于 /workspace
+        # Within the container, paths are relative to /workspace
         cmd.append(safe_target_path)
         
         cmd_str = " ".join(cmd)
@@ -211,52 +211,52 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
                 command=cmd_str,
                 host_workdir=self.project_root,
                 timeout=300,
-                network_mode="bridge"  # 🔥 Semgrep 需要网络来下载规则
+                network_mode="bridge"  #  Semgrep Requires internet to download rules
             )
 
-            # 🔥 添加调试日志
-            logger.info(f"[Semgrep] 执行结果: success={result['success']}, exit_code={result['exit_code']}, "
+            #  Add debug log
+            logger.info(f"[Semgrep] Execution result: success={result['success']}, exit_code={result['exit_code']}, "
                        f"stdout_len={len(result.get('stdout', ''))}, stderr_len={len(result.get('stderr', ''))}")
             if result.get('error'):
-                logger.warning(f"[Semgrep] 错误信息: {result['error']}")
+                logger.warning(f"[Semgrep] error message: {result['error']}")
             if result.get('stderr'):
                 logger.warning(f"[Semgrep] stderr: {result['stderr'][:500]}")
 
             if not result["success"] and result["exit_code"] != 1:  # 1 means findings were found
-                # 🔥 增强：优先使用 stderr，其次 stdout，最后用 error 字段
+                #  Enhancement: priority use stderr, secondly stdout, and finally use error Field
                 stdout_preview = result.get('stdout', '')[:500]
                 stderr_preview = result.get('stderr', '')[:500]
-                error_msg = stderr_preview or stdout_preview or result.get('error') or "未知错误"
-                logger.error(f"[Semgrep] 执行失败 (exit_code={result['exit_code']}): {error_msg}")
+                error_msg = stderr_preview or stdout_preview or result.get('error') or "unknown error"
+                logger.error(f"[Semgrep] Execution failed (exit_code={result['exit_code']}): {error_msg}")
                 if stdout_preview:
                     logger.error(f"[Semgrep] stdout: {stdout_preview}")
                 return ToolResult(
                     success=False,
-                    data=f"Semgrep 执行失败 (exit_code={result['exit_code']}): {error_msg}",
-                    error=f"Semgrep 执行失败: {error_msg}",
+                    data=f"Semgrep Execution failed (exit_code={result['exit_code']}): {error_msg}",
+                    error=f"Semgrep Execution failed: {error_msg}",
                 )
 
-            # 解析结果
+            # Parse results
             stdout = result.get('stdout', '')
             try:
-                # 尝试从 stdout 查找 JSON
+                # try to start from stdout Find JSON
                 json_start = stdout.find('{')
-                logger.debug(f"[Semgrep] JSON 起始位置: {json_start}, stdout 前200字符: {stdout[:200]}")
+                logger.debug(f"[Semgrep] JSON starting position: {json_start}, stdout before200character: {stdout[:200]}")
 
                 if json_start >= 0:
                     json_str = stdout[json_start:]
                     results = json.loads(json_str)
-                    logger.info(f"[Semgrep] JSON 解析成功, results 数量: {len(results.get('results', []))}")
+                    logger.info(f"[Semgrep] JSON Parsed successfully, results Quantity: {len(results.get('results', []))}")
                 else:
-                    logger.warning(f"[Semgrep] 未找到 JSON 起始符 '{{', stdout: {stdout[:500]}")
+                    logger.warning(f"[Semgrep] not found JSON Starter '{{', stdout: {stdout[:500]}")
                     results = {}
             except json.JSONDecodeError as e:
-                error_msg = f"无法解析 Semgrep 输出 (位置 {e.pos}): {e.msg}"
-                logger.error(f"[Semgrep] JSON 解析失败: {error_msg}")
-                logger.error(f"[Semgrep] 原始输出前500字符: {stdout[:500]}")
+                error_msg = f"Unable to parse Semgrep output (location {e.pos}): {e.msg}"
+                logger.error(f"[Semgrep] JSON Parsing failed: {error_msg}")
+                logger.error(f"[Semgrep] before raw output500character: {stdout[:500]}")
                 return ToolResult(
                     success=False,
-                    data=error_msg,  # 🔥 修复：设置 data 字段避免 None
+                    data=error_msg,  #  Fix: Settings data field avoidance None
                     error=error_msg,
                 )
             
@@ -265,28 +265,28 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
             if not findings:
                 return ToolResult(
                     success=True,
-                    data=f"Semgrep 扫描完成，未发现安全问题 (规则集: {rules})",
+                    data=f"Semgrep Scan completed, no security issues found (ruleset: {rules})",
                     metadata={"findings_count": 0, "rules": rules}
                 )
             
-            # 格式化输出
-            output_parts = [f"🔍 Semgrep 扫描结果 (规则集: {rules})\n"]
-            output_parts.append(f"发现 {len(findings)} 个问题:\n")
+            # Formatted output
+            output_parts = [f" Semgrep Scan results (ruleset: {rules})\n"]
+            output_parts.append(f"discover {len(findings)} questions:\n")
             
-            severity_icons = {"ERROR": "🔴", "WARNING": "🟠", "INFO": "🟡"}
+            severity_icons = {"ERROR": "", "WARNING": "", "INFO": ""}
             
             for i, finding in enumerate(findings[:max_results]):
                 sev = finding.get("extra", {}).get("severity", "INFO")
-                icon = severity_icons.get(sev, "⚪")
+                icon = severity_icons.get(sev, "")
                 
                 output_parts.append(f"\n{icon} [{sev}] {finding.get('check_id', 'unknown')}")
-                output_parts.append(f"   文件: {finding.get('path', '')}:{finding.get('start', {}).get('line', 0)}")
-                output_parts.append(f"   消息: {finding.get('extra', {}).get('message', '')[:200]}")
+                output_parts.append(f"   File: {finding.get('path', '')}:{finding.get('start', {}).get('line', 0)}")
+                output_parts.append(f"   news: {finding.get('extra', {}).get('message', '')[:200]}")
                 
-                # 代码片段
+                # code snippet
                 lines = finding.get("extra", {}).get("lines", "")
                 if lines:
-                    output_parts.append(f"   代码: {lines[:150]}")
+                    output_parts.append(f"   code: {lines[:150]}")
             
             return ToolResult(
                 success=True,
@@ -299,45 +299,45 @@ Semgrep 是业界领先的静态分析工具，支持 30+ 种编程语言。
             )
             
         except Exception as e:
-            error_msg = f"Semgrep 执行错误: {str(e)}"
+            error_msg = f"Semgrep execution error: {str(e)}"
             return ToolResult(
                 success=False,
-                data=error_msg,  # 🔥 修复：设置 data 字段避免 None
+                data=error_msg,  #  Fix: Settings data field avoidance None
                 error=error_msg
             )
 
 
-# ============ Bandit 工具 (Python) ============
+# ============ Bandit Tools (Python) ============
 
 class BanditInput(BaseModel):
-    """Bandit 扫描输入"""
+    """Bandit Scan input"""
     target_path: str = Field(
         default=".",
-        description="要扫描的路径。使用 '.' 扫描整个项目（推荐），不要使用项目目录名！"
+        description="The path to scan. Use '.' Scan the entire project (recommended), do not use the project directory name!"
     )
-    severity: str = Field(default="medium", description="最低严重程度: low, medium, high")
-    confidence: str = Field(default="medium", description="最低置信度: low, medium, high")
-    max_results: int = Field(default=50, description="最大返回结果数")
+    severity: str = Field(default="medium", description="lowest severity: low, medium, high")
+    confidence: str = Field(default="medium", description="lowest confidence level: low, medium, high")
+    max_results: int = Field(default=50, description="Maximum number of results returned")
 
 
 class BanditTool(AgentTool):
     """
-    Bandit Python 安全扫描工具
+    Bandit Python Security scanning tools
     
-    Bandit 是专门用于 Python 代码的安全分析工具，
-    可以检测常见的 Python 安全问题，如：
-    - 硬编码密码
-    - SQL 注入
-    - 命令注入
-    - 不安全的随机数生成
-    - 不安全的反序列化
+    Bandit is specifically used for Python Code security analysis tools,
+    Can detect common Python Security issues such as:
+    - hardcoded password
+    - SQL Inject
+    - command injection
+    - Insecure random number generation
+    - Unsafe deserialization
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -346,18 +346,18 @@ class BanditTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 Bandit 扫描 Python 代码的安全问题。
-Bandit 是 Python 专用的安全分析工具。
+        return """Use Bandit Scan Python Code security issues.
+Bandit Yes Python Dedicated security analysis tools.
 
-⚠️ 重要提示: target_path 使用 '.' 扫描整个项目，不要使用项目目录名！
+ Important tips: target_path Use '.' Scan the entire project, do not use the project directory name!
 
-检测项目:
-- shell/SQL 注入
-- 硬编码密码
-- 不安全的反序列化
-- SSL/TLS 问题
+Test items:
+- shell/SQL Inject
+- hardcoded password
+- Unsafe deserialization
+- SSL/TLS question
 
-仅适用于 Python 项目。"""
+only applies to Python project."""
     
     @property
     def args_schema(self):
@@ -371,21 +371,21 @@ Bandit 是 Python 专用的安全分析工具。
         max_results: int = 50,
         **kwargs
     ) -> ToolResult:
-        """执行 Bandit 扫描"""
-        # 确保 Docker 可用
+        """execute Bandit Scan"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"Bandit unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 🔥 使用公共函数进行智能路径解析
+        #  Smart path resolution using public functions
         safe_target_path, host_check_path, error_msg = _smart_resolve_target_path(
             target_path, self.project_root, "Bandit"
         )
         if error_msg:
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 构建命令
+        # Build command
         severity_map = {"low": "l", "medium": "m", "high": "h"}
         confidence_map = {"low": "l", "medium": "m", "high": "h"}
         
@@ -413,7 +413,7 @@ Bandit 是 Python 专用的安全分析工具。
                 else:
                     results = {}
             except json.JSONDecodeError:
-                error_msg = f"无法解析 Bandit 输出: {result['stdout'][:200]}"
+                error_msg = f"Unable to parse Bandit output: {result['stdout'][:200]}"
                 return ToolResult(success=False, data=error_msg, error=error_msg)
             
             findings = results.get("results", [])[:max_results]
@@ -421,23 +421,23 @@ Bandit 是 Python 专用的安全分析工具。
             if not findings:
                 return ToolResult(
                     success=True,
-                    data="Bandit 扫描完成，未发现 Python 安全问题",
+                    data="Bandit Scan completed, nothing found Python security issues",
                     metadata={"findings_count": 0}
                 )
             
-            output_parts = ["🐍 Bandit Python 安全扫描结果\n"]
-            output_parts.append(f"发现 {len(findings)} 个问题:\n")
+            output_parts = [" Bandit Python Security scan results\n"]
+            output_parts.append(f"discover {len(findings)} questions:\n")
             
-            severity_icons = {"HIGH": "🔴", "MEDIUM": "🟠", "LOW": "🟡"}
+            severity_icons = {"HIGH": "", "MEDIUM": "", "LOW": ""}
             
             for finding in findings:
                 sev = finding.get("issue_severity", "LOW")
-                icon = severity_icons.get(sev, "⚪")
+                icon = severity_icons.get(sev, "")
                 
                 output_parts.append(f"\n{icon} [{sev}] {finding.get('test_id', '')}: {finding.get('test_name', '')}")
-                output_parts.append(f"   文件: {finding.get('filename', '')}:{finding.get('line_number', 0)}")
-                output_parts.append(f"   消息: {finding.get('issue_text', '')[:200]}")
-                output_parts.append(f"   代码: {finding.get('code', '')[:100]}")
+                output_parts.append(f"   File: {finding.get('filename', '')}:{finding.get('line_number', 0)}")
+                output_parts.append(f"   news: {finding.get('issue_text', '')[:200]}")
+                output_parts.append(f"   code: {finding.get('code', '')[:100]}")
             
             return ToolResult(
                 success=True,
@@ -446,40 +446,40 @@ Bandit 是 Python 专用的安全分析工具。
             )
             
         except Exception as e:
-            error_msg = f"Bandit 执行错误: {str(e)}"
+            error_msg = f"Bandit execution error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ Gitleaks 工具 ============
+# ============ Gitleaks Tools ============
 
 class GitleaksInput(BaseModel):
-    """Gitleaks 扫描输入"""
+    """Gitleaks Scan input"""
     target_path: str = Field(
         default=".",
-        description="要扫描的路径。使用 '.' 扫描整个项目（推荐），不要使用项目目录名！"
+        description="The path to scan. Use '.' Scan the entire project (recommended), do not use the project directory name!"
     )
-    no_git: bool = Field(default=True, description="不使用 git history，仅扫描文件")
-    max_results: int = Field(default=50, description="最大返回结果数")
+    no_git: bool = Field(default=True, description="Not used git history, scan files only")
+    max_results: int = Field(default=50, description="Maximum number of results returned")
 
 
 class GitleaksTool(AgentTool):
     """
-    Gitleaks 密钥泄露检测工具
+    Gitleaks Key leakage detection tool
     
-    Gitleaks 是一款专门用于检测代码中硬编码密钥的工具。
-    可以检测：
+    Gitleaks is a tool specifically designed to detect hardcoded keys in code.
+    Can detect:
     - API Keys (AWS, GCP, Azure, GitHub, etc.)
-    - 私钥 (RSA, SSH, PGP)
-    - 数据库凭据
+    - private key (RSA, SSH, PGP)
+    - Database credentials
     - OAuth tokens
     - JWT secrets
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -488,19 +488,19 @@ class GitleaksTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 Gitleaks 检测代码中的密钥泄露。
-Gitleaks 是专业的密钥检测工具，支持 150+ 种密钥类型。
+        return """Use Gitleaks Detect key leaks in code.
+Gitleaks It is a professional key detection tool that supports 150+ key type.
 
-⚠️ 重要提示: target_path 使用 '.' 扫描整个项目，不要使用项目目录名！
+ Important tips: target_path Use '.' Scan the entire project, do not use the project directory name!
 
-检测类型:
-- AWS/GCP/Azure 凭据
+Detection type:
+- AWS/GCP/Azure Credentials
 - GitHub/GitLab Tokens
-- 私钥 (RSA, SSH, PGP)
-- 数据库连接字符串
+- private key (RSA, SSH, PGP)
+- Database connection string
 - JWT Secrets
 
-建议在代码审计早期使用此工具。"""
+It is recommended to use this tool in the early stages of code auditing."""
     
     @property
     def args_schema(self):
@@ -513,53 +513,53 @@ Gitleaks 是专业的密钥检测工具，支持 150+ 种密钥类型。
         max_results: int = 50,
         **kwargs
     ) -> ToolResult:
-        """执行 Gitleaks 扫描"""
-        # 确保 Docker 可用
+        """execute Gitleaks Scan"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"Gitleaks unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 🔥 使用公共函数进行智能路径解析
+        #  Smart path resolution using public functions
         safe_target_path, host_check_path, error_msg = _smart_resolve_target_path(
             target_path, self.project_root, "Gitleaks"
         )
         if error_msg:
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 🔥 修复：新版 gitleaks 需要使用 --report-path 输出到文件
-        # 使用 /tmp 目录（tmpfs 可写）
+        #  Fix: new version gitleaks Need to use --report-path output to file
+        # Use /tmp Directory (tmpfs writable)
         cmd = [
             "gitleaks", "detect",
             "--source", safe_target_path,
             "--report-format", "json",
             "--report-path", "/tmp/gitleaks-report.json",
-            "--exit-code", "0"  # 🔥 不要因为发现密钥而返回非零退出码
+            "--exit-code", "0"  #  Do not return a non-zero exit code due to key discovery
         ]
         if no_git:
             cmd.append("--no-git")
 
-        # 执行 gitleaks 并读取报告文件
+        # execute gitleaks and read the report file
         cmd_str = " ".join(cmd) + " && cat /tmp/gitleaks-report.json"
 
         try:
             result = await self.sandbox_manager.execute_tool_command(
                 command=cmd_str,
                 host_workdir=self.project_root,
-                timeout=180  # 🔥 增加超时时间
+                timeout=180  #  Increase timeout
             )
 
             if result['exit_code'] != 0:
-                # 🔥 修复：错误信息可能在 error 或 stderr 中
-                error_msg = result.get('error') or result.get('stderr', '')[:300] or '未知错误'
-                return ToolResult(success=False, data=f"Gitleaks 执行失败: {error_msg}", error=f"Gitleaks 执行失败: {error_msg}")
+                #  Fix: Error message could be in error or stderr in
+                error_msg = result.get('error') or result.get('stderr', '')[:300] or 'unknown error'
+                return ToolResult(success=False, data=f"Gitleaks Execution failed: {error_msg}", error=f"Gitleaks Execution failed: {error_msg}")
 
             stdout = result['stdout']
             
             if not stdout.strip():
                 return ToolResult(
                     success=True,
-                    data="🔐 Gitleaks 扫描完成，未发现密钥泄露",
+                    data=" Gitleaks Scan completed, no key leak found",
                     metadata={"findings_count": 0}
                 )
             
@@ -576,27 +576,27 @@ Gitleaks 是专业的密钥检测工具，支持 150+ 种密钥类型。
             if not findings:
                  return ToolResult(
                     success=True,
-                    data="🔐 Gitleaks 扫描完成，未发现密钥泄露",
+                    data=" Gitleaks Scan completed, no key leak found",
                     metadata={"findings_count": 0}
                 )
             
             findings = findings[:max_results]
             
-            output_parts = ["🔐 Gitleaks 密钥泄露检测结果\n"]
-            output_parts.append(f"⚠️ 发现 {len(findings)} 处密钥泄露!\n")
+            output_parts = [" Gitleaks Key leak detection results\n"]
+            output_parts.append(f" discover {len(findings)} Key leakage!\n")
             
             for i, finding in enumerate(findings):
-                output_parts.append(f"\n🔴 [{i+1}] {finding.get('RuleID', 'unknown')}")
-                output_parts.append(f"   描述: {finding.get('Description', '')}")
-                output_parts.append(f"   文件: {finding.get('File', '')}:{finding.get('StartLine', 0)}")
+                output_parts.append(f"\n [{i+1}] {finding.get('RuleID', 'unknown')}")
+                output_parts.append(f"   Description: {finding.get('Description', '')}")
+                output_parts.append(f"   File: {finding.get('File', '')}:{finding.get('StartLine', 0)}")
                 
-                # 部分遮盖密钥
+                # Partially masking the key
                 secret = finding.get('Secret', '')
                 if len(secret) > 8:
                     masked = secret[:4] + '*' * (len(secret) - 8) + secret[-4:]
                 else:
                     masked = '*' * len(secret)
-                output_parts.append(f"   密钥: {masked}")
+                output_parts.append(f"   key: {masked}")
             
             return ToolResult(
                 success=True,
@@ -611,30 +611,30 @@ Gitleaks 是专业的密钥检测工具，支持 150+ 种密钥类型。
             )
             
         except Exception as e:
-            error_msg = f"Gitleaks 执行错误: {str(e)}"
+            error_msg = f"Gitleaks execution error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ npm audit 工具 ============
+# ============ npm audit Tools ============
 
 class NpmAuditInput(BaseModel):
-    """npm audit 扫描输入"""
-    target_path: str = Field(default=".", description="包含 package.json 的目录")
-    production_only: bool = Field(default=False, description="仅扫描生产依赖")
+    """npm audit Scan input"""
+    target_path: str = Field(default=".", description="contains package.json directory")
+    production_only: bool = Field(default=False, description="Scan production dependencies only")
 
 
 class NpmAuditTool(AgentTool):
     """
-    npm audit 依赖漏洞扫描工具
+    npm audit Dependency vulnerability scanning tools
     
-    扫描 Node.js 项目的依赖漏洞，基于 npm 官方漏洞数据库。
+    Scan Node.js Project dependency vulnerabilities, based on npm Official vulnerability database.
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -643,14 +643,14 @@ class NpmAuditTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 npm audit 扫描 Node.js 项目的依赖漏洞。
-基于 npm 官方漏洞数据库，检测已知的依赖安全问题。
+        return """Use npm audit Scan Node.js Project dependency vulnerabilities.
+Based on npm Official vulnerability database to detect known dependency security issues.
 
-适用于:
-- 包含 package.json 的 Node.js 项目
-- 前端项目 (React, Vue, Angular 等)
+Applicable to:
+- contains package.json of Node.js Project
+- Front-end project (React, Vue, Angular Wait)
 
-需要先运行 npm install 安装依赖。"""
+Need to run first npm install Install dependencies."""
     
     @property
     def args_schema(self):
@@ -662,25 +662,25 @@ class NpmAuditTool(AgentTool):
         production_only: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行 npm audit"""
-        # 确保 Docker 可用
+        """execute npm audit"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"npm audit unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 这里的 target_path 是相对于 project_root 的
-        # 防止空路径
+        # Here's target_path is relative to project_root of
+        # Prevent empty paths
         safe_target_path = target_path if not target_path.startswith("/") else target_path.lstrip("/")
         if not safe_target_path:
             safe_target_path = "."
             
         full_path = os.path.normpath(os.path.join(self.project_root, target_path))
         
-        # 宿主机预检查
+        # Host pre-check
         package_json = os.path.join(full_path, "package.json")
         if not os.path.exists(package_json):
-            error_msg = f"未找到 package.json: {target_path}"
+            error_msg = f"not found package.json: {target_path}"
             return ToolResult(
                 success=False,
                 data=error_msg,
@@ -691,11 +691,11 @@ class NpmAuditTool(AgentTool):
         if production_only:
             cmd.append("--production")
         
-        # 组合命令: cd 到目标目录然后执行
+        # Combined commands: cd Go to the target directory and execute
         cmd_str = f"cd {safe_target_path} && {' '.join(cmd)}"
         
         try:
-            # 清除代理设置，避免容器内网络问题
+            # The original response information returned by the server
             proxy_env = {
                 "HTTPS_PROXY": "",
                 "HTTP_PROXY": "",
@@ -717,39 +717,39 @@ class NpmAuditTool(AgentTool):
                 if json_start >= 0:
                     results = json.loads(result['stdout'][json_start:])
                 else:
-                    return ToolResult(success=True, data=f"npm audit 输出为空或格式错误: {result['stdout'][:100]}")
+                    return ToolResult(success=True, data=f"npm audit Output is empty or malformed: {result['stdout'][:100]}")
             except json.JSONDecodeError:
-                return ToolResult(success=True, data=f"npm audit 输出格式错误")
+                return ToolResult(success=True, data=f"npm audit Output format error")
             
             vulnerabilities = results.get("vulnerabilities", {})
             
             if not vulnerabilities:
                 return ToolResult(
                     success=True,
-                    data="📦 npm audit 完成，未发现依赖漏洞",
+                    data=" npm audit Completed, no dependency vulnerabilities found",
                     metadata={"findings_count": 0}
                 )
             
-            output_parts = ["📦 npm audit 依赖漏洞扫描结果\n"]
+            output_parts = [" npm audit Dependency vulnerability scan results\n"]
             
             severity_counts = {"critical": 0, "high": 0, "moderate": 0, "low": 0}
             for name, vuln in vulnerabilities.items():
                 severity = vuln.get("severity", "low")
                 severity_counts[severity] = severity_counts.get(severity, 0) + 1
             
-            output_parts.append(f"漏洞统计: 🔴 Critical: {severity_counts['critical']}, 🟠 High: {severity_counts['high']}, 🟡 Moderate: {severity_counts['moderate']}, 🟢 Low: {severity_counts['low']}\n")
+            output_parts.append(f"Vulnerability statistics:  Critical: {severity_counts['critical']},  High: {severity_counts['high']},  Moderate: {severity_counts['moderate']},  Low: {severity_counts['low']}\n")
             
-            severity_icons = {"critical": "🔴", "high": "🟠", "moderate": "🟡", "low": "🟢"}
+            severity_icons = {"critical": "", "high": "", "moderate": "", "low": ""}
             
             for name, vuln in list(vulnerabilities.items())[:20]:
                 sev = vuln.get("severity", "low")
-                icon = severity_icons.get(sev, "⚪")
+                icon = severity_icons.get(sev, "")
                 output_parts.append(f"\n{icon} [{sev.upper()}] {name}")
-                output_parts.append(f"   版本范围: {vuln.get('range', 'unknown')}")
+                output_parts.append(f"   version range: {vuln.get('range', 'unknown')}")
                 
                 via = vuln.get("via", [])
                 if via and isinstance(via[0], dict):
-                    output_parts.append(f"   来源: {via[0].get('title', '')[:100]}")
+                    output_parts.append(f"   Source: {via[0].get('title', '')[:100]}")
             
             return ToolResult(
                 success=True,
@@ -761,29 +761,29 @@ class NpmAuditTool(AgentTool):
             )
             
         except Exception as e:
-            error_msg = f"npm audit 错误: {str(e)}"
+            error_msg = f"npm audit Error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ Safety 工具 (Python 依赖) ============
+# ============ Safety Tools (Python Depend on) ============
 
 class SafetyInput(BaseModel):
-    """Safety 扫描输入"""
-    requirements_file: str = Field(default="requirements.txt", description="requirements 文件路径")
+    """Safety Scan input"""
+    requirements_file: str = Field(default="requirements.txt", description="requirements file path")
 
 
 class SafetyTool(AgentTool):
     """
-    Safety Python 依赖漏洞扫描工具
+    Safety Python Dependency vulnerability scanning tools
     
-    检查 Python 依赖中的已知安全漏洞。
+    Check Python Known security vulnerabilities in dependencies.
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -792,13 +792,13 @@ class SafetyTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 Safety 扫描 Python 依赖的安全漏洞。
-基于 PyUp.io 漏洞数据库检测已知的依赖安全问题。
+        return """Use Safety Scan Python Dependent security vulnerabilities.
+Based on PyUp.io The vulnerability database detects known dependency security issues.
 
-适用于:
-- 包含 requirements.txt 的 Python 项目
-- Pipenv 项目 (Pipfile.lock)
-- Poetry 项目 (poetry.lock)"""
+Applicable to:
+- contains requirements.txt of Python Project
+- Pipenv Project (Pipfile.lock)
+- Poetry Project (poetry.lock)"""
     
     @property
     def args_schema(self):
@@ -809,8 +809,8 @@ class SafetyTool(AgentTool):
         requirements_file: str = "requirements.txt",
         **kwargs
     ) -> ToolResult:
-        """执行 Safety 扫描"""
-        # 确保 Docker 可用
+        """execute Safety Scan"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"Safety unavailable: {self.sandbox_manager.get_diagnosis()}"
@@ -818,7 +818,7 @@ class SafetyTool(AgentTool):
 
         full_path = os.path.join(self.project_root, requirements_file)
         if not os.path.exists(full_path):
-            error_msg = f"未找到依赖文件: {requirements_file}"
+            error_msg = f"Dependency files not found: {requirements_file}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
             
         # commands
@@ -839,7 +839,7 @@ class SafetyTool(AgentTool):
             
             stdout = result['stdout']
             try:
-                # Safety 输出的 JSON 格式可能不同版本有差异
+                # Safety Output JSON The format may vary between versions
                 # find first { or [
                 start_idx = -1
                 for i, char in enumerate(stdout):
@@ -852,33 +852,33 @@ class SafetyTool(AgentTool):
                      if "No known security" in output_json:
                           return ToolResult(
                             success=True,
-                            data="🐍 Safety 扫描完成，未发现 Python 依赖漏洞",
+                            data=" Safety Scan completed, nothing found Python dependency vulnerability",
                             metadata={"findings_count": 0}
                         )
                      results = json.loads(output_json)
                 else:
-                     return ToolResult(success=True, data=f"Safety 输出:\n{stdout[:1000]}")
+                     return ToolResult(success=True, data=f"Safety output:\n{stdout[:1000]}")
 
             except:
-                return ToolResult(success=True, data=f"Safety 输出解析失败:\n{stdout[:1000]}")
+                return ToolResult(success=True, data=f"Safety Output parsing failed:\n{stdout[:1000]}")
             
             vulnerabilities = results if isinstance(results, list) else results.get("vulnerabilities", [])
             
             if not vulnerabilities:
                 return ToolResult(
                     success=True,
-                    data="🐍 Safety 扫描完成，未发现 Python 依赖漏洞",
+                    data=" Safety Scan completed, nothing found Python dependency vulnerability",
                     metadata={"findings_count": 0}
                 )
             
-            output_parts = ["🐍 Safety Python 依赖漏洞扫描结果\n"]
-            output_parts.append(f"发现 {len(vulnerabilities)} 个漏洞:\n")
+            output_parts = [" Safety Python Dependency vulnerability scan results\n"]
+            output_parts.append(f"discover {len(vulnerabilities)} loophole:\n")
             
             for vuln in vulnerabilities[:20]:
                 if isinstance(vuln, list) and len(vuln) >= 4:
-                    output_parts.append(f"\n🔴 {vuln[0]} ({vuln[1]})")
-                    output_parts.append(f"   漏洞 ID: {vuln[4] if len(vuln) > 4 else 'N/A'}")
-                    output_parts.append(f"   描述: {vuln[3][:200] if len(vuln) > 3 else ''}")
+                    output_parts.append(f"\n {vuln[0]} ({vuln[1]})")
+                    output_parts.append(f"   loopholes ID: {vuln[4] if len(vuln) > 4 else 'N/A'}")
+                    output_parts.append(f"   Description: {vuln[3][:200] if len(vuln) > 3 else ''}")
             
             return ToolResult(
                 success=True,
@@ -887,34 +887,34 @@ class SafetyTool(AgentTool):
             )
             
         except Exception as e:
-            error_msg = f"Safety 执行错误: {str(e)}"
+            error_msg = f"Safety execution error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ TruffleHog 工具 ============
+# ============ TruffleHog Tools ============
 
 class TruffleHogInput(BaseModel):
-    """TruffleHog 扫描输入"""
+    """TruffleHog Scan input"""
     target_path: str = Field(
         default=".",
-        description="要扫描的路径。使用 '.' 扫描整个项目（推荐），不要使用项目目录名！"
+        description="The path to scan. Use '.' Scan the entire project (recommended), do not use the project directory name!"
     )
-    only_verified: bool = Field(default=False, description="仅显示已验证的密钥")
+    only_verified: bool = Field(default=False, description="Show only verified keys")
 
 
 class TruffleHogTool(AgentTool):
     """
-    TruffleHog 深度密钥扫描工具
+    TruffleHog Deep key scanning tool
     
-    TruffleHog 可以检测代码和 Git 历史中的密钥泄露，
-    并可以验证密钥是否仍然有效。
+    TruffleHog Can detect code and Git Key leaks in history,
+    and can verify that the key is still valid.
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -923,16 +923,16 @@ class TruffleHogTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 TruffleHog 进行深度密钥扫描。
+        return """Use TruffleHog Perform a deep key scan.
 
-⚠️ 重要提示: target_path 使用 '.' 扫描整个项目，不要使用项目目录名！
+ Important tips: target_path Use '.' Scan the entire project, do not use the project directory name!
 
-特点:
-- 支持 700+ 种密钥类型
-- 可以验证密钥是否仍然有效
-- 高精度，低误报
+Features:
+- support 700+ key type
+- Can verify that the key is still valid
+- High accuracy, low false alarms
 
-建议与 Gitleaks 配合使用。"""
+Suggestions and Gitleaks used together."""
     
     @property
     def args_schema(self):
@@ -944,14 +944,14 @@ class TruffleHogTool(AgentTool):
         only_verified: bool = False,
         **kwargs
     ) -> ToolResult:
-        """执行 TruffleHog 扫描"""
-        # 确保 Docker 可用
+        """execute TruffleHog Scan"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"TruffleHog unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 🔥 使用公共函数进行智能路径解析
+        #  Smart path resolution using public functions
         safe_target_path, host_check_path, error_msg = _smart_resolve_target_path(
             target_path, self.project_root, "TruffleHog"
         )
@@ -976,11 +976,11 @@ class TruffleHogTool(AgentTool):
             if not stdout.strip():
                 return ToolResult(
                     success=True,
-                    data="🔍 TruffleHog 扫描完成，未发现密钥泄露",
+                    data=" TruffleHog Scan completed, no key leak found",
                     metadata={"findings_count": 0}
                 )
             
-            # TruffleHog 输出每行一个 JSON 对象
+            # TruffleHog Output one per line JSON object
             findings = []
             for line in stdout.strip().split('\n'):
                 if line.strip():
@@ -992,17 +992,17 @@ class TruffleHogTool(AgentTool):
             if not findings:
                 return ToolResult(
                     success=True,
-                    data="🔍 TruffleHog 扫描完成，未发现密钥泄露",
+                    data=" TruffleHog Scan completed, no key leak found",
                     metadata={"findings_count": 0}
                 )
             
-            output_parts = ["🔍 TruffleHog 密钥扫描结果\n"]
-            output_parts.append(f"⚠️ 发现 {len(findings)} 处密钥泄露!\n")
+            output_parts = [" TruffleHog Key scan results\n"]
+            output_parts.append(f" discover {len(findings)} Key leakage!\n")
             
             for i, finding in enumerate(findings[:20]):
-                verified = "✅ 已验证有效" if finding.get("Verified") else "⚠️ 未验证"
-                output_parts.append(f"\n🔴 [{i+1}] {finding.get('DetectorName', 'unknown')} - {verified}")
-                output_parts.append(f"   文件: {finding.get('SourceMetadata', {}).get('Data', {}).get('Filesystem', {}).get('file', '')}")
+                verified = " Verified valid" if finding.get("Verified") else " Not verified"
+                output_parts.append(f"\n [{i+1}] {finding.get('DetectorName', 'unknown')} - {verified}")
+                output_parts.append(f"   File: {finding.get('SourceMetadata', {}).get('Data', {}).get('Filesystem', {}).get('file', '')}")
             
             return ToolResult(
                 success=True,
@@ -1011,33 +1011,33 @@ class TruffleHogTool(AgentTool):
             )
             
         except Exception as e:
-            error_msg = f"TruffleHog 执行错误: {str(e)}"
+            error_msg = f"TruffleHog execution error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ OSV-Scanner 工具 ============
+# ============ OSV-Scanner Tools ============
 
 class OSVScannerInput(BaseModel):
-    """OSV-Scanner 扫描输入"""
+    """OSV-Scanner Scan input"""
     target_path: str = Field(
         default=".",
-        description="要扫描的路径。使用 '.' 扫描整个项目（推荐），不要使用项目目录名！"
+        description="The path to scan. Use '.' Scan the entire project (recommended), do not use the project directory name!"
     )
 
 
 class OSVScannerTool(AgentTool):
     """
-    OSV-Scanner 开源漏洞扫描工具
+    OSV-Scanner Open source vulnerability scanning tool
     
-    Google 开源的漏洞扫描工具，使用 OSV 数据库。
-    支持多种包管理器和锁文件。
+    Google Open source vulnerability scanning tool, use OSV database.
+    Supports multiple package managers and lock files.
     """
     
     def __init__(self, project_root: str, sandbox_manager: Optional["SandboxManager"] = None):
         super().__init__()
-        # 🔥 将相对路径转换为绝对路径，Docker 需要绝对路径
+        #  Convert relative path to absolute path,Docker Requires absolute path
         self.project_root = os.path.abspath(project_root)
-        # 🔥 使用共享的 SandboxManager 实例，避免重复初始化
+        #  Use shared SandboxManager Example to avoid repeated initialization
         self.sandbox_manager = sandbox_manager or SandboxManager()
 
     @property
@@ -1046,12 +1046,12 @@ class OSVScannerTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """使用 OSV-Scanner 扫描开源依赖漏洞。
-Google 开源的漏洞扫描工具。
+        return """Use OSV-Scanner Scan for open source dependency vulnerabilities.
+Google Open source vulnerability scanning tool.
 
-⚠️ 重要提示: target_path 使用 '.' 扫描整个项目，不要使用项目目录名！
+ Important tips: target_path Use '.' Scan the entire project, do not use the project directory name!
 
-支持:
+support:
 - package.json (npm)
 - requirements.txt (Python)
 - go.mod (Go)
@@ -1068,14 +1068,14 @@ Google 开源的漏洞扫描工具。
         target_path: str = ".",
         **kwargs
     ) -> ToolResult:
-        """执行 OSV-Scanner"""
-        # 确保 Docker 可用
+        """execute OSV-Scanner"""
+        # ensure Docker Available
         await self.sandbox_manager.initialize()
         if not self.sandbox_manager.is_available:
             error_msg = f"OSV-Scanner unavailable: {self.sandbox_manager.get_diagnosis()}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
-        # 🔥 使用公共函数进行智能路径解析
+        #  Smart path resolution using public functions
         safe_target_path, host_check_path, error_msg = _smart_resolve_target_path(
             target_path, self.project_root, "OSV-Scanner"
         )
@@ -1099,31 +1099,31 @@ Google 开源的漏洞扫描工具。
                 results = json.loads(stdout)
             except:
                 if "no package sources found" in stdout.lower():
-                    return ToolResult(success=True, data="OSV-Scanner: 未找到可扫描的包文件")
-                return ToolResult(success=True, data=f"OSV-Scanner 输出:\n{stdout[:1000]}")
+                    return ToolResult(success=True, data="OSV-Scanner: Scannable package file not found")
+                return ToolResult(success=True, data=f"OSV-Scanner output:\n{stdout[:1000]}")
             
             vulns = results.get("results", [])
             
             if not vulns:
                 return ToolResult(
                     success=True,
-                    data="📋 OSV-Scanner 扫描完成，未发现依赖漏洞",
+                    data=" OSV-Scanner Scan completed, no dependency vulnerabilities found",
                     metadata={"findings_count": 0}
                 )
             
             total_vulns = sum(len(r.get("vulnerabilities", [])) for r in vulns)
             
-            output_parts = ["📋 OSV-Scanner 开源漏洞扫描结果\n"]
-            output_parts.append(f"发现 {total_vulns} 个漏洞:\n")
+            output_parts = [" OSV-Scanner Open source vulnerability scan results\n"]
+            output_parts.append(f"discover {total_vulns} loophole:\n")
             
             for result in vulns[:10]:
                 source = result.get("source", {}).get("path", "unknown")
                 for vuln in result.get("vulnerabilities", [])[:5]:
                     vuln_id = vuln.get("id", "")
                     summary = vuln.get("summary", "")[:100]
-                    output_parts.append(f"\n🔴 {vuln_id}")
-                    output_parts.append(f"   来源: {source}")
-                    output_parts.append(f"   描述: {summary}")
+                    output_parts.append(f"\n {vuln_id}")
+                    output_parts.append(f"   Source: {source}")
+                    output_parts.append(f"   Description: {summary}")
             
             return ToolResult(
                 success=True,
@@ -1132,11 +1132,11 @@ Google 开源的漏洞扫描工具。
             )
             
         except Exception as e:
-            error_msg = f"OSV-Scanner 执行错误: {str(e)}"
+            error_msg = f"OSV-Scanner execution error: {str(e)}"
             return ToolResult(success=False, data=error_msg, error=error_msg)
 
 
-# ============ 导出所有工具 ============
+# ============ Export all tools ============
 
 __all__ = [
     "SemgrepTool",
