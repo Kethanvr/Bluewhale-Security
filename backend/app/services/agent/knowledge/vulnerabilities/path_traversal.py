@@ -1,5 +1,5 @@
 """
-路径遍历漏洞知识
+Path traversal vulnerability knowledge
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
@@ -14,30 +14,30 @@ PATH_TRAVERSAL = KnowledgeDocument(
     cwe_ids=["CWE-22", "CWE-23"],
     owasp_ids=["A01:2021"],
     content="""
-路径遍历允许攻击者访问应用程序根目录之外的文件，可能导致敏感信息泄露或代码执行。
+Path traversal allows an attacker to access files outside the application root, potentially leading to sensitive information disclosure or code execution.
 
-## 危险模式
+## danger mode
 
 ### Python
 ```python
-# 危险 - 直接拼接路径
+# danger - direct splice path
 file_path = "/uploads/" + user_filename
 open(base_dir + request.args['file'])
-os.path.join(base_dir, user_input)  # 仍然危险！
+os.path.join(base_dir, user_input)  # Still dangerous!
 
-# 危险 - 文件下载
+# danger - File download
 @app.route('/download')
 def download():
     filename = request.args.get('file')
     return send_file(f'/files/{filename}')
 
-# 危险 - 模板包含
+# danger - Template contains
 render_template(user_template)
 ```
 
 ### Node.js
 ```javascript
-// 危险
+// danger
 const filePath = path.join(__dirname, req.query.file);
 fs.readFile('./uploads/' + filename);
 res.sendFile(req.params.path);
@@ -45,23 +45,23 @@ res.sendFile(req.params.path);
 
 ### PHP
 ```php
-// 危险
+// danger
 include($_GET['page']);
 require($user_input);
 file_get_contents($filename);
 ```
 
-## 攻击载荷
+## Attack payload
 ```
 ../../../etc/passwd
 ..\\..\\..\\windows\\system32\\config\\sam
 ....//....//....//etc/passwd
 ..%2f..%2f..%2fetc/passwd
 %2e%2e%2f%2e%2e%2f%2e%2e%2fetc/passwd
-..%252f..%252f..%252fetc/passwd (双重编码)
+..%252f..%252f..%252fetc/passwd (double encoding)
 ```
 
-## 敏感文件目标
+## Wait for dynamic execution functions.
 ```
 # Linux
 /etc/passwd
@@ -75,41 +75,41 @@ C:\\Windows\\System32\\config\\SAM
 C:\\Windows\\win.ini
 C:\\inetpub\\logs\\LogFiles
 
-# 应用配置
+# Application configuration
 .env
 config.php
 settings.py
 application.yml
 ```
 
-## 检测要点
-1. 所有文件操作函数
-2. 用户输入是否用于构建路径
-3. 是否有路径规范化
-4. 是否验证最终路径在允许范围内
+## Detection points
+1. All file operation functions
+2. Whether user input is used to build the path
+3. Is there path normalization?
+4. Whether to verify that the final path is within the allowed range
 
-## 安全实践
-1. 验证和规范化路径
-2. 使用白名单
-3. 检查路径是否在允许目录内
-4. 使用安全的文件ID映射
+## safety practices
+1. Validation and normalization paths
+2. Use whitelist
+3. Check if the path is within the allowed directory
+4. Use secure documentsIDmapping
 
-## 修复示例
+## Fix example
 ```python
 import os
 
 def safe_join(base_dir, user_path):
-    # 规范化路径
+    # normalized path
     base_dir = os.path.abspath(base_dir)
     full_path = os.path.abspath(os.path.join(base_dir, user_path))
     
-    # 验证路径在基础目录内
+    # Verify that the path is within the base directory
     if not full_path.startswith(base_dir + os.sep):
         raise ValueError("Path traversal detected")
     
     return full_path
 
-# 使用
+# Use
 try:
     safe_path = safe_join('/uploads', user_filename)
     with open(safe_path) as f:
@@ -117,7 +117,7 @@ try:
 except ValueError:
     abort(403)
 
-# 更安全 - 使用文件ID映射
+# safer - working with filesIDmapping
 @app.route('/download/<file_id>')
 def download(file_id):
     file_record = File.query.get(file_id)
