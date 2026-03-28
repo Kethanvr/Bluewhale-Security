@@ -1,6 +1,6 @@
 """
-代码检索器
-支持语义检索和混合检索
+code retriever
+Supports semantic retrieval and hybrid retrieval
 """
 
 import re
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class RetrievalResult:
-    """检索结果"""
+    """Search results"""
     chunk_id: str
     content: str
     file_path: str
@@ -26,15 +26,15 @@ class RetrievalResult:
     chunk_type: str
     line_start: int
     line_end: int
-    score: float  # 相似度分数 (0-1, 越高越相似)
+    score: float  # similarity score (0-1, The higher the number, the more similar it is.)
     
-    # 可选的元数据
+    # optional metadata
     name: Optional[str] = None
     parent_name: Optional[str] = None
     signature: Optional[str] = None
     security_indicators: List[str] = field(default_factory=list)
     
-    # 原始元数据
+    # raw metadata
     metadata: Dict[str, Any] = field(default_factory=dict)
     
     def to_dict(self) -> Dict[str, Any]:
@@ -54,7 +54,7 @@ class RetrievalResult:
         }
     
     def to_context_string(self, include_metadata: bool = True) -> str:
-        """转换为上下文字符串（用于 LLM 输入）"""
+        """Convert to context string (for LLM input)"""
         parts = []
         
         if include_metadata:
@@ -74,12 +74,12 @@ class RetrievalResult:
 
 class CodeRetriever:
     """
-    代码检索器
-    支持语义检索、关键字检索和混合检索
+    code retriever
+    Supports semantic retrieval, keyword retrieval and hybrid retrieval
 
-    🔥 自动兼容不同维度的向量：
-    - 查询时自动检测 collection 的 embedding 配置
-    - 动态创建对应的 embedding 服务
+     Automatically compatible with vectors of different dimensions:
+    - Automatically detect when querying collection of embedding Configuration
+    - Dynamically create corresponding embedding service
     """
 
     def __init__(
@@ -88,24 +88,24 @@ class CodeRetriever:
         embedding_service: Optional[EmbeddingService] = None,
         vector_store: Optional[VectorStore] = None,
         persist_directory: Optional[str] = None,
-        api_key: Optional[str] = None,  # 🔥 新增：用于动态创建 embedding 服务
+        api_key: Optional[str] = None,  #  New: for dynamic creation embedding service
     ):
         """
-        初始化检索器
+        Initialize retriever
 
         Args:
-            collection_name: 向量集合名称
-            embedding_service: 嵌入服务（可选，会根据 collection 配置自动创建）
-            vector_store: 向量存储
-            persist_directory: 持久化目录
-            api_key: API Key（用于动态创建 embedding 服务）
+            collection_name: Vector collection name
+            embedding_service: Embed service (optional, will be based on collection Configuration automatically created)
+            vector_store: vector storage
+            persist_directory: persistence directory
+            api_key: API Key(for dynamically creating embedding service)
         """
         self.collection_name = collection_name
-        self._provided_embedding_service = embedding_service  # 用户提供的 embedding 服务
-        self.embedding_service = embedding_service  # 实际使用的 embedding 服务
+        self._provided_embedding_service = embedding_service  # User provided embedding service
+        self.embedding_service = embedding_service  # actually used embedding service
         self._api_key = api_key
 
-        # 创建向量存储
+        # Create vector storage
         if vector_store:
             self.vector_store = vector_store
         else:
@@ -121,13 +121,13 @@ class CodeRetriever:
         self._initialized = False
 
     async def initialize(self):
-        """初始化检索器，自动检测并适配 collection 的 embedding 配置"""
+        """Initialize the retriever, automatically detect and adapt collection of embedding Configuration"""
         if self._initialized:
             return
 
         await self.vector_store.initialize()
 
-        # 🔥 自动检测 collection 的 embedding 配置
+        #  Automatic detection collection of embedding Configuration
         if hasattr(self.vector_store, 'get_embedding_config'):
             stored_config = self.vector_store.get_embedding_config()
             stored_provider = stored_config.get("provider")
@@ -135,29 +135,29 @@ class CodeRetriever:
             stored_dimension = stored_config.get("dimension")
             stored_base_url = stored_config.get("base_url")
 
-            # 🔥 如果没有存储的配置（旧的 collection），尝试通过维度推断
+            #  If there is no stored configuration (old collection), try to infer by dimension
             if not stored_provider or not stored_model:
                 inferred = await self._infer_embedding_config_from_dimension()
                 if inferred:
                     stored_provider = inferred.get("provider")
                     stored_model = inferred.get("model")
                     stored_dimension = inferred.get("dimension")
-                    logger.info(f"📊 从向量维度推断 embedding 配置: {stored_provider}/{stored_model}")
+                    logger.info(f" Inference from vector dimensions embedding Configuration: {stored_provider}/{stored_model}")
 
             if stored_provider and stored_model:
-                # 检查是否需要使用不同的 embedding 服务
+                # Check if you need to use a different embedding service
                 current_provider = getattr(self.embedding_service, 'provider', None) if self.embedding_service else None
                 current_model = getattr(self.embedding_service, 'model', None) if self.embedding_service else None
 
                 if current_provider != stored_provider or current_model != stored_model:
                     logger.info(
-                        f"🔄 Collection 使用的 embedding 配置与当前不同: "
-                        f"{stored_provider}/{stored_model} (维度: {stored_dimension}) vs "
+                        f" Collection used embedding Configuration is different from current: "
+                        f"{stored_provider}/{stored_model} (Dimensions: {stored_dimension}) vs "
                         f"{current_provider}/{current_model}"
                     )
-                    logger.info(f"🔄 自动切换到 collection 的 embedding 配置")
+                    logger.info(f" automatically switch to collection of embedding Configuration")
 
-                    # 动态创建对应的 embedding 服务
+                    # Dynamically create corresponding embedding service
                     api_key = self._api_key
                     if not api_key and self._provided_embedding_service:
                         api_key = getattr(self._provided_embedding_service, 'api_key', None)
@@ -168,9 +168,9 @@ class CodeRetriever:
                         api_key=api_key,
                         base_url=stored_base_url,
                     )
-                    logger.info(f"✅ 已切换到: {stored_provider}/{stored_model}")
+                    logger.info(f" Switched to: {stored_provider}/{stored_model}")
 
-        # 如果仍然没有 embedding 服务，创建默认的
+        # if still no embedding service, create the default
         if not self.embedding_service:
             self.embedding_service = EmbeddingService()
 
@@ -178,13 +178,13 @@ class CodeRetriever:
 
     async def _infer_embedding_config_from_dimension(self) -> Optional[Dict[str, Any]]:
         """
-        🔥 从向量维度推断 embedding 配置（用于处理旧的 collection）
+         Inference from vector dimensions embedding configuration (for handling old collection)
 
         Returns:
-            推断的 embedding 配置，如果无法推断则返回 None
+            inferred embedding Configuration, returned if it cannot be inferred None
         """
         try:
-            # 获取一个样本向量来检查维度
+            # Get a sample vector to check dimensions
             if hasattr(self.vector_store, '_collection') and self.vector_store._collection:
                 count = await self.vector_store.get_count()
                 if count > 0:
@@ -196,41 +196,41 @@ class CodeRetriever:
                     if embeddings is not None and len(embeddings) > 0:
                         dim = len(embeddings[0])
 
-                        # 🔥 根据维度推断模型（优先选择常用模型）
+                        #  Infer models based on dimensions (prefer commonly used models)
                         dimension_mapping = {
-                            # OpenAI 系列
+                            # OpenAI Series
                             1536: {"provider": "openai", "model": "text-embedding-3-small", "dimension": 1536},
                             3072: {"provider": "openai", "model": "text-embedding-3-large", "dimension": 3072},
 
-                            # HuggingFace 系列
+                            # HuggingFace Series
                             1024: {"provider": "huggingface", "model": "BAAI/bge-m3", "dimension": 1024},
                             384: {"provider": "huggingface", "model": "sentence-transformers/all-MiniLM-L6-v2", "dimension": 384},
 
-                            # Ollama 系列
+                            # Ollama Series
                             768: {"provider": "ollama", "model": "nomic-embed-text", "dimension": 768},
 
-                            # Jina 系列
+                            # Jina Series
                             512: {"provider": "jina", "model": "jina-embeddings-v2-small-en", "dimension": 512},
 
-                            # Cohere 系列
-                            # 1024 已被 HuggingFace 占用，Cohere 维度相同时会默认使用 HuggingFace
+                            # Cohere Series
+                            # 1024 has been HuggingFace occupied,Cohere When the dimensions are the same, it will be used by default HuggingFace
                         }
 
                         inferred = dimension_mapping.get(dim)
                         if inferred:
-                            logger.info(f"📊 检测到向量维度 {dim}，推断为: {inferred['provider']}/{inferred['model']}")
+                            logger.info(f" Vector dimension detected {dim}, inferred as: {inferred['provider']}/{inferred['model']}")
                         return inferred
         except Exception as e:
-            logger.warning(f"无法推断 embedding 配置: {e}")
+            logger.warning(f"cannot be inferred embedding Configuration: {e}")
 
         return None
 
     def get_collection_embedding_config(self) -> Dict[str, Any]:
         """
-        获取 collection 存储的 embedding 配置
+        get collection stored embedding Configuration
 
         Returns:
-            包含 provider, model, dimension, base_url 的字典
+            contains provider, model, dimension, base_url dictionary
         """
         if hasattr(self.vector_store, 'get_embedding_config'):
             return self.vector_store.get_embedding_config()
@@ -246,25 +246,25 @@ class CodeRetriever:
         min_score: float = 0.0,
     ) -> List[RetrievalResult]:
         """
-        语义检索
+        Semantic retrieval
         
         Args:
-            query: 查询文本
-            top_k: 返回数量
-            filter_file_path: 文件路径过滤
-            filter_language: 语言过滤
-            filter_chunk_type: 块类型过滤
-            min_score: 最小相似度分数
+            query: Query text
+            top_k: Return quantity
+            filter_file_path: File path filtering
+            filter_language: Language filter
+            filter_chunk_type: Block type filtering
+            min_score: Minimum similarity score
             
         Returns:
-            检索结果列表
+            Search result list
         """
         await self.initialize()
         
-        # 生成查询嵌入
+        # Generate query embedding
         query_embedding = await self.embedding_service.embed(query)
         
-        # 构建过滤条件
+        # Build filter conditions
         where = {}
         if filter_file_path:
             where["file_path"] = filter_file_path
@@ -273,14 +273,14 @@ class CodeRetriever:
         if filter_chunk_type:
             where["chunk_type"] = filter_chunk_type
         
-        # 查询向量存储
+        # Query vector storage
         raw_results = await self.vector_store.query(
             query_embedding=query_embedding,
-            n_results=top_k * 2,  # 多查一些，后面过滤
+            n_results=top_k * 2,  # Check more and filter later
             where=where if where else None,
         )
         
-        # 转换结果
+        # Conversion result
         results = []
         for i, (id_, doc, meta, dist) in enumerate(zip(
             raw_results["ids"],
@@ -288,13 +288,13 @@ class CodeRetriever:
             raw_results["metadatas"],
             raw_results["distances"],
         )):
-            # 将距离转换为相似度分数 (余弦距离)
+            # Convert distance to similarity score (cosine distance)
             score = 1 - dist
             
             if score < min_score:
                 continue
             
-            # 解析安全指标（可能是 JSON 字符串）
+            # Parse security indicators (may be JSON string)
             security_indicators = meta.get("security_indicators", [])
             if isinstance(security_indicators, str):
                 try:
@@ -320,7 +320,7 @@ class CodeRetriever:
             )
             results.append(result)
         
-        # 按分数排序并截取
+        # Sort by score and intercept
         results.sort(key=lambda x: x.score, reverse=True)
         return results[:top_k]
     
@@ -330,18 +330,18 @@ class CodeRetriever:
         top_k: int = 50,
     ) -> List[RetrievalResult]:
         """
-        按文件路径检索
+        Search by file path
         
         Args:
-            file_path: 文件路径
-            top_k: 返回数量
+            file_path: file path
+            top_k: Return quantity
             
         Returns:
-            该文件的所有代码块
+            All code blocks in this file
         """
         await self.initialize()
         
-        # 使用一个通用查询
+        # Use a generic query
         query_embedding = await self.embedding_service.embed(f"code in {file_path}")
         
         raw_results = await self.vector_store.query(
@@ -372,7 +372,7 @@ class CodeRetriever:
             )
             results.append(result)
         
-        # 按行号排序
+        # Sort by line number
         results.sort(key=lambda x: x.line_start)
         return results
     
@@ -382,16 +382,16 @@ class CodeRetriever:
         top_k: int = 20,
     ) -> List[RetrievalResult]:
         """
-        检索与安全相关的代码
+        Retrieve security-related codes
         
         Args:
-            vulnerability_type: 漏洞类型（如 sql_injection, xss 等）
-            top_k: 返回数量
+            vulnerability_type: Vulnerability type (e.g. sql_injection, xss etc.)
+            top_k: Return quantity
             
         Returns:
-            安全相关的代码块
+            Security related code blocks
         """
-        # 根据漏洞类型构建查询
+        # Build queries based on vulnerability types
         security_queries = {
             "sql_injection": "SQL query execute database user input",
             "xss": "HTML render user input innerHTML template",
@@ -419,17 +419,17 @@ class CodeRetriever:
         top_k: int = 10,
     ) -> Dict[str, List[RetrievalResult]]:
         """
-        检索函数上下文
+        Retrieve function context
         
         Args:
-            function_name: 函数名
-            file_path: 文件路径（可选）
-            include_callers: 是否包含调用者
-            include_callees: 是否包含被调用者
-            top_k: 每类返回数量
+            function_name: function name
+            file_path: File path (optional)
+            include_callers: Whether to include the caller
+            include_callees: Whether to include the callee
+            top_k: Return quantity per category
             
         Returns:
-            包含函数定义、调用者、被调用者的字典
+            A dictionary containing function definitions, callers, and callees
         """
         context = {
             "definition": [],
@@ -437,7 +437,7 @@ class CodeRetriever:
             "callees": [],
         }
         
-        # 查找函数定义
+        # Find function definition
         definition_query = f"function definition {function_name}"
         definitions = await self.retrieve(
             definition_query,
@@ -445,27 +445,27 @@ class CodeRetriever:
             filter_file_path=file_path,
         )
         
-        # 过滤出真正的定义
+        # Filter out the true definition
         for result in definitions:
             if result.name == function_name or function_name in (result.content or ""):
                 context["definition"].append(result)
         
         if include_callers:
-            # 查找调用此函数的代码
+            # Find the code that calls this function
             caller_query = f"calls {function_name} invoke {function_name}"
             callers = await self.retrieve(caller_query, top_k=top_k)
             
             for result in callers:
-                # 检查是否真的调用了这个函数
+                # Check whether this function is actually called
                 if re.search(rf'\b{re.escape(function_name)}\s*\(', result.content):
                     if result not in context["definition"]:
                         context["callers"].append(result)
         
         if include_callees and context["definition"]:
-            # 从函数定义中提取调用的其他函数
+            # Extract other functions called from the function definition
             for definition in context["definition"]:
                 calls = re.findall(r'\b(\w+)\s*\(', definition.content)
-                unique_calls = list(set(calls))[:5]  # 限制数量
+                unique_calls = list(set(calls))[:5]  # limited quantity
                 
                 for call in unique_calls:
                     if call == function_name:
@@ -485,15 +485,15 @@ class CodeRetriever:
         exclude_file: Optional[str] = None,
     ) -> List[RetrievalResult]:
         """
-        检索相似的代码
+        Retrieve similar codes
         
         Args:
-            code_snippet: 代码片段
-            top_k: 返回数量
-            exclude_file: 排除的文件
+            code_snippet: code snippet
+            top_k: Return quantity
+            exclude_file: Excluded files
             
         Returns:
-            相似代码列表
+            Similar code list
         """
         results = await self.retrieve(
             f"similar code: {code_snippet}",
@@ -513,31 +513,31 @@ class CodeRetriever:
         semantic_weight: float = 0.7,
     ) -> List[RetrievalResult]:
         """
-        混合检索（语义 + 关键字）
+        Hybrid retrieval (semantic + keyword)
         
         Args:
-            query: 查询文本
-            keywords: 额外的关键字
-            top_k: 返回数量
-            semantic_weight: 语义检索权重
+            query: Query text
+            keywords: additional keywords
+            top_k: Return quantity
+            semantic_weight: Semantic retrieval weight
             
         Returns:
-            检索结果列表
+            Search result list
         """
-        # 语义检索
+        # Semantic retrieval
         semantic_results = await self.retrieve(query, top_k=top_k * 2)
         
-        # 如果有关键字，进行关键字过滤/增强
+        # If there are keywords, perform keyword filtering/Enhance
         if keywords:
             keyword_pattern = '|'.join(re.escape(kw) for kw in keywords)
             
             enhanced_results = []
             for result in semantic_results:
-                # 计算关键字匹配度
+                # Calculate keyword matching
                 matches = len(re.findall(keyword_pattern, result.content, re.IGNORECASE))
                 keyword_score = min(1.0, matches / len(keywords))
                 
-                # 混合分数
+                # mixed fraction
                 hybrid_score = (
                     semantic_weight * result.score +
                     (1 - semantic_weight) * keyword_score
@@ -558,15 +558,15 @@ class CodeRetriever:
         include_metadata: bool = True,
     ) -> str:
         """
-        将检索结果格式化为 LLM 输入
+        Format the search results as LLM input
         
         Args:
-            results: 检索结果
-            max_tokens: 最大 Token 数
-            include_metadata: 是否包含元数据
+            results: Search results
+            max_tokens: maximum Token number
+            include_metadata: Whether to include metadata
             
         Returns:
-            格式化的字符串
+            formatted string
         """
         if not results:
             return "No relevant code found."
