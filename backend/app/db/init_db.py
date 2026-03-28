@@ -1,6 +1,6 @@
 """
-数据库初始化模块
-在应用启动时创建默认演示账户和演示数据
+Database initialization module
+Create a default demo account and demo data on app launch
 """
 import json
 import logging
@@ -16,15 +16,15 @@ from app.models.analysis import InstantAnalysis
 
 logger = logging.getLogger(__name__)
 
-# 默认演示账户配置
+# Default demo account configuration
 DEFAULT_DEMO_EMAIL = "demo@example.com"
 DEFAULT_DEMO_PASSWORD = "demo123"
-DEFAULT_DEMO_NAME = "演示用户"
+DEFAULT_DEMO_NAME = "demo user"
 
 
 async def create_demo_user(db: AsyncSession) -> User | None:
     """
-    创建演示用户账户
+    Create a demo user account
     - demo@example.com / demo123
     """
     result = await db.execute(select(User).where(User.email == DEFAULT_DEMO_EMAIL))
@@ -36,37 +36,37 @@ async def create_demo_user(db: AsyncSession) -> User | None:
             hashed_password=get_password_hash(DEFAULT_DEMO_PASSWORD),
             full_name=DEFAULT_DEMO_NAME,
             is_active=True,
-            is_superuser=True,  # 演示用户拥有管理员权限以便体验所有功能
+            is_superuser=True,  # Demo users have administrator rights to experience all features
             role="admin",
         )
         db.add(demo_user)
         await db.flush()
-        logger.info(f"✓ 创建演示账户: {DEFAULT_DEMO_EMAIL}")
+        logger.info(f" Create demo account: {DEFAULT_DEMO_EMAIL}")
         return demo_user
     else:
-        logger.info(f"演示账户已存在: {DEFAULT_DEMO_EMAIL}")
+        logger.info(f"Demo account already exists: {DEFAULT_DEMO_EMAIL}")
         return demo_user
 
 
 async def create_demo_data(db: AsyncSession, user: User) -> None:
     """
-    为演示用户创建演示数据，用于仪表盘展示
+    Create demo data for demo users for dashboard display
     """
-    # 检查是否已有演示数据
+    # Check if demo data already exists
     result = await db.execute(select(Project).where(Project.owner_id == user.id))
     existing_projects = result.scalars().all()
     if existing_projects:
-        logger.info("演示数据已存在，跳过创建")
+        logger.info("Demo data already exists, skip creation")
         return
     
-    logger.info("开始创建演示数据...")
+    logger.info("Start creating demo data...")
     now = datetime.now(timezone.utc)
     
-    # ==================== 创建演示项目 ====================
+    # ==================== Create demo project ====================
     projects_data = [
         {
-            "name": "电商平台后端",
-            "description": "基于 Spring Boot 的电商平台后端服务，包含用户管理、商品管理、订单处理等模块",
+            "name": "E-commerce platform backend",
+            "description": "based on Spring Boot E-commerce platform back-end services, including user management, product management, order processing and other modules",
             "source_type": "repository",
             "repository_url": "https://github.com/example/ecommerce-backend",
             "repository_type": "github",
@@ -74,8 +74,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             "programming_languages": json.dumps(["Java", "SQL"]),
         },
         {
-            "name": "移动端 App",
-            "description": "React Native 跨平台移动应用，支持 iOS 和 Android",
+            "name": "Mobile terminal App",
+            "description": "React Native Cross-platform mobile app, support iOS and Android",
             "source_type": "repository",
             "repository_url": "https://github.com/example/mobile-app",
             "repository_type": "github",
@@ -83,8 +83,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             "programming_languages": json.dumps(["TypeScript", "JavaScript"]),
         },
         {
-            "name": "数据分析平台",
-            "description": "Python 数据分析和可视化平台，集成机器学习模型",
+            "name": "Data analysis platform",
+            "description": "Python Data analysis and visualization platform, integrating machine learning models",
             "source_type": "zip",
             "repository_url": None,
             "repository_type": "other",
@@ -92,8 +92,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             "programming_languages": json.dumps(["Python"]),
         },
         {
-            "name": "微服务网关",
-            "description": "基于 Go 的高性能 API 网关，支持限流、熔断、负载均衡",
+            "name": "Microservices gateway",
+            "description": "based on Go high performance API Gateway, supports current limiting, fusing, and load balancing",
             "source_type": "repository",
             "repository_url": "https://gitlab.com/example/api-gateway",
             "repository_type": "gitlab",
@@ -101,8 +101,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             "programming_languages": json.dumps(["Go"]),
         },
         {
-            "name": "智能客服系统",
-            "description": "基于 NLP 的智能客服系统，支持多轮对话、意图识别和知识库问答",
+            "name": "Intelligent customer service system",
+            "description": "based on NLP An intelligent customer service system that supports multiple rounds of dialogue, intent recognition and knowledge base Q&A",
             "source_type": "repository",
             "repository_url": "https://github.com/example/smart-customer-service",
             "repository_type": "github",
@@ -110,8 +110,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             "programming_languages": json.dumps(["Python", "JavaScript"]),
         },
         {
-            "name": "区块链钱包",
-            "description": "多链加密货币钱包，支持 ETH、BTC 等主流币种的存储和转账",
+            "name": "Blockchain wallet",
+            "description": "Multi-chain cryptocurrency wallet, support ETHBTC Storage and transfer of mainstream currencies",
             "source_type": "zip",
             "repository_url": None,
             "repository_type": "other",
@@ -132,29 +132,29 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
         projects.append(project)
     
     await db.flush()
-    logger.info(f"✓ 创建了 {len(projects)} 个演示项目")
+    logger.info(f" Created {len(projects)} demo projects")
     
-    # ==================== 创建审计任务和问题 ====================
+    # ==================== Create an auditTaskand questions ====================
     tasks_data = [
-        # 项目1: 电商平台后端
+        # project1: E-commerce platform backend
         {"project_idx": 0, "status": "completed", "days_ago": 25, "files": 156, "lines": 12500, "issues": 23, "score": 72.5},
         {"project_idx": 0, "status": "completed", "days_ago": 15, "files": 162, "lines": 13200, "issues": 18, "score": 78.3},
         {"project_idx": 0, "status": "completed", "days_ago": 5, "files": 168, "lines": 14100, "issues": 12, "score": 85.2},
-        # 项目2: 移动端 App
+        # project2: Mobile terminal App
         {"project_idx": 1, "status": "completed", "days_ago": 20, "files": 89, "lines": 8900, "issues": 15, "score": 68.7},
         {"project_idx": 1, "status": "completed", "days_ago": 8, "files": 95, "lines": 9500, "issues": 8, "score": 82.1},
         {"project_idx": 1, "status": "completed", "days_ago": 1, "files": 98, "lines": 9800, "issues": 6, "score": 84.5},
-        # 项目3: 数据分析平台
+        # project3: Data analysis platform
         {"project_idx": 2, "status": "completed", "days_ago": 12, "files": 45, "lines": 5600, "issues": 9, "score": 76.4},
         {"project_idx": 2, "status": "completed", "days_ago": 2, "files": 52, "lines": 6200, "issues": 5, "score": 88.9},
-        # 项目4: 微服务网关
+        # project4: Microservices gateway
         {"project_idx": 3, "status": "completed", "days_ago": 18, "files": 78, "lines": 9200, "issues": 11, "score": 74.8},
         {"project_idx": 3, "status": "failed", "days_ago": 3, "files": 0, "lines": 0, "issues": 0, "score": 0},
-        # 项目5: 智能客服系统
+        # project5: Intelligent customer service system
         {"project_idx": 4, "status": "completed", "days_ago": 22, "files": 134, "lines": 15800, "issues": 19, "score": 71.2},
         {"project_idx": 4, "status": "completed", "days_ago": 10, "files": 142, "lines": 16500, "issues": 14, "score": 79.6},
         {"project_idx": 4, "status": "completed", "days_ago": 1, "files": 148, "lines": 17200, "issues": 7, "score": 86.8},
-        # 项目6: 区块链钱包
+        # project6: Blockchain wallet
         {"project_idx": 5, "status": "completed", "days_ago": 16, "files": 67, "lines": 8400, "issues": 16, "score": 65.3},
         {"project_idx": 5, "status": "completed", "days_ago": 6, "files": 72, "lines": 9100, "issues": 9, "score": 77.5},
     ]
@@ -181,22 +181,22 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
         tasks.append(task)
     
     await db.flush()
-    logger.info(f"✓ 创建了 {len(tasks)} 个审计任务")
+    logger.info(f" Created {len(tasks)} auditTask")
     
-    # ==================== 创建审计问题 ====================
+    # ==================== Create an audit question ====================
     issue_templates = [
-        {"type": "security", "severity": "critical", "title": "SQL 注入漏洞", "file": "UserService.java", "line": 45},
-        {"type": "security", "severity": "high", "title": "硬编码密钥", "file": "config/secrets.py", "line": 12},
-        {"type": "security", "severity": "high", "title": "XSS 跨站脚本攻击风险", "file": "components/Comment.tsx", "line": 78},
-        {"type": "security", "severity": "medium", "title": "不安全的随机数生成", "file": "utils/token.go", "line": 23},
-        {"type": "bug", "severity": "high", "title": "空指针异常风险", "file": "OrderController.java", "line": 156},
-        {"type": "bug", "severity": "medium", "title": "数组越界访问", "file": "DataProcessor.py", "line": 89},
-        {"type": "bug", "severity": "low", "title": "未处理的 Promise 拒绝", "file": "api/client.ts", "line": 34},
-        {"type": "performance", "severity": "medium", "title": "N+1 查询问题", "file": "ProductRepository.java", "line": 67},
-        {"type": "performance", "severity": "low", "title": "不必要的重复渲染", "file": "pages/Dashboard.tsx", "line": 112},
-        {"type": "style", "severity": "low", "title": "函数过长，建议拆分", "file": "services/payment.go", "line": 45},
-        {"type": "maintainability", "severity": "medium", "title": "重复代码块", "file": "handlers/auth.go", "line": 78},
-        {"type": "maintainability", "severity": "low", "title": "缺少错误处理", "file": "utils/http.py", "line": 56},
+        {"type": "security", "severity": "critical", "title": "SQL injection vulnerability", "file": "UserService.java", "line": 45},
+        {"type": "security", "severity": "high", "title": "hardcoded key", "file": "config/secrets.py", "line": 12},
+        {"type": "security", "severity": "high", "title": "XSS Cross-site scripting risk", "file": "components/Comment.tsx", "line": 78},
+        {"type": "security", "severity": "medium", "title": "Insecure random number generation", "file": "utils/token.go", "line": 23},
+        {"type": "bug", "severity": "high", "title": "Null pointer exception risk", "file": "OrderController.java", "line": 156},
+        {"type": "bug", "severity": "medium", "title": "Array out-of-bounds access", "file": "DataProcessor.py", "line": 89},
+        {"type": "bug", "severity": "low", "title": "unprocessed Promise reject", "file": "api/client.ts", "line": 34},
+        {"type": "performance", "severity": "medium", "title": "N+1 query question", "file": "ProductRepository.java", "line": 67},
+        {"type": "performance", "severity": "low", "title": "Unnecessary re-rendering", "file": "pages/Dashboard.tsx", "line": 112},
+        {"type": "style", "severity": "low", "title": "The function is too long, it is recommended to split it", "file": "services/payment.go", "line": 45},
+        {"type": "maintainability", "severity": "medium", "title": "Repeat code blocks", "file": "handlers/auth.go", "line": 78},
+        {"type": "maintainability", "severity": "low", "title": "Missing error handling", "file": "utils/http.py", "line": 56},
     ]
     
     issue_count = 0
@@ -204,7 +204,7 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
         if task.status != "completed" or task.issues_count == 0:
             continue
         
-        # 为每个完成的任务创建问题
+        # completed for eachTaskcreate question
         num_issues = min(task.issues_count, len(issue_templates))
         for i in range(num_issues):
             template = issue_templates[i % len(issue_templates)]
@@ -216,8 +216,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
                 severity=template["severity"],
                 title=template["title"],
                 message=template["title"],
-                description=f"在文件 {template['file']} 第 {template['line'] + i * 10} 行发现 {template['title']}，这可能导致安全风险或程序异常。",
-                suggestion="建议进行代码审查并修复此问题。详细修复方案请参考相关安全规范。",
+                description=f"in file {template['file']} No. {template['line'] + i * 10} OKfindings {template['title']}, which may lead to security risks or program anomalies.",
+                suggestion="It is recommended to conduct a code review and fix this issue. For detailed repair plans, please refer to relevant safety regulations.",
                 status="open" if i % 3 != 0 else "resolved",
                 resolved_by=user.id if i % 3 == 0 else None,
                 resolved_at=now - timedelta(days=i) if i % 3 == 0 else None,
@@ -227,9 +227,9 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
             issue_count += 1
     
     await db.flush()
-    logger.info(f"✓ 创建了 {issue_count} 个审计问题")
+    logger.info(f" Created {issue_count} audit question")
     
-    # ==================== 创建即时分析记录 ====================
+    # ==================== Create instant analysis records ====================
     analyses_data = [
         {"lang": "Python", "issues": 3, "score": 75.5, "days_ago": 10},
         {"lang": "JavaScript", "issues": 5, "score": 68.2, "days_ago": 8},
@@ -243,8 +243,8 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
         analysis = InstantAnalysis(
             user_id=user.id,
             language=adata["lang"],
-            code_content="# 演示代码\nprint('Hello, World!')",
-            analysis_result=json.dumps({"issues": [], "summary": "演示分析结果"}),
+            code_content="# Demo code\nprint('Hello, World!')",
+            analysis_result=json.dumps({"issues": [], "summary": "Demonstrate analysis results"}),
             issues_count=adata["issues"],
             quality_score=adata["score"],
             analysis_time=2.5,
@@ -253,32 +253,32 @@ async def create_demo_data(db: AsyncSession, user: User) -> None:
         db.add(analysis)
     
     await db.flush()
-    logger.info(f"✓ 创建了 {len(analyses_data)} 条即时分析记录")
+    logger.info(f" Created {len(analyses_data)} real-time analysis records")
     
     await db.commit()
-    logger.info("✓ 演示数据创建完成")
+    logger.info(" Demo data creation completed")
 
 
 async def init_db(db: AsyncSession) -> None:
     """
-    初始化数据库
+    Initializing database
     """
-    logger.info("开始初始化数据库...")
+    logger.info("startInitializing database...")
     
-    # 创建演示用户
+    # Create demo user
     demo_user = await create_demo_user(db)
     
-    # 创建演示数据
+    # Create demo data
     if demo_user:
         await create_demo_data(db, demo_user)
     
     await db.commit()
     
-    # 初始化系统模板和规则
+    # Initialize system templates and rules
     try:
         from app.services.init_templates import init_templates_and_rules
         await init_templates_and_rules(db)
     except Exception as e:
-        logger.warning(f"初始化模板和规则跳过: {e}")
+        logger.warning(f"Initialization templates and rules skipped: {e}")
     
-    logger.info("数据库初始化完成")
+    logger.info("Database initialized")
