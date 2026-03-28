@@ -67,3 +67,7 @@ django>=4.2.0
 
 # ============ Optional: MySQL support for Kunlun-M Web mode ============
 # mysqlclient>=2.2.0
+streamlit>=1.32.0
+requests
+plotly
+pandas
