@@ -1,6 +1,6 @@
 """
-沙箱执行工具
-在 Docker 沙箱中执行代码和命令进行漏洞验证
+Sandbox execution tool
+in Docker Execute code and commands in the sandbox for vulnerability verification
 """
 
 import asyncio
@@ -21,16 +21,16 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SandboxConfig:
-    """沙箱配置"""
-    image: str = None  # 默认从 settings.SANDBOX_IMAGE 读取
+    """Sandbox configuration"""
+    image: str = None  # Default from settings.SANDBOX_IMAGE read
     memory_limit: str = "512m"
     cpu_limit: float = 1.0
     timeout: int = 60
     network_mode: str = "none"  # none, bridge, host
     read_only: bool = True
     user: str = "1000:1000"
-    cap_drop: list = None  # 丢弃的 Linux 能力列表
-    no_new_privileges: bool = True  # 禁止提权
+    cap_drop: list = None  # discarded Linux Ability list
+    no_new_privileges: bool = True  # No elevation of privileges
 
     def __post_init__(self):
         if self.image is None:
@@ -46,8 +46,8 @@ class SandboxConfig:
 
 class SandboxManager:
     """
-    沙箱管理器
-    管理 Docker 容器的创建、执行和清理
+    sandbox manager
+    management Docker Container creation, execution and cleanup
     """
     
     def __init__(self, config: Optional[SandboxConfig] = None):
@@ -57,26 +57,26 @@ class SandboxManager:
         self._init_error = None
     
     async def initialize(self):
-        """初始化 Docker 客户端"""
+        """initialization Docker client"""
         if self._initialized:
-            logger.info("✅ SandboxManager already initialized")
+            logger.info(" SandboxManager already initialized")
             return
 
         try:
             import docker
-            logger.info(f"🔄 Attempting to connect to Docker... (lib: {docker.__file__})")
+            logger.info(f" Attempting to connect to Docker... (lib: {docker.__file__})")
             self._docker_client = docker.from_env()
-            # 测试连接
+            # test connection
             self._docker_client.ping()
             self._initialized = True
             self._init_error = None
-            logger.info("✅ Docker sandbox manager initialized successfully")
+            logger.info(" Docker sandbox manager initialized successfully")
         except ImportError as e:
-            logger.error(f"❌ Docker library not installed: {e}")
+            logger.error(f" Docker library not installed: {e}")
             self._docker_client = None
             self._init_error = f"ImportError: {e}"
         except Exception as e:
-            logger.warning(f"❌ Docker not available: {e}")
+            logger.warning(f" Docker not available: {e}")
             import traceback
             logger.warning(f"Docker connection traceback: {traceback.format_exc()}")
             self._docker_client = None
@@ -84,11 +84,11 @@ class SandboxManager:
     
     @property
     def is_available(self) -> bool:
-        """检查 Docker 是否可用"""
+        """Check Docker Is it available"""
         return self._docker_client is not None
         
     def get_diagnosis(self) -> str:
-        """获取诊断信息"""
+        """Get diagnostic information"""
         if self.is_available:
             return "Docker Service Available"
         return f"Docker Service Unavailable. Error: {self._init_error or 'Not initialized'}"
@@ -101,21 +101,21 @@ class SandboxManager:
         timeout: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        在沙箱中执行命令
+        Execute commands in the sandbox
         
         Args:
-            command: 要执行的命令
-            working_dir: 工作目录
-            env: 环境变量
-            timeout: 超时时间（秒）
+            command: command to execute
+            working_dir: working directory
+            env: environment variables
+            timeout: Timeout (seconds)
             
         Returns:
-            执行结果
+            Execution result
         """
         if not self.is_available:
             return {
                 "success": False,
-                "error": "Docker 不可用",
+                "error": "Docker Not available",
                 "stdout": "",
                 "stderr": "",
                 "exit_code": -1,
@@ -123,7 +123,7 @@ class SandboxManager:
         
         timeout = timeout or self.config.timeout
 
-        # 禁用代理环境变量，防止 Docker 自动注入的代理干扰容器网络
+        # Disable proxy environment variables to prevent Docker Auto-injected proxy interferes with container network
         no_proxy_env = {
             "HTTP_PROXY": "",
             "HTTPS_PROXY": "",
@@ -132,13 +132,13 @@ class SandboxManager:
             "NO_PROXY": "*",
             "no_proxy": "*",
         }
-        # 合并用户传入的环境变量（用户变量优先）
+        # Merge environment variables passed in by users (user variables take precedence)
         container_env = {**no_proxy_env, **(env or {})}
 
         try:
-            # 创建临时目录
+            # Create temporary directory
             with tempfile.TemporaryDirectory() as temp_dir:
-                # 准备容器配置
+                # Prepare container configuration
                 container_config = {
                     "image": self.config.image,
                     "command": ["sh", "-c", command],
@@ -160,26 +160,26 @@ class SandboxManager:
                     "environment": container_env,
                 }
 
-                # 安全配置：可通过环境变量调整
+                # Security configuration: adjustable through environment variables
                 if self.config.cap_drop:
                     container_config["cap_drop"] = self.config.cap_drop
                 if self.config.no_new_privileges:
                     container_config["security_opt"] = ["no-new-privileges:true"]
                 
-                # 创建并启动容器
+                # Create and start the container
                 container = await asyncio.to_thread(
                     self._docker_client.containers.run,
                     **container_config
                 )
                 
                 try:
-                    # 等待执行完成
+                    # Wait for execution to complete
                     result = await asyncio.wait_for(
                         asyncio.to_thread(container.wait),
                         timeout=timeout
                     )
                     
-                    # 获取日志
+                    # Get log
                     stdout = await asyncio.to_thread(
                         container.logs, stdout=True, stderr=False
                     )
@@ -199,14 +199,14 @@ class SandboxManager:
                     await asyncio.to_thread(container.kill)
                     return {
                         "success": False,
-                        "error": f"执行超时 ({timeout}秒)",
+                        "error": f"Execution timeout ({timeout}seconds)",
                         "stdout": "",
                         "stderr": "",
                         "exit_code": -1,
                     }
                     
                 finally:
-                    # 清理容器
+                    # clean container
                     await asyncio.to_thread(container.remove, force=True)
                     
         except Exception as e:
@@ -228,22 +228,22 @@ class SandboxManager:
         network_mode: str = "none",
     ) -> Dict[str, Any]:
         """
-        在沙箱中对指定目录执行工具命令
+        Execute tool commands on the specified directory in the sandbox
         
         Args:
-            command: 要执行的命令
-            host_workdir: 宿主机上的工作目录（将被挂载到 /workspace）
-            timeout: 超时时间
-            env: 环境变量
-            network_mode: 网络模式 (none, bridge, host)
+            command: command to execute
+            host_workdir: The working directory on the host machine (will be mounted to /workspace)
+            timeout: timeout
+            env: environment variables
+            network_mode: network mode (none, bridge, host)
             
         Returns:
-            执行结果
+            Execution result
         """
         if not self.is_available:
             return {
                 "success": False,
-                "error": "Docker 不可用",
+                "error": "Docker Not available",
                 "stdout": "",
                 "stderr": "",
                 "exit_code": -1,
@@ -251,7 +251,7 @@ class SandboxManager:
         
         timeout = timeout or self.config.timeout
 
-        # 禁用代理环境变量，防止 Docker 自动注入的代理干扰容器网络
+        # Disable proxy environment variables to prevent Docker Auto-injected proxy interferes with container network
         no_proxy_env = {
             "HTTP_PROXY": "",
             "HTTPS_PROXY": "",
@@ -260,15 +260,15 @@ class SandboxManager:
             "NO_PROXY": "*",
             "no_proxy": "*",
         }
-        # 合并用户传入的环境变量（用户变量优先）
+        # Merge environment variables passed in by users (user variables take precedence)
         container_env = {**no_proxy_env, **(env or {})}
 
         try:
-            # 清除代理环境变量：在命令前添加 unset（双重保险）
+            # Clear proxy environment variables: add before the command unset(double insurance)
             unset_proxy_prefix = "unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy 2>/dev/null; "
             wrapped_command = unset_proxy_prefix + command
 
-            # 准备容器配置
+            # Prepare container configuration
             container_config = {
                 "image": self.config.image,
                 "command": ["sh", "-c", wrapped_command],
@@ -280,36 +280,36 @@ class SandboxManager:
                 "user": self.config.user,
                 "read_only": self.config.read_only,
                 "volumes": {
-                    host_workdir: {"bind": "/workspace", "mode": "ro"}, # 只读挂载项目代码
+                    host_workdir: {"bind": "/workspace", "mode": "ro"}, # Read-only mount project code
                 },
                 "tmpfs": {
                     "/home/sandbox": "rw,size=100m,mode=1777",
-                    "/tmp": "rw,size=100m,mode=1777"  # 添加 /tmp 目录供工具写入临时文件
+                    "/tmp": "rw,size=100m,mode=1777"  # add /tmp Directory for tools to write temporary files to
                 },
                 "working_dir": "/workspace",
                 "environment": container_env,
             }
 
-            # 安全配置：可通过环境变量调整
+            # Security configuration: adjustable through environment variables
             if self.config.cap_drop:
                 container_config["cap_drop"] = self.config.cap_drop
             if self.config.no_new_privileges:
                 container_config["security_opt"] = ["no-new-privileges:true"]
             
-            # 创建并启动容器
+            # Create and start the container
             container = await asyncio.to_thread(
                 self._docker_client.containers.run,
                 **container_config
             )
             
             try:
-                # 等待执行完成
+                # Wait for execution to complete
                 result = await asyncio.wait_for(
                     asyncio.to_thread(container.wait),
                     timeout=timeout
                 )
                 
-                # 获取日志
+                # Get log
                 stdout = await asyncio.to_thread(
                     container.logs, stdout=True, stderr=False
                 )
@@ -319,7 +319,7 @@ class SandboxManager:
                 
                 return {
                     "success": result["StatusCode"] == 0,
-                    "stdout": stdout.decode('utf-8', errors='ignore')[:50000], # 增大日志限制
+                    "stdout": stdout.decode('utf-8', errors='ignore')[:50000], # Increase log limit
                     "stderr": stderr.decode('utf-8', errors='ignore')[:5000],
                     "exit_code": result["StatusCode"],
                     "error": None,
@@ -329,14 +329,14 @@ class SandboxManager:
                 await asyncio.to_thread(container.kill)
                 return {
                     "success": False,
-                    "error": f"执行超时 ({timeout}秒)",
+                    "error": f"Execution timeout ({timeout}seconds)",
                     "stdout": "",
                     "stderr": "",
                     "exit_code": -1,
                 }
                 
             finally:
-                # 清理容器
+                # clean container
                 await asyncio.to_thread(container.remove, force=True)
                 
         except Exception as e:
@@ -354,16 +354,16 @@ class SandboxManager:
         timeout: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        在沙箱中执行 Python 代码
+        Execute in sandbox Python code
         
         Args:
-            code: Python 代码
-            timeout: 超时时间
+            code: Python code
+            timeout: timeout
             
         Returns:
-            执行结果
+            Execution result
         """
-        # 转义代码中的单引号
+        # Escape single quotes in code
         escaped_code = code.replace("'", "'\\''")
         command = f"python3 -c '{escaped_code}'"
         return await self.execute_command(command, timeout=timeout)
@@ -377,19 +377,19 @@ class SandboxManager:
         timeout: int = 30,
     ) -> Dict[str, Any]:
         """
-        在沙箱中执行 HTTP 请求
+        Execute in sandbox HTTP Request
         
         Args:
-            method: HTTP 方法
+            method: HTTP method
             url: URL
-            headers: 请求头
-            data: 请求体
-            timeout: 超时
+            headers: Request header
+            data: Request body
+            timeout: timeout
             
         Returns:
-            HTTP 响应
+            HTTP response
         """
-        # 构建 curl 命令
+        # build curl command
         curl_parts = ["curl", "-s", "-S", "-w", "'\\n%{http_code}'", "-X", method]
         
         if headers:
@@ -403,9 +403,9 @@ class SandboxManager:
         
         command = " ".join(curl_parts)
         
-        # 使用带网络的镜像
+        # Use mirroring with network
         original_network = self.config.network_mode
-        self.config.network_mode = "bridge"  # 允许网络访问
+        self.config.network_mode = "bridge"  # Allow network access
         
         try:
             result = await self.execute_command(command, timeout=timeout)
@@ -440,16 +440,16 @@ class SandboxManager:
         expected_pattern: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        验证漏洞
+        Authentication vulnerability
         
         Args:
-            vulnerability_type: 漏洞类型
-            target_url: 目标 URL
-            payload: 攻击载荷
-            expected_pattern: 期望在响应中匹配的模式
+            vulnerability_type: Vulnerability type
+            target_url: target URL
+            payload: Attack payload
+            expected_pattern: The pattern expected to be matched in the response
             
         Returns:
-            验证结果
+            Verification results
         """
         verification_result = {
             "vulnerability_type": vulnerability_type,
@@ -461,7 +461,7 @@ class SandboxManager:
         }
         
         try:
-            # 发送请求
+            # Send request
             response = await self.execute_http_request(
                 method="GET" if "?" in target_url else "POST",
                 url=target_url,
@@ -475,14 +475,14 @@ class SandboxManager:
             body = response.get("body", "")
             status_code = response.get("status_code", 0)
             
-            # 检查响应
+            # Check response
             if expected_pattern:
                 import re
                 if re.search(expected_pattern, body, re.IGNORECASE):
                     verification_result["is_vulnerable"] = True
-                    verification_result["evidence"] = f"响应中包含预期模式: {expected_pattern}"
+                    verification_result["evidence"] = f"Response contains expected pattern: {expected_pattern}"
             else:
-                # 根据漏洞类型进行通用检查
+                # Generic checks based on vulnerability type
                 if vulnerability_type == "sql_injection":
                     error_patterns = [
                         r"SQL syntax",
@@ -495,19 +495,19 @@ class SandboxManager:
                     for pattern in error_patterns:
                         if re.search(pattern, body, re.IGNORECASE):
                             verification_result["is_vulnerable"] = True
-                            verification_result["evidence"] = f"SQL错误信息: {pattern}"
+                            verification_result["evidence"] = f"SQLerror message: {pattern}"
                             break
                 
                 elif vulnerability_type == "xss":
                     if payload in body:
                         verification_result["is_vulnerable"] = True
-                        verification_result["evidence"] = "XSS payload 被反射到响应中"
+                        verification_result["evidence"] = "XSS payload is reflected into the response"
                 
                 elif vulnerability_type == "command_injection":
-                    # 检查命令执行结果
+                    # Check command execution results
                     if "uid=" in body or "root:" in body:
                         verification_result["is_vulnerable"] = True
-                        verification_result["evidence"] = "命令执行成功"
+                        verification_result["evidence"] = "Command execution successful"
             
             verification_result["response_status"] = status_code
             verification_result["response_length"] = len(body)
@@ -519,33 +519,33 @@ class SandboxManager:
 
 
 class SandboxCommandInput(BaseModel):
-    """沙箱命令输入"""
-    command: str = Field(description="要执行的命令")
-    timeout: int = Field(default=30, description="超时时间（秒）")
+    """Sandbox command input"""
+    command: str = Field(description="command to execute")
+    timeout: int = Field(default=30, description="Timeout (seconds)")
 
 
 class SandboxTool(AgentTool):
     """
-    沙箱执行工具
-    在安全隔离的环境中执行代码和命令
+    Sandbox execution tool
+    Execute code and commands in a secure and isolated environment
     """
 
-    # 允许的命令前缀 - 放宽限制以支持更灵活的测试
+    # Allowed command prefixes - Relax restrictions to support more flexible testing
     ALLOWED_COMMANDS = [
-        # 编程语言解释器
+        # programming language interpreter
         "python", "python3", "node", "php", "ruby", "perl",
         "go", "java", "javac", "bash", "sh",
-        # 网络工具
+        # Network tools
         "curl", "wget", "nc", "netcat",
-        # 文件操作
+        # File operations
         "cat", "head", "tail", "grep", "find", "ls", "wc",
         "sed", "awk", "cut", "sort", "uniq", "tr", "xargs",
-        # 系统信息（用于验证命令执行）
+        # System information (used to verify command execution)
         "echo", "printf", "test", "id", "whoami", "uname",
         "env", "printenv", "pwd", "hostname",
-        # 编码/解码工具
+        # encoding/Decoding tool
         "base64", "xxd", "od", "hexdump",
-        # 其他实用工具
+        # Other useful tools
         "timeout", "time", "sleep", "true", "false",
         "md5sum", "sha256sum", "strings",
     ]
@@ -560,21 +560,21 @@ class SandboxTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """在安全沙箱中执行命令或代码。
-用于验证漏洞、测试 PoC 或执行安全检查。
+        return """Execute commands or code in a secure sandbox.
+Used to verify vulnerabilities and test PoC or perform security checks.
 
-⚠️ 安全限制:
-- 命令在 Docker 容器中执行
-- 网络默认隔离
-- 资源有限制
-- 只允许特定命令
+ security restrictions:
+- The command is in Docker Execute in container
+- Network isolation by default
+- Resources are limited
+- Only allow specific commands
 
-允许的命令: python, python3, node, curl, cat, grep, find, ls, echo, id
+allowed commands: python, python3, node, curl, cat, grep, find, ls, echo, id
 
-使用场景:
-- 验证命令注入漏洞
-- 执行 PoC 代码
-- 测试 payload 效果"""
+Usage scenarios:
+- Verify command injection vulnerability
+- execute PoC code
+- test payload Effect"""
     
     @property
     def args_schema(self):
@@ -586,47 +586,47 @@ class SandboxTool(AgentTool):
         timeout: int = 30,
         **kwargs
     ) -> ToolResult:
-        """执行沙箱命令"""
-        # 初始化沙箱
+        """Execute sandbox commands"""
+        # Initialize sandbox
         await self.sandbox_manager.initialize()
         
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用（Docker 未安装或未运行）",
+                error="Sandbox environment is not available (Docker Not installed or not running)",
             )
         
-        # 安全检查：验证命令是否允许
+        # Security check: Verify command is allowed
         cmd_parts = command.strip().split()
         if not cmd_parts:
-            return ToolResult(success=False, error="命令不能为空")
+            return ToolResult(success=False, error="Command cannot be empty")
         
         base_cmd = cmd_parts[0]
         if not any(base_cmd.startswith(allowed) for allowed in self.ALLOWED_COMMANDS):
             return ToolResult(
                 success=False,
-                error=f"命令 '{base_cmd}' 不在允许列表中。允许的命令: {', '.join(self.ALLOWED_COMMANDS)}",
+                error=f"command '{base_cmd}' Not in the allowed list. allowed commands: {', '.join(self.ALLOWED_COMMANDS)}",
             )
         
-        # 执行命令
+        # execute command
         result = await self.sandbox_manager.execute_command(
             command=command,
             timeout=timeout,
         )
         
-        # 格式化输出
-        output_parts = ["🐳 沙箱执行结果\n"]
-        output_parts.append(f"命令: {command}")
-        output_parts.append(f"退出码: {result['exit_code']}")
+        # Formatted output
+        output_parts = [" Sandbox execution results\n"]
+        output_parts.append(f"command: {command}")
+        output_parts.append(f"exit code: {result['exit_code']}")
         
         if result["stdout"]:
-            output_parts.append(f"\n标准输出:\n```\n{result['stdout']}\n```")
+            output_parts.append(f"\nstandard output:\n```\n{result['stdout']}\n```")
         
         if result["stderr"]:
-            output_parts.append(f"\n标准错误:\n```\n{result['stderr']}\n```")
+            output_parts.append(f"\nstandard error:\n```\n{result['stderr']}\n```")
         
         if result.get("error"):
-            output_parts.append(f"\n错误: {result['error']}")
+            output_parts.append(f"\nError: {result['error']}")
         
         return ToolResult(
             success=result["success"],
@@ -640,18 +640,18 @@ class SandboxTool(AgentTool):
 
 
 class HttpRequestInput(BaseModel):
-    """HTTP 请求输入"""
-    method: str = Field(default="GET", description="HTTP 方法 (GET, POST, PUT, DELETE)")
-    url: str = Field(description="请求 URL")
-    headers: Optional[Dict[str, str]] = Field(default=None, description="请求头")
-    data: Optional[str] = Field(default=None, description="请求体")
-    timeout: int = Field(default=30, description="超时时间（秒）")
+    """HTTP Request input"""
+    method: str = Field(default="GET", description="HTTP method (GET, POST, PUT, DELETE)")
+    url: str = Field(description="Request URL")
+    headers: Optional[Dict[str, str]] = Field(default=None, description="Request header")
+    data: Optional[str] = Field(default=None, description="Request body")
+    timeout: int = Field(default=30, description="Timeout (seconds)")
 
 
 class SandboxHttpTool(AgentTool):
     """
-    沙箱 HTTP 请求工具
-    在沙箱中发送 HTTP 请求
+    sandbox HTTP Request tool
+    Send in sandbox HTTP Request
     """
     
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None):
@@ -664,21 +664,21 @@ class SandboxHttpTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """在沙箱中发送 HTTP 请求。
-用于测试 Web 漏洞如 SQL 注入、XSS、SSRF 等。
+        return """Send in sandbox HTTP request.
+for testing Web Vulnerabilities such as SQL injection,XSS,SSRF Wait.
 
-输入:
-- method: HTTP 方法
-- url: 请求 URL
-- headers: 可选，请求头
-- data: 可选，请求体
-- timeout: 超时时间
+input:
+- method: HTTP method
+- url: Request URL
+- headers: Optional, request header
+- data: Optional, request body
+- timeout: timeout
 
-使用场景:
-- 验证 SQL 注入漏洞
-- 测试 XSS payload
-- 验证 SSRF 漏洞
-- 测试认证绕过"""
+Usage scenarios:
+- Verify SQL injection vulnerability
+- test XSS payload
+- Verify SSRF loopholes
+- Test authentication bypass"""
     
     @property
     def args_schema(self):
@@ -693,7 +693,7 @@ class SandboxHttpTool(AgentTool):
         timeout: int = 30,
         **kwargs
     ) -> ToolResult:
-        """执行 HTTP 请求"""
+        """execute HTTP Request"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -702,7 +702,7 @@ class SandboxHttpTool(AgentTool):
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker Unavailable)",
+                error="Sandbox environment is not available (Docker Unavailable)",
             )
         
         result = await self.sandbox_manager.execute_http_request(
@@ -713,25 +713,25 @@ class SandboxHttpTool(AgentTool):
             timeout=timeout,
         )
         
-        output_parts = ["🌐 HTTP 请求结果\n"]
-        output_parts.append(f"请求: {method} {url}")
+        output_parts = [" HTTP Request result\n"]
+        output_parts.append(f"Request: {method} {url}")
         
         if headers:
-            output_parts.append(f"请求头: {json.dumps(headers, ensure_ascii=False)}")
+            output_parts.append(f"Request header: {json.dumps(headers, ensure_ascii=False)}")
         
         if data:
-            output_parts.append(f"请求体: {data[:500]}")
+            output_parts.append(f"Request body: {data[:500]}")
         
-        output_parts.append(f"\n状态码: {result.get('status_code', 'N/A')}")
+        output_parts.append(f"\nstatus code: {result.get('status_code', 'N/A')}")
         
         if result.get("body"):
             body = result["body"]
             if len(body) > 2000:
-                body = body[:2000] + f"\n... (截断，共 {len(result['body'])} 字符)"
-            output_parts.append(f"\n响应内容:\n```\n{body}\n```")
+                body = body[:2000] + f"\n... (Truncated, total {len(result['body'])} character)"
+            output_parts.append(f"\nResponse content:\n```\n{body}\n```")
         
         if result.get("error"):
-            output_parts.append(f"\n错误: {result['error']}")
+            output_parts.append(f"\nError: {result['error']}")
         
         return ToolResult(
             success=result["success"],
@@ -747,17 +747,17 @@ class SandboxHttpTool(AgentTool):
 
 
 class VulnerabilityVerifyInput(BaseModel):
-    """漏洞验证输入"""
-    vulnerability_type: str = Field(description="漏洞类型 (sql_injection, xss, command_injection, etc.)")
-    target_url: str = Field(description="目标 URL")
-    payload: str = Field(description="攻击载荷")
-    expected_pattern: Optional[str] = Field(default=None, description="期望在响应中匹配的正则模式")
+    """Vulnerability validation input"""
+    vulnerability_type: str = Field(description="Vulnerability type (sql_injection, xss, command_injection, etc.)")
+    target_url: str = Field(description="target URL")
+    payload: str = Field(description="Attack payload")
+    expected_pattern: Optional[str] = Field(default=None, description="The regular pattern expected to be matched in the response")
 
 
 class VulnerabilityVerifyTool(AgentTool):
     """
-    漏洞验证工具
-    在沙箱中验证漏洞是否真实存在
+    Vulnerability verification tool
+    Verify in the sandbox whether the vulnerability is real
     """
     
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None):
@@ -770,21 +770,21 @@ class VulnerabilityVerifyTool(AgentTool):
     
     @property
     def description(self) -> str:
-        return """验证漏洞是否真实存在。
-发送包含攻击载荷的请求，分析响应判断漏洞是否可利用。
+        return """Verify whether the vulnerability actually exists.
+Send a request containing an attack payload and analyze the response to determine whether the vulnerability is exploitable.
 
-输入:
-- vulnerability_type: 漏洞类型
-- target_url: 目标 URL
-- payload: 攻击载荷
-- expected_pattern: 可选，期望在响应中匹配的模式
+input:
+- vulnerability_type: Vulnerability type
+- target_url: target URL
+- payload: Attack payload
+- expected_pattern: Optional, the pattern expected to be matched in the response
 
-支持的漏洞类型:
-- sql_injection: SQL 注入
-- xss: 跨站脚本
-- command_injection: 命令注入
-- path_traversal: 路径遍历
-- ssrf: 服务端请求伪造"""
+Supported vulnerability types:
+- sql_injection: SQL Inject
+- xss: cross-site scripting
+- command_injection: command injection
+- path_traversal: path traversal
+- ssrf: Server request forgery"""
     
     @property
     def args_schema(self):
@@ -798,7 +798,7 @@ class VulnerabilityVerifyTool(AgentTool):
         expected_pattern: Optional[str] = None,
         **kwargs
     ) -> ToolResult:
-        """执行漏洞验证"""
+        """Perform vulnerability verification"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -807,7 +807,7 @@ class VulnerabilityVerifyTool(AgentTool):
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker Unavailable)",
+                error="Sandbox environment is not available (Docker Unavailable)",
             )
         
         result = await self.sandbox_manager.verify_vulnerability(
@@ -817,21 +817,21 @@ class VulnerabilityVerifyTool(AgentTool):
             expected_pattern=expected_pattern,
         )
         
-        output_parts = ["🔍 漏洞验证结果\n"]
-        output_parts.append(f"漏洞类型: {vulnerability_type}")
-        output_parts.append(f"目标: {target_url}")
+        output_parts = [" Vulnerability verification results\n"]
+        output_parts.append(f"Vulnerability type: {vulnerability_type}")
+        output_parts.append(f"target: {target_url}")
         output_parts.append(f"Payload: {payload[:200]}")
         
         if result["is_vulnerable"]:
-            output_parts.append(f"\n🔴 结果: 漏洞已确认!")
-            output_parts.append(f"证据: {result.get('evidence', 'N/A')}")
+            output_parts.append(f"\n result: Vulnerability confirmed!")
+            output_parts.append(f"evidence: {result.get('evidence', 'N/A')}")
         else:
-            output_parts.append(f"\n🟢 结果: 未能确认漏洞")
+            output_parts.append(f"\n result: Unable to confirm vulnerability")
             if result.get("error"):
-                output_parts.append(f"错误: {result['error']}")
+                output_parts.append(f"Error: {result['error']}")
         
         if result.get("response_status"):
-            output_parts.append(f"\nHTTP 状态码: {result['response_status']}")
+            output_parts.append(f"\nHTTP status code: {result['response_status']}")
         
         return ToolResult(
             success=True,
@@ -844,21 +844,21 @@ class VulnerabilityVerifyTool(AgentTool):
         )
 
 
-# ============ PHP 测试工具 ============
+# ============ PHP testing tools ============
 
 class PhpTestInput(BaseModel):
-    """PHP 测试输入"""
-    php_code: Optional[str] = Field(default=None, description="要执行的 PHP 代码（可选，与 file_path 二选一）")
-    file_path: Optional[str] = Field(default=None, description="要测试的 PHP 文件路径（可选，与 php_code 二选一）")
-    get_params: Optional[Dict[str, str]] = Field(default=None, description="模拟的 GET 参数，如 {'cmd': 'whoami'}")
-    post_params: Optional[Dict[str, str]] = Field(default=None, description="模拟的 POST 参数")
-    timeout: int = Field(default=30, description="超时时间（秒）")
+    """PHP test input"""
+    php_code: Optional[str] = Field(default=None, description="to be executed PHP code (optional, with file_path Choose one of the two)")
+    file_path: Optional[str] = Field(default=None, description="To be tested PHP File path (optional, with php_code Choose one of the two)")
+    get_params: Optional[Dict[str, str]] = Field(default=None, description="simulated GET Parameters such as {'cmd': 'whoami'}")
+    post_params: Optional[Dict[str, str]] = Field(default=None, description="simulated POST parameters")
+    timeout: int = Field(default=30, description="Timeout (seconds)")
 
 
 class PhpTestTool(AgentTool):
     """
-    PHP 代码测试工具
-    在沙箱中执行 PHP 代码，支持模拟 GET/POST 参数
+    PHP Code testing tools
+    Execute in sandbox PHP Code, supports simulation GET/POST parameters
     """
 
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None, project_root: str = "."):
@@ -872,25 +872,25 @@ class PhpTestTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """在沙箱中测试 PHP 代码，支持模拟 GET/POST 参数。
-专门用于验证 PHP 漏洞（如命令注入、SQL 注入等）。
+        return """Test in sandbox PHP Code, supports simulation GET/POST parameters.
+Dedicated to verification PHP Vulnerabilities (such as command injection,SQL injection, etc.).
 
-输入 (二选一):
-- php_code: 直接提供要执行的 PHP 代码
-- file_path: 项目中的 PHP 文件路径
+input (Choose one):
+- php_code: Directly provide the PHP code
+- file_path: in the project PHP file path
 
-模拟参数:
-- get_params: 模拟 $_GET 参数，如 {"cmd": "whoami", "id": "1"}
-- post_params: 模拟 $_POST 参数
+Simulation parameters:
+- get_params: Simulation $_GET Parameters such as {"cmd": "whoami", "id": "1"}
+- post_params: Simulation $_POST parameters
 
-示例:
-1. 测试命令注入:
+Example:
+1. Test command injection:
    {"file_path": "vuln.php", "get_params": {"cmd": "whoami"}}
 
-2. 直接测试代码:
+2. Test code directly:
    {"php_code": "<?php echo shell_exec($_GET['cmd']); ?>", "get_params": {"cmd": "id"}}
 
-⚠️ 在沙箱中执行，不影响真实环境。"""
+ Executed in a sandbox without affecting the real environment."""
 
     @property
     def args_schema(self):
@@ -905,7 +905,7 @@ class PhpTestTool(AgentTool):
         timeout: int = 30,
         **kwargs
     ) -> ToolResult:
-        """执行 PHP 测试"""
+        """execute PHP test"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -914,18 +914,18 @@ class PhpTestTool(AgentTool):
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker Unavailable)",
+                error="Sandbox environment is not available (Docker Unavailable)",
             )
 
-        # 构建 PHP 代码
+        # build PHP code
         if file_path:
-            # 从文件读取
+            # read from file
             import os
             full_path = os.path.join(self.project_root, file_path)
             if not os.path.exists(full_path):
                 return ToolResult(
                     success=False,
-                    error=f"文件不存在: {file_path}",
+                    error=f"File does not exist: {file_path}",
                 )
             with open(full_path, 'r', encoding='utf-8', errors='ignore') as f:
                 php_code = f.read()
@@ -933,26 +933,26 @@ class PhpTestTool(AgentTool):
         if not php_code:
             return ToolResult(
                 success=False,
-                error="必须提供 php_code 或 file_path",
+                error="required php_code or file_path",
             )
 
-        # 构建模拟 $_GET 和 $_POST 的包装代码
+        # Build a simulation $_GET and $_POST packaging code
         wrapper_parts = ["<?php"]
 
-        # 模拟 $_GET
+        # Simulation $_GET
         if get_params:
             for key, value in get_params.items():
-                # 安全转义
+                # safe escape
                 escaped_value = value.replace("'", "\\'")
                 wrapper_parts.append(f"$_GET['{key}'] = '{escaped_value}';")
 
-        # 模拟 $_POST
+        # Simulation $_POST
         if post_params:
             for key, value in post_params.items():
                 escaped_value = value.replace("'", "\\'")
                 wrapper_parts.append(f"$_POST['{key}'] = '{escaped_value}';")
 
-        # 移除 php_code 开头的 <?php 标签
+        # Remove php_code beginning <?php label
         clean_code = php_code.strip()
         if clean_code.startswith("<?php"):
             clean_code = clean_code[5:].strip()
@@ -966,8 +966,8 @@ class PhpTestTool(AgentTool):
 
         full_php_code = "\n".join(wrapper_parts)
 
-        # 在沙箱中执行
-        # 使用 php -r 直接执行代码
+        # Execute in sandbox
+        # Use php -r Execute code directly
         import shlex
         escaped_code = full_php_code.replace("'", "'\"'\"'")
         command = f"php -r '{escaped_code}'"
@@ -977,53 +977,53 @@ class PhpTestTool(AgentTool):
             timeout=timeout,
         )
 
-        # 格式化输出
-        output_parts = ["🐘 PHP 测试结果\n"]
+        # Formatted output
+        output_parts = [" PHP Test results\n"]
 
         if get_params:
-            output_parts.append(f"模拟 GET 参数: {get_params}")
+            output_parts.append(f"Simulation GET parameters: {get_params}")
         if post_params:
-            output_parts.append(f"模拟 POST 参数: {post_params}")
+            output_parts.append(f"Simulation POST parameters: {post_params}")
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result["stdout"]:
             stdout = result["stdout"][:3000]
-            output_parts.append(f"\n输出:\n```\n{stdout}\n```")
+            output_parts.append(f"\noutput:\n```\n{stdout}\n```")
 
         if result["stderr"]:
             stderr = result["stderr"][:1000]
-            output_parts.append(f"\n错误:\n```\n{stderr}\n```")
+            output_parts.append(f"\nError:\n```\n{stderr}\n```")
 
-        # 判断是否执行成功
+        # Determine whether the execution is successful
         is_vulnerable = False
         evidence = None
 
         if result["exit_code"] == 0 and result["stdout"]:
-            # 检查是否有命令执行输出
+            # Check if there is command execution output
             stdout_lower = result["stdout"].lower()
             if get_params and "cmd" in get_params:
                 cmd_value = get_params["cmd"].lower()
-                # 检查常见命令输出
+                # Check common command output
                 if cmd_value in ["whoami", "id"]:
                     if "root" in stdout_lower or "uid=" in stdout_lower or "www-data" in stdout_lower:
                         is_vulnerable = True
-                        evidence = f"命令 '{get_params['cmd']}' 执行成功，输出: {result['stdout'][:200]}"
+                        evidence = f"command '{get_params['cmd']}' The execution is successful and the output: {result['stdout'][:200]}"
                 elif cmd_value.startswith("echo "):
                     expected = cmd_value[5:].lower()
                     if expected in stdout_lower:
                         is_vulnerable = True
-                        evidence = f"Echo 命令执行成功"
+                        evidence = f"Echo Command execution successful"
                 else:
-                    # 通用检查：有输出就可能成功
+                    # General check: if there is output, it is likely to succeed
                     if len(result["stdout"].strip()) > 0:
                         is_vulnerable = True
-                        evidence = f"命令可能执行成功，输出: {result['stdout'][:200]}"
+                        evidence = f"The command may be executed successfully and the output: {result['stdout'][:200]}"
 
         if is_vulnerable:
-            output_parts.append(f"\n🔴 **漏洞确认**: {evidence}")
+            output_parts.append(f"\n **Vulnerability confirmation**: {evidence}")
         else:
-            output_parts.append(f"\n🟡 未能确认漏洞执行（可能需要检查输出）")
+            output_parts.append(f"\n Failed to confirm exploit execution (may need to check output)")
 
         return ToolResult(
             success=True,
@@ -1037,20 +1037,20 @@ class PhpTestTool(AgentTool):
         )
 
 
-# ============ 命令注入专用测试工具 ============
+# ============ Command injection dedicated testing tool ============
 
 class CommandInjectionTestInput(BaseModel):
-    """命令注入测试输入"""
-    target_file: str = Field(description="目标文件路径（如 'vuln.php'）")
-    param_name: str = Field(default="cmd", description="注入参数名（默认 'cmd'）")
-    test_command: str = Field(default="id", description="测试命令（默认 'id'）")
-    language: str = Field(default="php", description="目标语言 (php, python, node)")
+    """Command injection test input"""
+    target_file: str = Field(description="Target file path (e.g. 'vuln.php')")
+    param_name: str = Field(default="cmd", description="Inject parameter name (default 'cmd')")
+    test_command: str = Field(default="id", description="test command (default 'id')")
+    language: str = Field(default="php", description="target language (php, python, node)")
 
 
 class CommandInjectionTestTool(AgentTool):
     """
-    命令注入专用测试工具
-    智能检测和验证命令注入漏洞
+    Command injection dedicated testing tool
+    Intelligent detection and verification of command injection vulnerabilities
     """
 
     def __init__(self, sandbox_manager: Optional[SandboxManager] = None, project_root: str = "."):
@@ -1064,22 +1064,22 @@ class CommandInjectionTestTool(AgentTool):
 
     @property
     def description(self) -> str:
-        return """专门用于测试命令注入漏洞的工具。
+        return """A tool specifically designed for testing command injection vulnerabilities.
 
-输入:
-- target_file: 目标文件路径
-- param_name: 注入参数名（默认 'cmd'）
-- test_command: 测试命令（默认 'id'，也可用 'whoami', 'echo test'）
-- language: 目标语言（php, python, node）
+input:
+- target_file: target file path
+- param_name: Inject parameter name (default 'cmd')
+- test_command: test command (default 'id', also available 'whoami', 'echo test')
+- language: target language (php, python, node)
 
-示例:
+Example:
 {"target_file": "ttt/t.php", "param_name": "cmd", "test_command": "whoami"}
 
-自动执行:
-1. 读取目标文件代码
-2. 构建包含测试命令的执行环境
-3. 在沙箱中执行并分析结果
-4. 判断命令注入是否成功"""
+Automatic execution:
+1. Read target file code
+2. Build an execution environment containing test commands
+3. Execute in sandbox and analyze results
+4. Determine whether command injection is successful"""
 
     @property
     def args_schema(self):
@@ -1093,7 +1093,7 @@ class CommandInjectionTestTool(AgentTool):
         language: str = "php",
         **kwargs
     ) -> ToolResult:
-        """执行命令注入测试"""
+        """Execute command injection testing"""
         try:
             await self.sandbox_manager.initialize()
         except Exception as e:
@@ -1102,7 +1102,7 @@ class CommandInjectionTestTool(AgentTool):
         if not self.sandbox_manager.is_available:
             return ToolResult(
                 success=False,
-                error="沙箱环境不可用 (Docker Unavailable)",
+                error="Sandbox environment is not available (Docker Unavailable)",
             )
 
         import os
@@ -1111,20 +1111,20 @@ class CommandInjectionTestTool(AgentTool):
         if not os.path.exists(full_path):
             return ToolResult(
                 success=False,
-                error=f"文件不存在: {target_file}",
+                error=f"File does not exist: {target_file}",
             )
 
-        # 读取文件内容
+        # Read file contents
         with open(full_path, 'r', encoding='utf-8', errors='ignore') as f:
             code_content = f.read()
 
-        output_parts = ["🎯 命令注入测试\n"]
-        output_parts.append(f"目标文件: {target_file}")
-        output_parts.append(f"注入参数: {param_name}")
-        output_parts.append(f"测试命令: {test_command}")
-        output_parts.append(f"语言: {language}")
+        output_parts = [" Command injection testing\n"]
+        output_parts.append(f"object file: {target_file}")
+        output_parts.append(f"Inject parameters: {param_name}")
+        output_parts.append(f"test command: {test_command}")
+        output_parts.append(f"language: {language}")
 
-        # 根据语言构建测试
+        # Build tests based on language
         if language.lower() == "php":
             result = await self._test_php_injection(code_content, param_name, test_command)
         elif language.lower() == "python":
@@ -1132,50 +1132,50 @@ class CommandInjectionTestTool(AgentTool):
         else:
             return ToolResult(
                 success=False,
-                error=f"暂不支持语言: {language}",
+                error=f"Language not supported yet: {language}",
             )
 
-        output_parts.append(f"\n退出码: {result['exit_code']}")
+        output_parts.append(f"\nexit code: {result['exit_code']}")
 
         if result.get("stdout"):
-            output_parts.append(f"\n命令输出:\n```\n{result['stdout'][:2000]}\n```")
+            output_parts.append(f"\ncommand output:\n```\n{result['stdout'][:2000]}\n```")
 
         if result.get("stderr"):
-            output_parts.append(f"\n错误输出:\n```\n{result['stderr'][:500]}\n```")
+            output_parts.append(f"\nerror output:\n```\n{result['stderr'][:500]}\n```")
 
-        # 分析结果
+        # Analyze results
         is_vulnerable = False
         evidence = None
         poc = None
 
         if result["exit_code"] == 0 and result.get("stdout"):
             stdout = result["stdout"].strip()
-            # 检查命令执行特征
+            # Check command execution characteristics
             if test_command in ["id", "whoami"]:
                 if "uid=" in stdout or "root" in stdout or "www-data" in stdout or stdout.strip():
                     is_vulnerable = True
-                    evidence = f"命令 '{test_command}' 成功执行，输出: {stdout[:200]}"
+                    evidence = f"command '{test_command}' Successful execution, output: {stdout[:200]}"
                     poc = f"curl 'http://target/{target_file}?{param_name}={test_command}'"
             elif test_command.startswith("echo "):
                 expected = test_command[5:]
                 if expected in stdout:
                     is_vulnerable = True
-                    evidence = f"Echo 测试成功"
+                    evidence = f"Echo Test successful"
                     poc = f"curl 'http://target/{target_file}?{param_name}=echo+test'"
             else:
                 if len(stdout) > 0:
                     is_vulnerable = True
-                    evidence = f"命令可能执行成功，输出: {stdout[:200]}"
+                    evidence = f"The command may be executed successfully and the output: {stdout[:200]}"
                     poc = f"curl 'http://target/{target_file}?{param_name}={test_command}'"
 
         if is_vulnerable:
-            output_parts.append(f"\n\n🔴 **漏洞已确认!**")
-            output_parts.append(f"证据: {evidence}")
+            output_parts.append(f"\n\n **Vulnerability confirmed!**")
+            output_parts.append(f"evidence: {evidence}")
             output_parts.append(f"\nPoC: `{poc}`")
         else:
-            output_parts.append(f"\n\n🟡 未能确认漏洞")
+            output_parts.append(f"\n\n Unable to confirm vulnerability")
             if result.get("stderr"):
-                output_parts.append(f"可能原因: 执行错误或参数未正确传递")
+                output_parts.append(f"Possible reasons: Execution error or parameters not passed correctly")
 
         return ToolResult(
             success=True,
@@ -1189,14 +1189,14 @@ class CommandInjectionTestTool(AgentTool):
         )
 
     async def _test_php_injection(self, code: str, param_name: str, test_command: str) -> Dict[str, Any]:
-        """测试 PHP 命令注入"""
-        # 构建模拟环境
+        """test PHP command injection"""
+        # Build a simulation environment
         wrapper = f"""<?php
 $_GET['{param_name}'] = '{test_command}';
 $_POST['{param_name}'] = '{test_command}';
 $_REQUEST['{param_name}'] = '{test_command}';
 """
-        # 移除原代码的 PHP 标签
+        # Remove the original code PHP label
         clean_code = code.strip()
         if clean_code.startswith("<?php"):
             clean_code = clean_code[5:]
@@ -1207,15 +1207,15 @@ $_REQUEST['{param_name}'] = '{test_command}';
 
         full_code = wrapper + clean_code + "\n?>"
 
-        # 转义并执行
+        # escape and execute
         escaped_code = full_code.replace("'", "'\"'\"'")
         command = f"php -r '{escaped_code}'"
 
         return await self.sandbox_manager.execute_command(command, timeout=30)
 
     async def _test_python_injection(self, code: str, param_name: str, test_command: str) -> Dict[str, Any]:
-        """测试 Python 命令注入"""
-        # 模拟 request.args.get
+        """test Python command injection"""
+        # Simulation request.args.get
         wrapper = f"""
 import sys
 class MockArgs:
