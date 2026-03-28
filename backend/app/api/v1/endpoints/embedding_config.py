@@ -258,8 +258,8 @@ async def save_embedding_config_to_db(db: AsyncSession, user_id: str, config: Em
 
 @router.get("/providers", response_model=List[EmbeddingProvider])
 async def list_embedding_providers(
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取可用的嵌入模型提供商列表
     """
@@ -269,8 +269,8 @@ async def list_embedding_providers(
 @router.get("/config", response_model=EmbeddingConfigResponse)
 async def get_current_config(
     db: AsyncSession = Depends(deps.get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取当前嵌入模型配置（从数据库读取）
     """
@@ -293,8 +293,8 @@ async def get_current_config(
 async def update_config(
     config: EmbeddingConfig,
     db: AsyncSession = Depends(deps.get_db),
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     更新嵌入模型配置（持久化到数据库）
     """
@@ -320,8 +320,8 @@ async def update_config(
 @router.post("/test", response_model=TestEmbeddingResponse)
 async def test_embedding(
     request: TestEmbeddingRequest,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     测试嵌入模型配置
     """
@@ -370,8 +370,8 @@ async def test_embedding(
 @router.get("/models/{provider}")
 async def get_provider_models(
     provider: str,
-    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    current_user = deps.get_current_user()
     """
     获取指定提供商的模型列表
     """
