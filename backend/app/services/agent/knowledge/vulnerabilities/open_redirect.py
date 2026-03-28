@@ -1,84 +1,84 @@
 """
-开放重定向漏洞知识模块
+Open redirect vulnerability knowledge module
 """
 
 from ..base import KnowledgeDocument, KnowledgeCategory
 
 OPEN_REDIRECT = KnowledgeDocument(
     id="vuln_open_redirect",
-    title="开放重定向",
+    title="open redirect",
     category=KnowledgeCategory.VULNERABILITY,
     tags=["open-redirect", "url", "phishing", "unvalidated-redirect"],
     content="""
-# 开放重定向漏洞
+# Open redirect vulnerability
 
-## 概述
+## Overview
 
-开放重定向允许攻击者将用户从合法网站重定向到恶意网站，常用于钓鱼攻击或绕过安全检查。
+Open redirects allow attackers to redirect users from legitimate websites to malicious websites, often used in phishing attacks or to bypass security checks.
 
-## 漏洞模式
+## vulnerability mode
 
-### 1. 直接重定向
+### 1. direct redirect
 ```python
-# 危险模式 - 未验证的重定向
+# danger mode - Unvalidated redirect
 @app.route('/redirect')
 def redirect_page():
     url = request.args.get('url')
-    return redirect(url)  # 可重定向到任意URL
+    return redirect(url)  # Can be redirected to anyURL
 ```
 
-### 2. 登录后重定向
+### 2. Redirect after login
 ```python
-# 危险模式 - 登录后重定向
+# danger mode - Redirect after login
 @app.route('/login', methods=['POST'])
 def login():
     next_url = request.args.get('next', '/')
     if authenticate(request.form):
-        return redirect(next_url)  # 可能被利用
+        return redirect(next_url)  # may be exploited
 ```
 
-### 3. 协议相对URL
+### 3. protocol relativeURL
 ```python
-# 危险模式 - 协议相对URL未处理
+# danger mode - protocol relativeURLNot processed
 url = request.args.get('goto')
-# //evil.com 会被解析为 http://evil.com
+# //evil.com will be parsed as http://evil.com
 return redirect(url)
 ```
 
-### 4. JavaScript重定向
+### 4. JavaScriptRedirect
 ```javascript
-// 危险模式 - JS中的开放重定向
+// danger mode - JSopen redirect in
 var url = new URLSearchParams(window.location.search).get('redirect');
-window.location = url;  // 未验证
+window.location = url;  // Not verified
 ```
 
-## 常见绕过技术
+## Common bypass techniques
 
 ```
-# 基本绕过
+# Basically bypass
 ?url=https://evil.com
 ?url=//evil.com
 ?url=\/\/evil.com
 ?url=https:evil.com
 
-# 域名混淆
+# Domain name confusion
 ?url=https://legitimate.com@evil.com
 ?url=https://legitimate.com.evil.com
 ?url=https://evil.com?legitimate.com
 
-# 编码绕过
+# encoding bypass
 ?url=%68%74%74%70%73%3a%2f%2f%65%76%69%6c%2e%63%6f%6d
-?url=https://evil。com  # Unicode句号
+?url=https://evil.com  # Unicodefull stop
 ```
 
-## 发现技术
+## discovery technology
 
-1. 搜索redirect、url、next、goto等参数
-2. 检查响应头中的Location
-3. 分析JavaScript中的location赋值
-4. 查找URL处理相关函数
+1. Searchredirect,url,next,gotoand other parameters
+2. Check the response headers forLocation
+3. analysisJavaScriptinlocationAssignment
+4. FindURLHandle related functions
 
-## 修复建议
+## Repair suggestions
 
 ```python
 from urllib.parse import urlparse
@@ -89,14 +89,14 @@ def is_safe_url(url):
     if not url:
         return False
     
-    # 检查协议
+    # Check protocol
     parsed = urlparse(url)
     
-    # 只允许相对路径
+    # Only relative paths allowed
     if not parsed.netloc:
         return url.startswith('/')
     
-    # 检查域名白名单
+    # Check domain name whitelist
     return parsed.netloc in ALLOWED_HOSTS
 
 @app.route('/redirect')
@@ -106,18 +106,18 @@ def redirect_page():
         url = '/'
     return redirect(url)
 
-# Django内置函数
+# Djangobuilt-in functions
 from django.utils.http import url_has_allowed_host_and_scheme
 
 if url_has_allowed_host_and_scheme(url, allowed_hosts=ALLOWED_HOSTS):
     return redirect(url)
 ```
 
-## 严重性评估
+## Severity assessment
 
-- 可用于OAuth/SSO绕过：High
-- 一般钓鱼场景：Medium
-- 受限场景：Low
+- Available forOAuth/SSOBypass:High
+- Database connection stringMedium
+- Restricted scenarios:Low
 """,
 )
 
