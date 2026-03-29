@@ -1,5 +1,8 @@
+"use client";
+
 import Link from 'next/link';
-import { Home, History, Shield, GitBranch } from 'lucide-react';
+import { Home, History, Shield } from 'lucide-react';
+import SettingsDialog from './SettingsDialog';
 
 export default function Sidebar() {
   return (
@@ -25,7 +28,8 @@ export default function Sidebar() {
         </Link>
       </div>
 
-      <div className="mt-auto border-t border-border pt-4 px-2 text-xs text-muted-foreground">
+      <div className="mt-auto border-t border-border pt-4 px-2 text-xs text-muted-foreground space-y-3">
+        <SettingsDialog />
         <p className="flex items-center gap-1 mb-2 whitespace-normal break-words leading-tight"><Shield size={12} className="shrink-0"/> <span>Enterprise-grade security</span></p>
         <p>v1.0.0</p>
       </div>
