@@ -5,6 +5,13 @@ import { Settings, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -16,6 +23,28 @@ import {
 import { getConfig, updateConfig } from '@/lib/api';
 
 const DEFAULT_DAILY_TOKEN_BUDGET = 1_000_000;
+
+const parseEnvModelList = (value: string | undefined, fallback: string[]) => {
+  if (!value || !value.trim()) {
+    return fallback;
+  }
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
+const GEMINI_MODELS = parseEnvModelList(process.env.NEXT_PUBLIC_GEMINI_MODELS, [
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+]);
+
+const OLLAMA_MODELS = parseEnvModelList(process.env.NEXT_PUBLIC_OLLAMA_MODELS, [
+  'ollama/qwen2.5-coder:7b',
+  'ollama/llama3.1:8b',
+  'ollama/deepseek-coder:6.7b',
+]);
 
 export default function SettingsDialog() {
   const [open, setOpen] = useState(false);
@@ -39,11 +68,22 @@ export default function SettingsDialog() {
     getConfig()
       .then((data) => {
         if (data?.llmConfig) {
-          setProvider(data.llmConfig.llmProvider || 'gemini');
+          const selectedProvider = data.llmConfig.llmProvider || 'gemini';
+          const selectedModel = data.llmConfig.llmModel || '';
+
+          setProvider(selectedProvider);
           setGeminiKey(data.llmConfig.geminiApiKey || '');
-          setGeminiModel(data.llmConfig.llmModel || 'gemini-2.5-flash');
+          setGeminiModel(
+            selectedProvider === 'gemini'
+              ? (selectedModel && !selectedModel.startsWith('ollama/') ? selectedModel : GEMINI_MODELS[0])
+              : GEMINI_MODELS[0]
+          );
           setOllamaUrl(data.llmConfig.ollamaBaseUrl || 'http://localhost:11434');
-          setOllamaModel(data.llmConfig.llmModel || 'ollama/qwen2.5-coder:7b');
+          setOllamaModel(
+            selectedProvider === 'ollama'
+              ? (selectedModel && selectedModel.startsWith('ollama/') ? selectedModel : OLLAMA_MODELS[0])
+              : OLLAMA_MODELS[0]
+          );
         }
       })
       .catch((err) => {
@@ -167,12 +207,16 @@ export default function SettingsDialog() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm text-[#8892a4]">Model Name</label>
-                <Input
-                  placeholder="gemini-2.5-flash"
-                  value={geminiModel}
-                  onChange={(e) => setGeminiModel(e.target.value)}
-                  className="bg-[#0a0a0f] border-[#1e1e2e] text-slate-100"
-                />
+                <Select value={geminiModel} onValueChange={setGeminiModel}>
+                  <SelectTrigger className="w-full bg-[#0a0a0f] border-[#1e1e2e] text-slate-100">
+                    <SelectValue placeholder="Select Gemini model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GEMINI_MODELS.map((model) => (
+                      <SelectItem key={model} value={model}>{model}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
@@ -190,12 +234,16 @@ export default function SettingsDialog() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm text-[#8892a4]">Model Name</label>
-                <Input
-                  placeholder="ollama/qwen2.5-coder:7b"
-                  value={ollamaModel}
-                  onChange={(e) => setOllamaModel(e.target.value)}
-                  className="bg-[#0a0a0f] border-[#1e1e2e] text-slate-100"
-                />
+                <Select value={ollamaModel} onValueChange={setOllamaModel}>
+                  <SelectTrigger className="w-full bg-[#0a0a0f] border-[#1e1e2e] text-slate-100">
+                    <SelectValue placeholder="Select Ollama model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OLLAMA_MODELS.map((model) => (
+                      <SelectItem key={model} value={model}>{model}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
