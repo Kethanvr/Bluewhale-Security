@@ -24,6 +24,7 @@ export default function Home() {
 
   // Config State
   const [provider, setProvider] = useState('gemini');
+  const [savedProvider, setSavedProvider] = useState('gemini');
   const [geminiKey, setGeminiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
@@ -49,6 +50,8 @@ export default function Home() {
     getConfig().then(data => {
       if (data && data.llmConfig) {
         setProvider(data.llmConfig.llmProvider || 'gemini');
+        setSavedProvider(data.llmConfig.llmProvider || 'gemini');
+        setSavedProvider(data.llmConfig.llmProvider || 'gemini');
         if (data.llmConfig.geminiApiKey) setGeminiKey(data.llmConfig.geminiApiKey);
         if (data.llmConfig.ollamaBaseUrl) setOllamaUrl(data.llmConfig.ollamaBaseUrl);
         if (data.llmConfig.llmProvider === 'gemini' && data.llmConfig.llmModel) setGeminiModel(data.llmConfig.llmModel);
@@ -83,6 +86,8 @@ export default function Home() {
       
       await updateConfig(payload);
       setConfigSuccess(true);
+      setSavedProvider(provider);
+      setSavedProvider(provider);
       setTimeout(() => setConfigSuccess(false), 3000);
     } catch (e: any) {
       setConfigError(e.message);
@@ -179,7 +184,7 @@ export default function Home() {
                   {loadingStep === 3 && "Running LLM vulnerability checks..."}
                   {loadingStep === 4 && "Finalizing report..."}
                 </h3>
-                <p className="text-sm text-muted-foreground animate-pulse">This operation usually takes 10 to 30 seconds.</p>
+                <p className="text-sm text-muted-foreground animate-pulse">This operation usually takes 1-3 minutes depending on model...</p>
               </div>
               <div className="w-full max-w-md bg-muted rounded-full h-2 mt-4 overflow-hidden">
                 <div 
@@ -225,7 +230,15 @@ export default function Home() {
                       />
                     </div>
                     {error && <p className="text-red-600 text-sm">{error}</p>}
-                    <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+                    <p className="text-xs text-muted-foreground text-center mb-4">
+              Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
+              {provider !== savedProvider && <span className="text-[#ffaa00] ml-2">(Unsaved changes in configuration tab)</span>}
+            </p>
+            <p className="text-xs text-muted-foreground text-center mb-4">
+              Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
+              {provider !== savedProvider && <span className="text-[#ffaa00] ml-2">(Unsaved changes in configuration tab)</span>}
+            </p>
+            <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                       {loading ? 'Initializing...' : <><Play className="w-4 h-4 mr-2" /> Start Analysis</>}
                     </Button>
                   </form>
