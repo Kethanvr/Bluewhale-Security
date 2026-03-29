@@ -1,19 +1,28 @@
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function downloadHTMLReport(projectName: string, score: number, issues: any[], duration: string) {
   const date = new Date().toLocaleString();
   
   const issuesHtml = issues.map(issue => {
     let extra = '';
-    if (issue.fix_suggestion) extra += `<p class="fix"><strong>→ Fix:</strong> ${issue.fix_suggestion}</p>`;
+    if (issue.fix_suggestion) extra += `<p class="fix"><strong>Fix:</strong> ${escapeHtml(String(issue.fix_suggestion))}</p>`;
     if (issue.vibe_pattern) extra += `<p class="vibe">🤖 Classic Vibe Coding Pattern</p>`;
-    if (issue.impact) extra += `<div class="impact"><strong>Impact:</strong> <br/>${issue.impact}</div>`;
-    if (issue.remediation) extra += `<div class="remediation"><strong>Remediation:</strong> <br/>${issue.remediation}</div>`;
+    if (issue.impact) extra += `<div class="impact"><strong>Impact:</strong> <br/>${escapeHtml(String(issue.impact))}</div>`;
+    if (issue.remediation) extra += `<div class="remediation"><strong>Remediation:</strong> <br/>${escapeHtml(String(issue.remediation))}</div>`;
 
     return `
     <div class="card">
-      <div class="badge ${issue.severity || 'LOW'}">${issue.severity || 'LOW'}</div>
-      <h3>${issue.title || issue.category || 'Issue'}</h3>
-      <div class="mono">${issue.file_path || 'snippet'}${issue.line_number ? ':' + issue.line_number : ''}</div>
-      <p>${issue.description || ''}</p>
+      <div class="badge ${escapeHtml(String(issue.severity || 'LOW'))}">${escapeHtml(String(issue.severity || 'LOW'))}</div>
+      <h3>${escapeHtml(String(issue.title || issue.category || 'Issue'))}</h3>
+      <div class="mono">${escapeHtml(String(issue.file_path || 'snippet'))}${issue.line_number ? ':' + escapeHtml(String(issue.line_number)) : ''}</div>
+      <p>${escapeHtml(String(issue.description || ''))}</p>
       ${extra}
     </div>
     `;
@@ -164,7 +173,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
 
     <div class="stats">
       <div class="stat-card">
-        <div class="stat-label">Security Score</div>
+        <div class="stat-label">Safety Security Score</div>
         <div class="stat-value score-value">${score}</div>
       </div>
       <div class="stat-card">
@@ -198,4 +207,103 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+export async function downloadPDFReport(projectName: string, score: number, issues: any[], duration: string) {
+  const { jsPDF } = await import('jspdf');
+
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 48;
+  const contentWidth = pageWidth - margin * 2;
+
+  const severityCounts = {
+    critical: issues.filter(i => String(i.severity || '').toUpperCase() === 'CRITICAL').length,
+    high: issues.filter(i => String(i.severity || '').toUpperCase() === 'HIGH').length,
+    medium: issues.filter(i => String(i.severity || '').toUpperCase() === 'MEDIUM').length,
+    low: issues.filter(i => String(i.severity || '').toUpperCase() === 'LOW').length,
+  };
+
+  const writeWrapped = (text: string, y: number, fontSize = 11) => {
+    doc.setFontSize(fontSize);
+    const lines = doc.splitTextToSize(text, contentWidth);
+    doc.text(lines, margin, y);
+    return y + lines.length * (fontSize + 3);
+  };
+
+  let y = 56;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 212, 255);
+  doc.setFontSize(22);
+  doc.text('BlueWhale Security Report', margin, y);
+  y += 18;
+  doc.setFontSize(10);
+  doc.text('SECURITY', margin, y);
+
+  y += 24;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  y = writeWrapped(`Project: ${projectName}`, y, 11);
+  y = writeWrapped(`Generated: ${new Date().toLocaleString()}`, y, 11);
+  y = writeWrapped(`Duration: ${duration}`, y, 11);
+
+  y += 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(10, 10, 10);
+  y = writeWrapped(`Safety Security Score: ${score}`, y, 13);
+  doc.setFont('helvetica', 'normal');
+  y = writeWrapped(
+    `Severity Totals  |  Critical: ${severityCounts.critical}  High: ${severityCounts.high}  Medium: ${severityCounts.medium}  Low: ${severityCounts.low}  Total: ${issues.length}`,
+    y + 2,
+    11
+  );
+
+  y += 14;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 0, 0);
+  y = writeWrapped('Findings', y, 14);
+
+  doc.setFont('helvetica', 'normal');
+  for (let i = 0; i < issues.length; i += 1) {
+    const issue = issues[i];
+
+    if (y > 760) {
+      doc.addPage();
+      y = 56;
+    }
+
+    doc.setDrawColor(220, 220, 220);
+    doc.rect(margin, y - 16, contentWidth, 20);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(25, 25, 25);
+    y = writeWrapped(
+      `${i + 1}. [${String(issue.severity || 'UNKNOWN').toUpperCase()}] ${String(issue.title || issue.category || 'Issue')}`,
+      y,
+      11
+    );
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(70, 70, 70);
+    y = writeWrapped(
+      `Location: ${String(issue.file_path || 'snippet')}${issue.line_number ? ':' + String(issue.line_number) : ''}`,
+      y,
+      10
+    );
+    y = writeWrapped(`Description: ${String(issue.description || 'N/A')}`, y + 2, 10);
+
+    if (issue.fix_suggestion) {
+      y = writeWrapped(`Fix: ${String(issue.fix_suggestion)}`, y + 2, 10);
+    }
+    if (issue.impact) {
+      y = writeWrapped(`Impact: ${String(issue.impact)}`, y + 2, 10);
+    }
+    if (issue.remediation) {
+      y = writeWrapped(`Remediation: ${String(issue.remediation)}`, y + 2, 10);
+    }
+
+    y += 14;
+  }
+
+  doc.save(`BlueWhale_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`);
 }
