@@ -105,3 +105,24 @@ export async function updateConfig(data: any) {
   if (!res.ok) throw new Error("Failed to update config");
   return res.json();
 }
+
+export interface InstantAnalysis {
+  id: string;
+  language: string;
+  issues_count: number;
+  quality_score: number;
+  analysis_time: number;
+  analysis_result: string;
+  created_at: string;
+}
+
+export async function getInstantHistory(limit = 20): Promise<InstantAnalysis[]> {
+  try {
+    const res = await fetch(`${API_BASE}/scan/instant/history?limit=${limit}`);
+    if (!res.ok) throw new Error("Failed to fetch instant history");
+    return res.json();
+  } catch (error) {
+    console.warn("Could not fetch instant history.");
+    return [];
+  }
+}
