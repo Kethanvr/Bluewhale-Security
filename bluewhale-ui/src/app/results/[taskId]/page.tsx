@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
+import { downloadHTMLReport } from "@/lib/export";
 import { getTask, getTaskIssues, Task, Issue } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -88,8 +89,8 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
           </p>
           <p className="text-[#8892a4] text-sm ml-12 mt-1">Project: {projectName}</p>
         </div>
-        <Button variant="outline" className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200">
-          <Download className="w-4 h-4 mr-2" /> Export JSON
+        <Button variant="outline" onClick={() => downloadHTMLReport(projectName, score, issues, durationStr + "s")} className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200">
+          <Download className="w-4 h-4 mr-2" /> Export HTML Report
         </Button>
       </div>
 
