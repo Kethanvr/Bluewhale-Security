@@ -22,7 +22,7 @@ export default function ScanProgress({ params }: { params: Promise<{ taskId: str
           router.push(`/results/${taskId}`);
         }
       } catch (err) {
-        console.error(err);
+        console.warn(err);
       }
     };
 
