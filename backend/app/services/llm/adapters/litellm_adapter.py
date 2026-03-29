@@ -542,7 +542,7 @@ class LiteLLMAdapter(BaseLLMAdapter):
         # Other providers require API Key
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"==> validate_config: api_key is type {type(self.config.api_key)}, value is '{self.config.api_key}'")
+        logger.info(f"==> validate_config: provider={self.config.provider.value}, api_key_present={bool(self.config.api_key)}")
         if not self.config.api_key:
             raise LLMError(
                 f"API KeyNot configured ({self.config.provider.value})",
