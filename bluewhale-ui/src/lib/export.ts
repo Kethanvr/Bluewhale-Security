@@ -79,6 +79,30 @@ function getIssueCodeCanvasLines(issue: any, sourceCode?: string): CodeLine[] {
   });
 }
 
+function buildBeforeAndPatch(issue: any, sourceCode?: string): { before: string; patch: string } {
+  const lines = getIssueCodeCanvasLines(issue, sourceCode);
+  const focusIndex = Math.max(0, lines.findIndex((line) => line.focus));
+  const sample = lines.slice(Math.max(0, focusIndex - 1), Math.max(0, focusIndex - 1) + 3);
+  const usable = sample.length > 0 ? sample : lines.slice(0, Math.min(3, lines.length));
+
+  const before = usable.length
+    ? usable.map((line) => `${String(line.number).padStart(4, ' ')} | ${line.content || ' '}`).join('\n')
+    : '// source line unavailable';
+
+  const focus = usable.find((line) => line.focus) || usable[0];
+  const lineNo = focus?.number || Number(issue?.line_number || 1);
+  const fixText = String(issue?.fix_suggestion || issue?.suggestion || issue?.remediation || '').trim();
+
+  const patch = [
+    `@@ -${lineNo},1 +${lineNo},2 @@`,
+    `- ${focus?.content || '// vulnerable line'}`,
+    `+ // fix: ${fixText || 'replace with validated, secure implementation'}`,
+    '+ // secure implementation goes here',
+  ].join('\n');
+
+  return { before, patch };
+}
+
 function renderHtmlCodeCanvas(issue: any, sourceCode?: string): string {
   const lines = getIssueCodeCanvasLines(issue, sourceCode);
   const lineNumber = Number(issue?.line_number || 0);
@@ -124,6 +148,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   };
   
   const issuesHtml = normalizedIssues.map(issue => {
+    const { before, patch } = buildBeforeAndPatch(issue, sourceCode);
     let extra = '';
     const fixText = issue.fix_suggestion || issue.suggestion;
     if (fixText) extra += `<p class="fix"><strong>Recommended Modification:</strong> ${escapeHtml(String(fixText))}</p>`;
@@ -137,6 +162,16 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
       <h3>${escapeHtml(String(issue.title || issue.category || 'Issue'))}</h3>
       <div class="mono">${escapeHtml(String(issue.file_path || 'snippet'))}${issue.line_number ? ':' + escapeHtml(String(issue.line_number)) : ''}</div>
       ${renderHtmlCodeCanvas(issue, sourceCode)}
+      <div class="diff-grid">
+        <div class="diff-card before">
+          <div class="diff-title">Before</div>
+          <pre>${escapeHtml(before)}</pre>
+        </div>
+        <div class="diff-card patch">
+          <div class="diff-title">Suggested Fix Patch</div>
+          <pre>${escapeHtml(patch)}</pre>
+        </div>
+      </div>
       <p>${escapeHtml(String(issue.description || ''))}</p>
       ${extra}
     </div>
@@ -328,6 +363,57 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
       color: var(--muted);
       font-size: 13px;
     }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .diff-card {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid;
+    }
+    .diff-card.before {
+      border-color: #2b3548;
+      background: #0a0f17;
+    }
+    .diff-card.patch {
+      border-color: #1f5a46;
+      background: #07150f;
+    }
+    .diff-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-bottom: 1px solid;
+    }
+    .diff-card.before .diff-title {
+      color: #9aa7bc;
+      border-color: #2b3548;
+    }
+    .diff-card.patch .diff-title {
+      color: #78d2ae;
+      border-color: #1f5a46;
+    }
+    .diff-grid pre {
+      margin: 0;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 700px) {
+      .diff-grid {
+        grid-template-columns: 1fr;
+      }
+    }
     
     .fix { color: #22c55e !important; }
     .vibe { color: #a855f7 !important; border: 1px solid rgba(168,85,247,0.3); padding: 6px 12px; border-radius: 4px; display: inline-block; margin-bottom:16px;}
@@ -508,40 +594,102 @@ export async function downloadPDFReport(projectName: string, score: number, issu
     return y + blockHeight + 10;
   };
 
+  const drawDiffPanels = (issue: any, y: number) => {
+    const { before, patch } = buildBeforeAndPatch(issue, sourceCode);
+    const gap = 10;
+    const panelWidth = (contentWidth - gap) / 2;
+    const panelPadding = 8;
+    const titleHeight = 15;
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(8.5);
+    const beforeLines = doc.splitTextToSize(before, panelWidth - panelPadding * 2);
+    const patchLines = doc.splitTextToSize(patch, panelWidth - panelPadding * 2);
+
+    const bodyHeight = Math.max(beforeLines.length, patchLines.length) * 10 + panelPadding * 2;
+    const panelHeight = titleHeight + bodyHeight;
+
+    if (y + panelHeight > 760) {
+      doc.addPage();
+      y = 56;
+    }
+
+    const leftX = margin;
+    const rightX = margin + panelWidth + gap;
+
+    doc.setFillColor(10, 15, 23);
+    doc.setDrawColor(43, 53, 72);
+    doc.roundedRect(leftX, y - 6, panelWidth, panelHeight, 5, 5, 'FD');
+    doc.setFillColor(7, 21, 15);
+    doc.setDrawColor(31, 90, 70);
+    doc.roundedRect(rightX, y - 6, panelWidth, panelHeight, 5, 5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(154, 167, 188);
+    doc.text('BEFORE', leftX + panelPadding, y + 5);
+    doc.setTextColor(120, 210, 174);
+    doc.text('SUGGESTED FIX PATCH', rightX + panelPadding, y + 5);
+
+    doc.setDrawColor(43, 53, 72);
+    doc.line(leftX + panelPadding, y + 9, leftX + panelWidth - panelPadding, y + 9);
+    doc.setDrawColor(31, 90, 70);
+    doc.line(rightX + panelPadding, y + 9, rightX + panelWidth - panelPadding, y + 9);
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(212, 219, 232);
+    doc.text(beforeLines, leftX + panelPadding, y + 21);
+    doc.setTextColor(201, 242, 223);
+    doc.text(patchLines, rightX + panelPadding, y + 21);
+
+    return y + panelHeight + 8;
+  };
+
   // Cover page
-  doc.setFillColor(10, 10, 15);
+  doc.setFillColor(244, 248, 255);
   doc.rect(0, 0, pageWidth, pageHeight, 'F');
-  doc.setDrawColor(0, 212, 255);
-  doc.setLineWidth(2);
+
+  doc.setFillColor(231, 242, 255);
+  doc.rect(0, 0, pageWidth, 120, 'F');
+
+  doc.setDrawColor(0, 124, 176);
+  doc.setLineWidth(3);
   doc.line(margin, 96, pageWidth - margin, 96);
+
+  doc.setFillColor(224, 249, 255);
+  doc.circle(pageWidth - 92, 74, 38, 'F');
+
+  doc.setDrawColor(0, 212, 255);
+  doc.setLineWidth(1.2);
 
   const logoData = await buildLogoImageDataUrl();
   if (logoData) {
-    doc.addImage(logoData, 'PNG', margin, 36, 210, 60);
+    doc.addImage(logoData, 'PNG', margin, 28, 186, 54);
   }
 
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(0, 212, 255);
+  doc.setTextColor(0, 96, 144);
   doc.setFontSize(32);
   doc.text('Security Assessment', margin, 174);
 
   doc.setFontSize(14);
-  doc.setTextColor(180, 191, 211);
+  doc.setTextColor(79, 101, 128);
   doc.text('Branded Vulnerability Report', margin, 198);
 
-  doc.setFillColor(18, 18, 26);
+  doc.setFillColor(255, 255, 255);
   doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'F');
-  doc.setDrawColor(30, 30, 46);
+  doc.setDrawColor(207, 223, 242);
   doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'S');
 
-  doc.setTextColor(226, 232, 240);
+  doc.setTextColor(41, 62, 89);
   doc.setFontSize(12);
   doc.text(`Project: ${projectName}`, margin + 16, 264);
   doc.text(`Generated (IST): ${generatedAt}`, margin + 16, 292);
   doc.text(`Duration: ${duration}`, margin + 16, 320);
   doc.text(`Safety Security Score: ${score}`, margin + 16, 348);
 
-  doc.setTextColor(136, 146, 164);
+  doc.setTextColor(90, 114, 142);
   doc.setFontSize(10);
   doc.text('BlueWhale Security', margin, pageHeight - 34);
 
@@ -615,6 +763,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
       10
     );
     y = drawCodeCanvas(issue, y + 2);
+    y = drawDiffPanels(issue, y);
     y = writeWrapped(`Description: ${String(issue.description || 'N/A')}`, y, 10);
 
     const fixText = issue.fix_suggestion || issue.suggestion;
