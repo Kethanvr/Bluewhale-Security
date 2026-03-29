@@ -1,0 +1,236 @@
+const fs = require('fs');
+
+const code = `'use client';
+
+import { useEffect, useState } from 'react';
+import { Card, CardContent, CardTitle, CardHeader, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { ShieldAlert, ShieldCheck, Shield, Bug, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Issue } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+
+export default function InstantResults() {
+  const router = useRouter();
+  const [data, setData] = useState<{ quality_score: number, issues: any[], analysis_time: number } | null>(null);
+  const [filterLevel, setFilterLevel] = useState('ALL');
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem('instant_scan');
+    if (stored) {
+      setData(JSON.parse(stored));
+    } else {
+      router.push('/');
+    }
+  }, [router]);
+
+  if (!data) return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+    </div>
+  );
+
+  const score = data.quality_score || 0;
+  const metricsColor = score >= 71 ? 'text-[#00ff88]' : score >= 41 ? 'text-[#ffaa00]' : 'text-[#ff2222]';
+
+  const issues = Array.isArray(data.issues) ? data.issues : (data as any).findings || [];
+  
+  const criticalCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'CRITICAL').length;
+  const highCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'HIGH').length;
+  const mediumCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'MEDIUM').length;
+  const lowCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'LOW').length;
+
+  const filteredIssues = filterLevel === 'ALL' ? issues : issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === filterLevel);
+
+  const chartData = [
+    { name: 'Critical', value: criticalCount, color: '#ef4444' }, // red-500
+    { name: 'High', value: highCount, color: '#f97316' },     // orange-500
+    { name: 'Medium', value: mediumCount, color: '#eab308' }, // yellow-500
+    { name: 'Low', value: lowCount, color: '#3b82f6' },       // blue-500
+  ].filter(d => d.value > 0);
+
+  return (
+    <div className="max-w-6xl mx-auto p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+             <Button variant="ghost" size="icon" onClick={() => router.push('/')} className="mr-2">
+               <ArrowLeft className="w-5 h-5" />
+             </Button>
+            <h1 className="text-3xl font-extrabold font-syne flex items-center gap-3 text-primary">
+              <Bug className="w-8 h-8"/> Analysis Report
+            </h1>
+          </div>
+          <p className="text-muted-foreground mt-2 ml-14">
+            <span className="text-foreground tracking-wide font-medium mr-2">{issues.length} vulnerabilities found</span>
+            | Scan completed successfully in <b>{(data.analysis_time || 0).toFixed(2)}s</b>
+          </p>
+          <p className="text-muted-foreground text-sm ml-14 mt-1">Project: Snippet Analysis</p>
+        </div>
+        <Button onClick={() => router.push('/')} variant="outline" className="border-border bg-card hover:bg-muted text-foreground font-semibold">
+          Run Another Scan
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="bg-card border-border shadow-sm flex flex-col justify-center items-center p-6 transition-all hover:shadow-md">
+          
+          <div className="relative flex items-center justify-center w-full min-h-[200px] mt-4">
+            <svg viewBox="0 0 200 110" className="w-full h-full max-w-[280px]">
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" className="text-muted/30" />
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round"
+                strokeDasharray="251.3" strokeDashoffset={251.3 - (251.3 * score) / 100}
+                className={\`\${metricsColor} transition-all duration-1000 ease-out\`}
+              />
+            </svg>
+            <div className="absolute top-[80px] flex flex-col items-center justify-center">
+              <span className={\`text-6xl font-black font-syne \${metricsColor}\`}>{score}</span>
+              <span className="text-muted-foreground text-xs mt-2 font-semibold uppercase tracking-widest">Vibe Security Score</span>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="bg-card border-border shadow-sm p-6 col-span-1 md:col-span-2 flex flex-col gap-6 transition-all hover:shadow-md">
+          <CardTitle className="text-sm text-muted-foreground uppercase tracking-widest font-semibold flex items-center justify-between">
+            <span>Risk Distribution</span>
+          </CardTitle>
+          <div className="flex flex-col md:flex-row items-center gap-8 w-full h-full">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full flex-1">
+                 <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-lg text-center flex flex-col justify-center">
+                    <p className="text-4xl font-black text-red-500">{criticalCount}</p>
+                    <p className="text-xs text-red-500/80 uppercase font-semibold mt-2">Critical</p>
+                 </div>
+                 <div className="bg-orange-500/10 border border-orange-500/20 p-4 rounded-lg text-center flex flex-col justify-center">
+                    <p className="text-4xl font-black text-orange-500">{highCount}</p>
+                    <p className="text-xs text-orange-500/80 uppercase font-semibold mt-2">High</p>
+                 </div>
+                 <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-lg text-center flex flex-col justify-center">
+                    <p className="text-4xl font-black text-yellow-500">{mediumCount}</p>
+                    <p className="text-xs text-yellow-500/80 uppercase font-semibold mt-2">Medium</p>
+                 </div>
+                 <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg text-center flex flex-col justify-center">
+                    <p className="text-4xl font-black text-blue-500">{lowCount}</p>
+                    <p className="text-xs text-blue-500/80 uppercase font-semibold mt-2">Low</p>
+                 </div>
+            </div>
+            
+            {chartData.length > 0 && (
+              <div className="w-full md:w-48 h-48 flex flex-col items-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      innerRadius={45}
+                      outerRadius={70}
+                      paddingAngle={3}
+                      dataKey="value"
+                      stroke="none"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={\`cell-\${index}\`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip 
+                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} 
+                      itemStyle={{ color: 'var(--foreground)' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="space-y-4">
+        <h2 className="text-2xl font-bold font-syne flex items-center gap-2">
+          <ShieldAlert className="w-6 h-6 text-primary"/> Code Diagnostics
+        </h2>
+
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+          {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(lvl => {
+             const count = lvl === 'ALL' ? issues.length : lvl === 'CRITICAL' ? criticalCount : lvl === 'HIGH' ? highCount : lvl === 'MEDIUM' ? mediumCount : lowCount;
+             const active = filterLevel === lvl;
+             return (
+               <button key={lvl} onClick={() => setFilterLevel(lvl)} className={\`px-4 py-1.5 rounded-full text-sm font-semibold capitalize border transition-colors \${active ? 'bg-primary text-primary-foreground border-primary' : 'bg-transparent border-border text-muted-foreground hover:border-primary/50'}\`}>
+                 {lvl.toLowerCase()} ({count})
+               </button>
+             )
+          })}
+        </div>
+
+        {filteredIssues.length === 0 ? (
+          <Card className="bg-card border-border shadow-sm p-12 text-center text-muted-foreground">
+             <div className="flex flex-col items-center justify-center">
+               <ShieldCheck className="w-12 h-12 text-green-500 mb-4" />
+               <p className="text-lg">No issues found. LGTM!</p>
+             </div>
+          </Card>
+        ) : (
+          <Accordion type="single" collapsible className="w-full space-y-2">
+            {filteredIssues.map((issue: any, index: number) => {
+              const severity = (issue.severity || '').toString().toUpperCase();
+              let badgeColor = 'bg-slate-500/10 text-slate-500 border-slate-500/30';
+              if (severity === 'CRITICAL') badgeColor = 'bg-red-500/10 text-red-500 border-red-500/30';
+              else if (severity === 'HIGH') badgeColor = 'bg-orange-500/10 text-orange-500 border-orange-500/30';
+              else if (severity === 'MEDIUM') badgeColor = 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30';
+              else if (severity === 'LOW') badgeColor = 'bg-blue-500/10 text-blue-500 border-blue-500/30';
+
+              return (
+              <AccordionItem key={index} value={\`item-\${index}\`} className="bg-card border border-border rounded-lg shadow-sm px-2">
+                <AccordionTrigger className="hover:no-underline px-4 py-4 text-left">
+                  <div className="flex items-center gap-4 w-full pr-4">
+                    <Badge variant="outline" className={badgeColor}>
+                      {severity || 'UNKNOWN'}
+                    </Badge>
+                    <span className="flex-1 font-semibold truncate" title={issue.title}>{issue.title || issue.category || 'Issue'}</span>
+                    <span className="text-xs font-mono text-muted-foreground bg-muted px-2 py-1 rounded hidden md:block">
+                      {issue.file_path || 'snippet'}{issue.line_number ? \`:\${issue.line_number}\` : ''}
+                    </span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-4 pb-4 pt-2 border-t border-border/50">
+                  <div className="space-y-4 text-sm text-muted-foreground">
+                    <p>{issue.description}</p>
+
+                    {issue.fix_suggestion && (
+                      <p className="mt-2 text-sm text-green-500 font-medium">→ Fix: {issue.fix_suggestion}</p>
+                    )}
+                    
+                    {issue.vibe_pattern && (
+                      <div>
+                        <Badge className="mt-2 bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30">🤖 Classic Vibe Coding Pattern</Badge>
+                      </div>
+                    )}
+
+                    {(issue.impact || issue.remediation) && (
+                      <div className="bg-muted/50 border border-border p-4 rounded-md mt-4 space-y-3">
+                        {issue.impact && (
+                          <div>
+                            <p className="font-semibold text-primary mb-1 text-xs uppercase tracking-wider">Impact</p>
+                            <p>{issue.impact}</p>
+                          </div>
+                        )}
+                        {issue.remediation && (
+                          <div>
+                            <p className="font-semibold text-primary mb-1 text-xs uppercase tracking-wider">Remediation</p>
+                            <p>{issue.remediation}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            )})}
+          </Accordion>
+        )}
+      </div>
+    </div>
+  );
+}
+`;
+
+fs.writeFileSync('src/app/results/instant/page.tsx', code);
