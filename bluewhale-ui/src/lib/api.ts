@@ -1,0 +1,81 @@
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+export interface Project {
+  id?: string;
+  name: string;
+  repository_url?: string;
+  source_type: "repository" | "local_directory" | "raw_code";
+  repository_type?: "github" | "gitlab" | "bitbucket";
+  default_branch?: string;
+}
+
+export interface Task {
+  id: string;
+  status: "pending" | "running" | "completed" | "failed";
+  quality_score?: number;
+  scanned_files?: number;
+  total_files?: number;
+  progress?: any;
+  error_message?: string;
+  started_at?: string;
+  completed_at?: string;
+}
+
+export interface Issue {
+  id?: string;
+  file_path: string;
+  line_number: number;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  category: string;
+  title: string;
+  description: string;
+  fix_suggestion?: string;
+  remediation?: string;
+}
+
+export async function createProject(data: Partial<Project>) {
+  const res = await fetch(`${API_BASE}/projects/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error("Failed to create project");
+  return res.json();
+}
+
+export async function startScan(projectId: string) {
+  const res = await fetch(`${API_BASE}/projects/${projectId}/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" }
+  });
+  if (!res.ok) throw new Error("Failed to start scan");
+  return res.json();
+}
+
+export async function getTask(taskId: string): Promise<Task> {
+  const res = await fetch(`${API_BASE}/tasks/${taskId}`);
+  if (!res.ok) throw new Error("Failed to get task");
+  return res.json();
+}
+
+export async function getTaskIssues(taskId: string): Promise<Issue[]> {
+  const res = await fetch(`${API_BASE}/tasks/${taskId}/issues`);
+  if (!res.ok) throw new Error("Failed to get issues");
+  return res.json();
+}
+
+export async function getRecentTasks(limit = 10): Promise<Task[]> {
+  const res = await fetch(`${API_BASE}/tasks/?limit=${limit}`);
+  if (!res.ok) throw new Error("Failed to fetch recent tasks");
+  return res.json();
+}
+
+export async function scanInstantContext(code: string, language: string) {
+  const res = await fetch(`${API_BASE}/scan/instant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, language }),
+  });
+  if (!res.ok) throw new Error("Failed to run instant scan");
+  return res.json();
+}
