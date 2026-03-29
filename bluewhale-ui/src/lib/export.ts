@@ -7,10 +7,43 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function normalizeSeverity(value: unknown): 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN' {
+  const upper = String(value || '').toUpperCase();
+  if (upper === 'CRITICAL' || upper === 'HIGH' || upper === 'MEDIUM' || upper === 'LOW') {
+    return upper;
+  }
+  return 'UNKNOWN';
+}
+
+function dedupeIssues(issues: any[]) {
+  const seen = new Set<string>();
+  return issues
+    .map((issue) => ({ ...issue, severity: normalizeSeverity(issue?.severity) }))
+    .filter((issue) => {
+      const key = [
+        issue.severity,
+        issue.title || issue.category || '',
+        issue.file_path || '',
+        issue.line_number ?? '',
+        issue.description || '',
+      ].join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 export function downloadHTMLReport(projectName: string, score: number, issues: any[], duration: string) {
   const date = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const normalizedIssues = dedupeIssues(issues || []);
+  const severityCounts = {
+    critical: normalizedIssues.filter((i) => i.severity === 'CRITICAL').length,
+    high: normalizedIssues.filter((i) => i.severity === 'HIGH').length,
+    medium: normalizedIssues.filter((i) => i.severity === 'MEDIUM').length,
+    low: normalizedIssues.filter((i) => i.severity === 'LOW').length,
+  };
   
-  const issuesHtml = issues.map(issue => {
+  const issuesHtml = normalizedIssues.map(issue => {
     let extra = '';
     if (issue.fix_suggestion) extra += `<p class="fix"><strong>Fix:</strong> ${escapeHtml(String(issue.fix_suggestion))}</p>`;
     if (issue.vibe_pattern) extra += `<p class="vibe">🤖 Classic Vibe Coding Pattern</p>`;
@@ -19,7 +52,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
 
     return `
     <div class="card">
-      <div class="badge ${escapeHtml(String(issue.severity || 'LOW'))}">${escapeHtml(String(issue.severity || 'LOW'))}</div>
+      <div class="badge ${escapeHtml(String(issue.severity || 'UNKNOWN'))}">${escapeHtml(String(issue.severity || 'UNKNOWN'))}</div>
       <h3>${escapeHtml(String(issue.title || issue.category || 'Issue'))}</h3>
       <div class="mono">${escapeHtml(String(issue.file_path || 'snippet'))}${issue.line_number ? ':' + escapeHtml(String(issue.line_number)) : ''}</div>
       <p>${escapeHtml(String(issue.description || ''))}</p>
@@ -178,21 +211,21 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
       </div>
       <div class="stat-card">
         <div class="stat-label">Critical</div>
-        <div class="stat-value CRITICAL">${issues.filter(i => (i.severity||'') === 'CRITICAL').length}</div>
+        <div class="stat-value CRITICAL">${severityCounts.critical}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">High</div>
-        <div class="stat-value HIGH">${issues.filter(i => (i.severity||'') === 'HIGH').length}</div>
+        <div class="stat-value HIGH">${severityCounts.high}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Total Issues</div>
-        <div class="stat-value" style="color:white">${issues.length}</div>
+        <div class="stat-value" style="color:white">${normalizedIssues.length}</div>
       </div>
     </div>
 
     <h2>Identified Vulnerabilities</h2>
     
-    ${issues.length === 0 ? '<p>No vulnerabilities found. Code is secure!</p>' : issuesHtml}
+    ${normalizedIssues.length === 0 ? '<p>No vulnerabilities found. Code is secure!</p>' : issuesHtml}
     
   </div>
 </body>
@@ -248,6 +281,7 @@ function addPageNumbers(doc: any) {
 
 export async function downloadPDFReport(projectName: string, score: number, issues: any[], duration: string) {
   const { jsPDF } = await import('jspdf');
+  const normalizedIssues = dedupeIssues(issues || []);
 
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -257,10 +291,10 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   const generatedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
   const severityCounts = {
-    critical: issues.filter(i => String(i.severity || '').toUpperCase() === 'CRITICAL').length,
-    high: issues.filter(i => String(i.severity || '').toUpperCase() === 'HIGH').length,
-    medium: issues.filter(i => String(i.severity || '').toUpperCase() === 'MEDIUM').length,
-    low: issues.filter(i => String(i.severity || '').toUpperCase() === 'LOW').length,
+    critical: normalizedIssues.filter(i => i.severity === 'CRITICAL').length,
+    high: normalizedIssues.filter(i => i.severity === 'HIGH').length,
+    medium: normalizedIssues.filter(i => i.severity === 'MEDIUM').length,
+    low: normalizedIssues.filter(i => i.severity === 'LOW').length,
   };
 
   const writeWrapped = (text: string, y: number, fontSize = 11) => {
@@ -336,7 +370,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   y = writeWrapped(`Safety Security Score: ${score}`, y, 13);
   doc.setFont('helvetica', 'normal');
   y = writeWrapped(
-    `Severity Totals  |  Critical: ${severityCounts.critical}  High: ${severityCounts.high}  Medium: ${severityCounts.medium}  Low: ${severityCounts.low}  Total: ${issues.length}`,
+    `Severity Totals  |  Critical: ${severityCounts.critical}  High: ${severityCounts.high}  Medium: ${severityCounts.medium}  Low: ${severityCounts.low}  Total: ${normalizedIssues.length}`,
     y + 2,
     11
   );
@@ -350,8 +384,8 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   y = writeWrapped('Findings', y, 14);
 
   doc.setFont('helvetica', 'normal');
-  for (let i = 0; i < issues.length; i += 1) {
-    const issue = issues[i];
+  for (let i = 0; i < normalizedIssues.length; i += 1) {
+    const issue = normalizedIssues[i];
 
     if (y > 760) {
       doc.addPage();
