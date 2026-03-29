@@ -2,6 +2,7 @@
 
 import { useEffect, useState, use } from 'react';
 import { downloadHTMLReport, downloadPDFReport } from '@/lib/export';
+import { getBusinessRiskLabel, getConfidenceScore } from '@/lib/finding-intelligence';
 import { getTask, getTaskIssues, Task, Issue } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +10,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { IssueCodeCanvas } from '@/components/results/IssueCodeCanvas';
 import { ShieldAlert, ShieldCheck, Download, Clock, Files, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, AreaChart, Area } from 'recharts';
 
 export default function ResultsDashboard({ params }: { params: Promise<{ taskId: string }> }) {
   const [task, setTask] = useState<Task | null>(null);
@@ -80,6 +81,44 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
     { name: 'Low', value: lowCount, color: '#3b82f6' },
   ].filter(d => d.value > 0);
 
+  const severityImpactData = [
+    { severity: 'Critical', impact: criticalCount * 10, color: '#ef4444' },
+    { severity: 'High', impact: highCount * 6, color: '#f97316' },
+    { severity: 'Medium', impact: mediumCount * 3, color: '#eab308' },
+    { severity: 'Low', impact: lowCount, color: '#3b82f6' },
+  ];
+
+  const fileHotspotsData = Object.entries(
+    dedupedIssues.reduce((acc: Record<string, number>, issue) => {
+      const key = issue.file_path || 'snippet';
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {})
+  )
+    .map(([file, count]) => ({
+      file: file.length > 28 ? `...${file.slice(-25)}` : file,
+      count: Number(count),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  const confidenceTrendData = [
+    { band: '80-100', count: dedupedIssues.filter((i) => getConfidenceScore(i) >= 80).length },
+    { band: '65-79', count: dedupedIssues.filter((i) => getConfidenceScore(i) >= 65 && getConfidenceScore(i) < 80).length },
+    { band: '0-64', count: dedupedIssues.filter((i) => getConfidenceScore(i) < 65).length },
+  ];
+
+  const businessRiskData = Object.entries(
+    dedupedIssues.reduce((acc: Record<string, number>, issue) => {
+      const label = getBusinessRiskLabel(issue);
+      acc[label] = (acc[label] || 0) + 1;
+      return acc;
+    }, {})
+  )
+    .map(([risk, count]) => ({ risk: risk.length > 24 ? `${risk.slice(0, 22)}..` : risk, count: Number(count) }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
   let projectName = task.id.slice(0, 8);
   if (task.project) {
     if (task.project.repository_url) {
@@ -135,17 +174,31 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
       {/* Hero Metrics Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="bg-[#12121a] border-[#1e1e2e] shadow-sm flex flex-col justify-center items-center p-6 text-center">
-          <div className="relative flex items-center justify-center w-full min-h-[200px] mt-4">
-            <svg viewBox="0 0 200 110" className="w-full h-full max-w-[280px]">
-              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" className="text-white/10" />
-              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round"
-                strokeDasharray="251.3" strokeDashoffset={251.3 - (251.3 * score) / 100}
-                className={`${metricsColor} transition-all duration-1000 ease-out`}
-              />
-            </svg>
-            <div className="absolute top-[80px] flex flex-col items-center justify-center">
-              <span className={`text-6xl font-black font-syne ${metricsColor}`}>{score}</span>
-              <span className="text-[#8892a4] text-xs mt-2 font-semibold uppercase tracking-widest">Safety Security Score</span>
+          <div className="relative flex flex-col items-center justify-center w-full min-h-[220px] mt-2">
+            <div
+              className="w-44 h-44 rounded-full grid place-items-center"
+              style={{
+                background: `conic-gradient(${score >= 71 ? '#00ff88' : score >= 41 ? '#ffaa00' : '#ff3b3b'} ${score * 3.6}deg, rgba(255,255,255,0.08) ${score * 3.6}deg)`,
+              }}
+            >
+              <div className="w-32 h-32 rounded-full bg-[#0a0a0f] border border-[#1e1e2e] grid place-items-center">
+                <div className="text-center">
+                  <p className={`text-4xl font-black font-syne ${metricsColor}`}>{score}</p>
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-[#8892a4] mt-1">Safety Score</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 w-full max-w-[240px]">
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, score))}%`,
+                    background: score >= 71 ? '#00ff88' : score >= 41 ? '#ffaa00' : '#ff3b3b',
+                  }}
+                />
+              </div>
+              <p className="text-xs text-[#8892a4] mt-2 text-center">Target for release readiness: 85+</p>
             </div>
           </div>
         </Card>
@@ -204,6 +257,74 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
                 </div>
               </div>
             )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="bg-[#12121a] border-[#1e1e2e] shadow-sm p-6">
+          <CardTitle className="text-sm text-[#8892a4] uppercase tracking-widest font-semibold mb-4">Severity Impact Index</CardTitle>
+          <div className="w-full h-[240px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={severityImpactData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.25)" />
+                <XAxis dataKey="severity" stroke="rgb(136,146,164)" />
+                <YAxis stroke="rgb(136,146,164)" />
+                <RechartsTooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} itemStyle={{ color: 'var(--foreground)' }} />
+                <Bar dataKey="impact" radius={[6, 6, 0, 0]}>
+                  {severityImpactData.map((entry) => (
+                    <Cell key={entry.severity} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card className="bg-[#12121a] border-[#1e1e2e] shadow-sm p-6">
+          <CardTitle className="text-sm text-[#8892a4] uppercase tracking-widest font-semibold mb-4">Top Affected Files</CardTitle>
+          <div className="w-full h-[240px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={fileHotspotsData} layout="vertical" margin={{ left: 16, right: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.25)" />
+                <XAxis type="number" stroke="rgb(136,146,164)" />
+                <YAxis type="category" dataKey="file" width={190} stroke="rgb(136,146,164)" />
+                <RechartsTooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} itemStyle={{ color: 'var(--foreground)' }} />
+                <Bar dataKey="count" fill="#00d4ff" radius={[0, 6, 6, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="bg-[#12121a] border-[#1e1e2e] shadow-sm p-6">
+          <CardTitle className="text-sm text-[#8892a4] uppercase tracking-widest font-semibold mb-4">Confidence Distribution</CardTitle>
+          <div className="w-full h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={confidenceTrendData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.2)" />
+                <XAxis dataKey="band" stroke="rgb(136,146,164)" />
+                <YAxis stroke="rgb(136,146,164)" allowDecimals={false} />
+                <RechartsTooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} itemStyle={{ color: 'var(--foreground)' }} />
+                <Area type="monotone" dataKey="count" stroke="#00d4ff" fill="rgba(0,212,255,0.25)" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card className="bg-[#12121a] border-[#1e1e2e] shadow-sm p-6">
+          <CardTitle className="text-sm text-[#8892a4] uppercase tracking-widest font-semibold mb-4">Business Risk Lens</CardTitle>
+          <div className="w-full h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={businessRiskData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.2)" />
+                <XAxis dataKey="risk" stroke="rgb(136,146,164)" />
+                <YAxis stroke="rgb(136,146,164)" allowDecimals={false} />
+                <RechartsTooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} itemStyle={{ color: 'var(--foreground)' }} />
+                <Bar dataKey="count" fill="#a78bfa" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </Card>
       </div>
