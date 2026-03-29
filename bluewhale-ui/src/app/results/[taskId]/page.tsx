@@ -41,12 +41,36 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
   const score = task.quality_score ?? 100;
   const metricsColor = score >= 71 ? 'text-[#00ff88]' : score >= 41 ? 'text-[#ffaa00]' : 'text-[#ff2222]';
 
-  const criticalCount = issues.filter(i => i.severity === 'CRITICAL').length;
-  const highCount = issues.filter(i => i.severity === 'HIGH').length;
-  const mediumCount = issues.filter(i => i.severity === 'MEDIUM').length;
-  const lowCount = issues.filter(i => i.severity === 'LOW').length;
+  const normalizedIssues = issues.map((issue) => ({
+    ...issue,
+    severity: String(issue.severity || '').toUpperCase(),
+  }));
 
-  const filteredIssues = filterLevel === 'ALL' ? issues : issues.filter(i => i.severity === filterLevel);
+  const seenIssueKeys = new Set<string>();
+  const dedupedIssues = normalizedIssues.filter((issue) => {
+    const key = [
+      issue.severity,
+      issue.title || '',
+      issue.file_path || '',
+      issue.line_number ?? '',
+      issue.description || '',
+    ].join('|');
+
+    if (seenIssueKeys.has(key)) {
+      return false;
+    }
+    seenIssueKeys.add(key);
+    return true;
+  });
+
+  const criticalCount = dedupedIssues.filter((i) => i.severity === 'CRITICAL').length;
+  const highCount = dedupedIssues.filter((i) => i.severity === 'HIGH').length;
+  const mediumCount = dedupedIssues.filter((i) => i.severity === 'MEDIUM').length;
+  const lowCount = dedupedIssues.filter((i) => i.severity === 'LOW').length;
+
+  const filteredIssues = filterLevel === 'ALL'
+    ? dedupedIssues
+    : dedupedIssues.filter((i) => i.severity === filterLevel);
 
   const chartData = [
     { name: 'Critical', value: criticalCount, color: '#ef4444' },
@@ -84,7 +108,7 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
             <span className="text-3xl">🐋</span> Analysis Report
           </h1>
           <p className="text-[#8892a4] mt-2 ml-12">
-            <span className="text-white tracking-wide font-medium mr-2">{issues.length} vulnerabilities found</span>
+            <span className="text-white tracking-wide font-medium mr-2">{dedupedIssues.length} vulnerabilities found</span>
             | Scan completed in <b>{durationStr}s</b>
           </p>
           <p className="text-[#8892a4] text-sm ml-12 mt-1">Project: {projectName}</p>
@@ -92,14 +116,14 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
         <div className="flex gap-2">
           <Button
             variant="outline"
-            onClick={() => void downloadPDFReport(projectName, score, issues, durationStr + 's')}
+            onClick={() => void downloadPDFReport(projectName, score, dedupedIssues, durationStr + 's')}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export PDF
           </Button>
           <Button
             variant="outline"
-            onClick={() => downloadHTMLReport(projectName, score, issues, durationStr + 's')}
+            onClick={() => downloadHTMLReport(projectName, score, dedupedIssues, durationStr + 's')}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export HTML
@@ -191,7 +215,7 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
 
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
           {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(lvl => {
-             const count = lvl === 'ALL' ? issues.length : lvl === 'CRITICAL' ? criticalCount : lvl === 'HIGH' ? highCount : lvl === 'MEDIUM' ? mediumCount : lowCount;
+             const count = lvl === 'ALL' ? dedupedIssues.length : lvl === 'CRITICAL' ? criticalCount : lvl === 'HIGH' ? highCount : lvl === 'MEDIUM' ? mediumCount : lowCount;
              const active = filterLevel === lvl;
              return (
                <button key={lvl} onClick={() => setFilterLevel(lvl)} className={`px-4 py-1.5 rounded-full text-sm font-semibold capitalize border transition-colors ${active ? 'bg-[#00d4ff] text-black border-[#00d4ff]' : 'bg-transparent border-[#1e1e2e] text-[#8892a4] hover:border-[#00d4ff]/50'}`}>
