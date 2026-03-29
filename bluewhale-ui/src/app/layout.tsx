@@ -39,8 +39,8 @@ export default function RootLayout({
       <body className="min-h-full flex font-sans bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          forcedTheme="light"
+          defaultTheme="dark"
+          forcedTheme="dark"
           disableTransitionOnChange
         >
           <Sidebar />
