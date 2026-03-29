@@ -8,7 +8,7 @@ function escapeHtml(value: string): string {
 }
 
 export function downloadHTMLReport(projectName: string, score: number, issues: any[], duration: string) {
-  const date = new Date().toLocaleString();
+  const date = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
   
   const issuesHtml = issues.map(issue => {
     let extra = '';
@@ -165,7 +165,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
         <div class="brand">🐋 <div>BlueWhale<span class="brand-sub">Security</span></div></div>
         <div class="meta">
           <strong>Project:</strong> ${projectName} <br/>
-          <strong>Date:</strong> ${date} <br/>
+          <strong>Date (IST):</strong> ${date} <br/>
           <strong>Duration:</strong> ${duration}
         </div>
       </div>
@@ -209,13 +209,52 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   URL.revokeObjectURL(url);
 }
 
+async function buildLogoImageDataUrl(): Promise<string> {
+  const canvas = document.createElement('canvas');
+  canvas.width = 420;
+  canvas.height = 120;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return '';
+  }
+
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#00d4ff';
+  ctx.font = '700 26px sans-serif';
+  ctx.fillText('BlueWhale', 88, 52);
+  ctx.font = '700 12px sans-serif';
+  ctx.fillText('SECURITY', 92, 74);
+
+  ctx.font = '700 48px serif';
+  ctx.fillText('🐋', 24, 72);
+
+  return canvas.toDataURL('image/png');
+}
+
+function addPageNumbers(doc: any) {
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    doc.setPage(page);
+    const width = doc.internal.pageSize.getWidth();
+    const height = doc.internal.pageSize.getHeight();
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(130, 130, 130);
+    doc.text(`Page ${page} of ${pages}`, width - 92, height - 20);
+  }
+}
+
 export async function downloadPDFReport(projectName: string, score: number, issues: any[], duration: string) {
   const { jsPDF } = await import('jspdf');
 
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 48;
   const contentWidth = pageWidth - margin * 2;
+  const generatedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 
   const severityCounts = {
     critical: issues.filter(i => String(i.severity || '').toUpperCase() === 'CRITICAL').length,
@@ -231,20 +270,64 @@ export async function downloadPDFReport(projectName: string, score: number, issu
     return y + lines.length * (fontSize + 3);
   };
 
-  let y = 56;
+  // Cover page
+  doc.setFillColor(10, 10, 15);
+  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+  doc.setDrawColor(0, 212, 255);
+  doc.setLineWidth(2);
+  doc.line(margin, 96, pageWidth - margin, 96);
+
+  const logoData = await buildLogoImageDataUrl();
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', margin, 36, 210, 60);
+  }
+
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(0, 212, 255);
-  doc.setFontSize(22);
-  doc.text('BlueWhale Security Report', margin, y);
-  y += 18;
-  doc.setFontSize(10);
-  doc.text('SECURITY', margin, y);
+  doc.setFontSize(32);
+  doc.text('Security Assessment', margin, 174);
 
-  y += 24;
+  doc.setFontSize(14);
+  doc.setTextColor(180, 191, 211);
+  doc.text('Branded Vulnerability Report', margin, 198);
+
+  doc.setFillColor(18, 18, 26);
+  doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'F');
+  doc.setDrawColor(30, 30, 46);
+  doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'S');
+
+  doc.setTextColor(226, 232, 240);
+  doc.setFontSize(12);
+  doc.text(`Project: ${projectName}`, margin + 16, 264);
+  doc.text(`Generated (IST): ${generatedAt}`, margin + 16, 292);
+  doc.text(`Duration: ${duration}`, margin + 16, 320);
+  doc.text(`Safety Security Score: ${score}`, margin + 16, 348);
+
+  doc.setTextColor(136, 146, 164);
+  doc.setFontSize(10);
+  doc.text('BlueWhale Security', margin, pageHeight - 34);
+
+  doc.addPage();
+
+  // Summary page
+  let y = 56;
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', margin, 18, 160, 46);
+  }
+  doc.setDrawColor(0, 212, 255);
+  doc.setLineWidth(1.2);
+  doc.line(margin, 74, pageWidth - margin, 74);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(8, 8, 8);
+  doc.setFontSize(20);
+  doc.text('Executive Summary', margin, y + 34);
+  y += 56;
+
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(60, 60, 60);
   y = writeWrapped(`Project: ${projectName}`, y, 11);
-  y = writeWrapped(`Generated: ${new Date().toLocaleString()}`, y, 11);
+  y = writeWrapped(`Generated (IST): ${generatedAt}`, y, 11);
   y = writeWrapped(`Duration: ${duration}`, y, 11);
 
   y += 10;
@@ -261,6 +344,9 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   y += 14;
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(0, 0, 0);
+  doc.setDrawColor(0, 212, 255);
+  doc.setLineWidth(1);
+  doc.line(margin, y - 8, pageWidth - margin, y - 8);
   y = writeWrapped('Findings', y, 14);
 
   doc.setFont('helvetica', 'normal');
@@ -304,6 +390,8 @@ export async function downloadPDFReport(projectName: string, score: number, issu
 
     y += 14;
   }
+
+  addPageNumbers(doc);
 
   doc.save(`BlueWhale_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`);
 }
