@@ -10,6 +10,7 @@ export interface Project {
 }
 
 export interface Task {
+  project?: Project;
   id: string;
   status: "pending" | "running" | "completed" | "failed";
   quality_score?: number;
