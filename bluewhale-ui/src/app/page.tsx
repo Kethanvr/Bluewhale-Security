@@ -18,6 +18,7 @@ export default function Home() {
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState('javascript');
   const [loading, setLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState(0);
   const [error, setError] = useState('');
   const [recentTasks, setRecentTasks] = useState<Task[]>([]);
 
@@ -31,6 +32,17 @@ export default function Home() {
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState('');
   const [configSuccess, setConfigSuccess] = useState(false);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (loading) {
+      setLoadingStep(0);
+      interval = setInterval(() => {
+        setLoadingStep(prev => (prev < 4 ? prev + 1 : prev));
+      }, 2500);
+    }
+    return () => clearInterval(interval);
+  }, [loading]);
 
   useEffect(() => {
     getRecentTasks(5).then(setRecentTasks).catch(console.warn);
@@ -145,7 +157,34 @@ export default function Home() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
-          <Tabs defaultValue="github" className="w-full">
+          
+          {loading ? (
+            <Card className="bg-card text-card-foreground border-border min-h-[400px] flex flex-col items-center justify-center p-8 space-y-6">
+              <div className="relative w-24 h-24 flex items-center justify-center">
+                <div className="absolute inset-0 border-t-2 border-primary rounded-full animate-spin"></div>
+                <div className="absolute inset-2 border-r-2 border-primary/50 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}></div>
+                <Code2 className="w-8 h-8 text-primary animate-pulse" />
+              </div>
+              <div className="text-center space-y-2">
+                <h3 className="text-xl font-bold font-syne text-foreground tracking-wide">
+                  {loadingStep === 0 && "Parsing source code..."}
+                  {loadingStep === 1 && "Constructing AST mapping..."}
+                  {loadingStep === 2 && "Analyzing context against security rules..."}
+                  {loadingStep === 3 && "Running LLM vulnerability checks..."}
+                  {loadingStep === 4 && "Finalizing report..."}
+                </h3>
+                <p className="text-sm text-muted-foreground animate-pulse">This operation usually takes 10 to 30 seconds.</p>
+              </div>
+              <div className="w-full max-w-md bg-muted rounded-full h-2 mt-4 overflow-hidden">
+                <div 
+                  className="bg-primary h-2 rounded-full transition-all duration-1000 ease-in-out" 
+                  style={{ width: `${(loadingStep + 1) * 20}%` }}
+                ></div>
+              </div>
+            </Card>
+          ) : (
+            <Tabs defaultValue="github" className="w-full">
+
             <TabsList className="grid w-full grid-cols-3 bg-card text-card-foreground">
               <TabsTrigger value="github" className="data-[state=active]:bg-muted data-[state=active]:text-primary"><GitBranch className="w-4 h-4 mr-2" /> GitHub</TabsTrigger>
               <TabsTrigger value="file" className="data-[state=active]:bg-muted data-[state=active]:text-primary"><Upload className="w-4 h-4 mr-2" /> Single File</TabsTrigger>
@@ -238,6 +277,7 @@ export default function Home() {
             </TabsContent>
 
           </Tabs>
+          )}
         </div>
 
         <div className="space-y-6">
