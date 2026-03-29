@@ -135,6 +135,8 @@ export default function Home() {
         quality_score: scan.instant?.quality_score ?? 0,
         analysis_time: scan.instant?.analysis_time ?? 0,
         issues: Array.isArray(parsed?.issues) ? parsed.issues : [],
+        source_code: '',
+        language: scan.instant?.language || 'unknown',
       };
       sessionStorage.setItem('instant_scan', JSON.stringify(payload));
       router.push('/results/instant');
@@ -178,8 +180,13 @@ export default function Home() {
       setError('');
       try {
         const result = await scanInstantContext(text, file.name.split('.').pop() || 'unknown');
+        const payload = {
+          ...result,
+          source_code: text,
+          language: file.name.split('.').pop() || 'unknown',
+        };
         addEstimatedTokenUsage(text.length, JSON.stringify(result).length);
-        sessionStorage.setItem('instant_scan', JSON.stringify(result));
+        sessionStorage.setItem('instant_scan', JSON.stringify(payload));
         router.push('/results/instant');
       } catch (err: any) {
         setError(err.message || 'Error occurred during scan');
@@ -197,10 +204,15 @@ export default function Home() {
 
     try {
       const result = await scanInstantContext(code, language);
+      const payload = {
+        ...result,
+        source_code: code,
+        language,
+      };
       addEstimatedTokenUsage(code.length, JSON.stringify(result).length);
       // For instant scan, we might redirect to a generic result page or store in state
       // We will pass the data via state or query to a new route, but for now fallback logic:
-      sessionStorage.setItem('instant_scan', JSON.stringify(result));
+      sessionStorage.setItem('instant_scan', JSON.stringify(payload));
       router.push(`/results/instant`); 
     } catch (err: any) {
       setError(err.message || 'Error occurred');
