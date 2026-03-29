@@ -53,6 +53,18 @@ class LLMService:
     
     @property
     def config(self) -> LLMConfig:
+        if self._config is None:
+            config = self._init_config()
+            logger.info("================ LLM CONFIGURATION STAGE ================")
+            logger.info(f"➜ Engine: {config.provider.value.upper()}")
+            logger.info(f"➜ Target Model: {config.model}")
+            if config.base_url: logger.info(f"➜ Custom Base URL: {config.base_url}")
+            logger.info("=========================================================")
+            self._config = config
+            
+        return self._config
+
+    def _init_config(self) -> LLMConfig:
         """
         getLLMConfiguration
         
@@ -69,27 +81,25 @@ class LLMService:
             provider_str = user_llm_config.get('llmProvider') or getattr(settings, 'LLM_PROVIDER', 'openai')
             provider = self._parse_provider(provider_str)
             
+            #  If the user explicitly provided a provider in the frontend, do not fall back to .env for keys/models
+            is_explicit_user_provider = bool(user_llm_config.get('llmProvider'))
+            
             #  API Key Priority: User Configuration > General configuration of environment variables > Environment variable platform-specific configuration
-            api_key = (
-                user_llm_config.get('llmApiKey') or
-                getattr(settings, 'LLM_API_KEY', '') or
-                self._get_provider_api_key_from_user_config(provider, user_llm_config) or
-                self._get_provider_api_key(provider)
-            )
+            api_key = user_llm_config.get('llmApiKey')
+            if not api_key: api_key = self._get_provider_api_key_from_user_config(provider, user_llm_config)
+            if not api_key and not is_explicit_user_provider: api_key = getattr(settings, 'LLM_API_KEY', '')
+            if not api_key and not is_explicit_user_provider: api_key = self._get_provider_api_key(provider)
+            
             
             #  Base URL Priority: User Configuration > environment variables
-            base_url = (
-                user_llm_config.get('llmBaseUrl') or
-                getattr(settings, 'LLM_BASE_URL', None) or
-                self._get_provider_base_url(provider)
-            )
+            base_url = user_llm_config.get('llmBaseUrl')
+            if not base_url and not is_explicit_user_provider: base_url = getattr(settings, 'LLM_BASE_URL', None)
+            if not base_url: base_url = self._get_provider_base_url(provider)
             
             #  Model Priority: User Configuration > environment variables > Default model
-            model = (
-                user_llm_config.get('llmModel') or
-                getattr(settings, 'LLM_MODEL', '') or
-                DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
-            )
+            model = user_llm_config.get('llmModel')
+            if not model and not is_explicit_user_provider: model = getattr(settings, 'LLM_MODEL', '')
+            if not model: model = DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
             
             #  Timeout Priority: User Configuration (milliseconds) > Environment variable (seconds)
             timeout_ms = user_llm_config.get('llmTimeout')
@@ -1060,11 +1070,13 @@ Please analyze the following code:
                         PromptTemplate.template_type == 'system'
                     )
                 )
-                template = result.scalar_one_or_none()
+                template = result.scalars().first()
                 if template:
                     output_language = self._get_output_language()
                     custom_prompt = template.content_zh if output_language == 'zh-CN' else template.content_en
-                    logger.info(f" Use default prompt word template: {template.name}")
+                    logger.info(f" [Step 1] Loading Rule Template: {template.name}")
+                    
+            logger.info(" [Step 2] Building AST and formatting context...")
             
             # Get ruleset
             if rule_set_id:
