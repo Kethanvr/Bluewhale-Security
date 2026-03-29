@@ -80,6 +80,10 @@ class LLMService:
             #  Provider Priority: User Configuration > environment variables
             provider_str = user_llm_config.get('llmProvider') or getattr(settings, 'LLM_PROVIDER', 'openai')
             provider = self._parse_provider(provider_str)
+
+            environment = str(getattr(settings, 'ENVIRONMENT', 'development')).lower()
+            if environment in {'prod', 'production'} and provider == LLMProvider.OLLAMA:
+                raise ValueError('Local Ollama provider is disabled in production. Please use a managed provider such as Gemini.')
             
             # Only fallback to .env settings if the requested provider matches the .env provider
             env_provider_str = getattr(settings, 'LLM_PROVIDER', 'openai')
