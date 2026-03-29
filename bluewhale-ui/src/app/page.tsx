@@ -8,8 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { createProject, startScan, getRecentTasks, scanInstantContext, Task, getConfig, updateConfig } from '@/lib/api';
-import { GitBranch, Upload, Code2, Play, Settings, Eye, EyeOff, FileText } from 'lucide-react';
+import { createProject, startScan, getRecentTasks, scanInstantContext, Task, getConfig, getInstantHistory } from '@/lib/api';
+import { GitBranch, Upload, Code2, Play, Activity, FileText } from 'lucide-react';
+
+const DEFAULT_DAILY_TOKEN_BUDGET = 1_000_000;
+
+function getISTDateKey() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
 
 export default function Home() {
   const router = useRouter();
@@ -21,18 +27,9 @@ export default function Home() {
   const [loadingStep, setLoadingStep] = useState(0);
   const [error, setError] = useState('');
   const [recentTasks, setRecentTasks] = useState<Task[]>([]);
-
-  // Config State
-  const [provider, setProvider] = useState('gemini');
   const [savedProvider, setSavedProvider] = useState('gemini');
-  const [geminiKey, setGeminiKey] = useState('');
-  const [showKey, setShowKey] = useState(false);
-  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
-  const [ollamaUrl, setOllamaUrl] = useState('http://localhost:11434');
-  const [ollamaModel, setOllamaModel] = useState('ollama/qwen2.5-coder:7b');
-  const [configSaving, setConfigSaving] = useState(false);
-  const [configError, setConfigError] = useState('');
-  const [configSuccess, setConfigSuccess] = useState(false);
+  const [estimatedTokenUsed, setEstimatedTokenUsed] = useState(0);
+  const [tokenBudget, setTokenBudget] = useState(DEFAULT_DAILY_TOKEN_BUDGET);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -46,54 +43,39 @@ export default function Home() {
   }, [loading]);
 
   useEffect(() => {
-    getRecentTasks(5).then(setRecentTasks).catch(console.warn);
-    getConfig().then(data => {
-      if (data && data.llmConfig) {
-        setProvider(data.llmConfig.llmProvider || 'gemini');
-        setSavedProvider(data.llmConfig.llmProvider || 'gemini');
-        setSavedProvider(data.llmConfig.llmProvider || 'gemini');
-        if (data.llmConfig.geminiApiKey) setGeminiKey(data.llmConfig.geminiApiKey);
-        if (data.llmConfig.ollamaBaseUrl) setOllamaUrl(data.llmConfig.ollamaBaseUrl);
-        if (data.llmConfig.llmProvider === 'gemini' && data.llmConfig.llmModel) setGeminiModel(data.llmConfig.llmModel);
-        if (data.llmConfig.llmProvider === 'ollama' && data.llmConfig.llmModel) setOllamaModel(data.llmConfig.llmModel);
-      }
-    }).catch(console.warn);
+    Promise.all([getRecentTasks(5), getConfig(), getInstantHistory(100)])
+      .then(([tasks, config, instantHistory]) => {
+        setRecentTasks(tasks);
+        if (config?.llmConfig?.llmProvider) {
+          setSavedProvider(config.llmConfig.llmProvider);
+        }
+
+        const historyEstimate = instantHistory.reduce((acc, item) => {
+          const outputChars = (item.analysis_result || '').length;
+          return acc + Math.round(outputChars / 4);
+        }, 0);
+
+        const dayKey = getISTDateKey();
+        const localBucketKey = `bw_token_used_${dayKey}`;
+        const localEstimate = Number(localStorage.getItem(localBucketKey) || '0');
+        setEstimatedTokenUsed(Math.max(historyEstimate, localEstimate));
+
+        const storedBudget = Number(localStorage.getItem('bw_token_free_tier_budget') || DEFAULT_DAILY_TOKEN_BUDGET);
+        if (!Number.isNaN(storedBudget) && storedBudget > 0) {
+          setTokenBudget(storedBudget);
+        }
+      })
+      .catch(console.warn);
   }, []);
 
-  const handleSaveConfig = async () => {
-    setConfigSaving(true);
-    setConfigError('');
-    setConfigSuccess(false);
-    try {
-      const payload: any = {
-        llmConfig: { llmProvider: provider }
-      };
-      if (provider === 'gemini') {
-        payload.llmConfig.geminiApiKey = geminiKey;
-        payload.llmConfig.llmApiKey = geminiKey;
-        payload.llmConfig.llmModel = geminiModel;
-        // explicitly clear base url to prevent litellm proxying gemini calls
-        payload.llmConfig.llmBaseUrl = "";
-        payload.llmConfig.ollamaBaseUrl = "";
-      } else if (provider === 'ollama') {
-        payload.llmConfig.ollamaBaseUrl = ollamaUrl;
-        payload.llmConfig.llmBaseUrl = ollamaUrl;
-        payload.llmConfig.llmModel = ollamaModel;
-        // explicitly clear gemini key when using ollama
-        payload.llmConfig.geminiApiKey = "";
-        payload.llmConfig.llmApiKey = "";
-      }
-      
-      await updateConfig(payload);
-      setConfigSuccess(true);
-      setSavedProvider(provider);
-      setSavedProvider(provider);
-      setTimeout(() => setConfigSuccess(false), 3000);
-    } catch (e: any) {
-      setConfigError(e.message);
-    } finally {
-      setConfigSaving(false);
-    }
+  const addEstimatedTokenUsage = (inputChars: number, outputChars: number) => {
+    const estimated = Math.max(1, Math.round((inputChars + outputChars) / 4));
+    const dayKey = getISTDateKey();
+    const bucketKey = `bw_token_used_${dayKey}`;
+    const current = Number(localStorage.getItem(bucketKey) || '0');
+    const next = current + estimated;
+    localStorage.setItem(bucketKey, String(next));
+    setEstimatedTokenUsed((prev) => Math.max(prev, next));
   };
 
   const handleRepoScan = async (e: React.FormEvent) => {
@@ -131,6 +113,7 @@ export default function Home() {
       setError('');
       try {
         const result = await scanInstantContext(text, file.name.split('.').pop() || 'unknown');
+        addEstimatedTokenUsage(text.length, JSON.stringify(result).length);
         sessionStorage.setItem('instant_scan', JSON.stringify(result));
         router.push('/results/instant');
       } catch (err: any) {
@@ -149,6 +132,7 @@ export default function Home() {
 
     try {
       const result = await scanInstantContext(code, language);
+      addEstimatedTokenUsage(code.length, JSON.stringify(result).length);
       // For instant scan, we might redirect to a generic result page or store in state
       // We will pass the data via state or query to a new route, but for now fallback logic:
       sessionStorage.setItem('instant_scan', JSON.stringify(result));
@@ -232,7 +216,6 @@ export default function Home() {
                     {error && <p className="text-red-600 text-sm">{error}</p>}
                     <p className="text-xs text-muted-foreground text-center mb-4">
               Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
-              {provider !== savedProvider && <span className="text-[#ffaa00] ml-2">(Unsaved changes in configuration tab)</span>}
             </p>
             <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                       {loading ? 'Initializing...' : <><Play className="w-4 h-4 mr-2" /> Start Security Scan</>}
@@ -298,97 +281,24 @@ export default function Home() {
         <div className="space-y-6">
           <Card className="bg-card text-card-foreground border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2"><Settings className="w-5 h-5"/> Configuration</CardTitle>
-              <CardDescription>Configure your LLM provider for analysis.</CardDescription>
+              <CardTitle className="text-lg flex items-center gap-2"><Activity className="w-5 h-5"/> API Token Usage</CardTitle>
+              <CardDescription>Estimated daily usage in IST timezone.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <Button 
-                  variant={provider === 'gemini' ? 'default' : 'outline'} 
-                  onClick={() => setProvider('gemini')}
-                  className={provider === 'gemini' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border-border bg-background text-muted-foreground'}
-                  size="sm"
-                >
-                  Google Gemini
-                </Button>
-                <Button 
-                  variant={provider === 'ollama' ? 'default' : 'outline'} 
-                  onClick={() => setProvider('ollama')}
-                  className={provider === 'ollama' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border-border bg-background text-muted-foreground'}
-                  size="sm"
-                >
-                  Local Ollama
-                </Button>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] p-3">
+                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Used</p>
+                  <p className="text-2xl font-bold text-[#00d4ff]">{estimatedTokenUsed.toLocaleString('en-IN')}</p>
+                </div>
+                <div className="rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] p-3">
+                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Left</p>
+                  <p className="text-2xl font-bold text-[#00ff88]">{Math.max(0, tokenBudget - estimatedTokenUsed).toLocaleString('en-IN')}</p>
+                </div>
               </div>
-
-              {provider === 'gemini' && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">Gemini API Key</label>
-                    <div className="relative">
-                      <Input 
-                        type={showKey ? "text" : "password"}
-                        placeholder="AIza..." 
-                        value={geminiKey} 
-                        onChange={(e) => setGeminiKey(e.target.value)} 
-                        className="bg-background border-border text-foreground pr-10"
-                      />
-                      <button 
-                        type="button" 
-                        onClick={() => setShowKey(!showKey)} 
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Get your key from Google AI Studio.</p>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">Model Name</label>
-                    <Input 
-                      placeholder="gemini-2.5-flash" 
-                      value={geminiModel} 
-                      onChange={(e) => setGeminiModel(e.target.value)} 
-                      className="bg-background border-border text-foreground"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {provider === 'ollama' && (
-                <div className="space-y-2">
-                  <div className="p-3 bg-muted/50 border border-border rounded-md text-sm text-muted-foreground mb-3">
-                    <p className="font-medium text-foreground mb-1">Make sure Ollama is running:</p>
-                    <code className="bg-black px-2 py-1 rounded text-primary">ollama run qwen2.5-coder:7b</code>
-                  </div>
-                  <label className="text-sm text-muted-foreground">Ollama Base URL</label>
-                  <Input 
-                    placeholder="http://localhost:11434" 
-                    value={ollamaUrl} 
-                    onChange={(e) => setOllamaUrl(e.target.value)} 
-                    className="bg-background border-border text-foreground mb-2"
-                  />
-                  <label className="text-sm text-muted-foreground">Model Name</label>
-                  <Input 
-                    placeholder="ollama/qwen2.5-coder:7b" 
-                    value={ollamaModel} 
-                    onChange={(e) => setOllamaModel(e.target.value)} 
-                    className="bg-background border-border text-foreground"
-                  />
-                </div>
-              )}
-
-              {configError && <p className="text-red-600 text-xs">{configError}</p>}
-              {configSuccess && <p className="text-green-600 text-xs">Configuration saved successfully!</p>}
-              
-              <Button 
-                onClick={handleSaveConfig} 
-                disabled={configSaving} 
-                className="w-full bg-muted border border-border hover:bg-muted/80 text-foreground"
-                size="sm"
-              >
-                {configSaving ? 'Saving...' : 'Save Configuration'}
-              </Button>
+              <p className="text-xs text-[#8892a4]">
+                Active provider: <span className="uppercase text-[#00d4ff] font-semibold">{savedProvider}</span><br/>
+                Open <span className="text-slate-100">Settings</span> from sidebar to change provider and daily budget.
+              </p>
             </CardContent>
           </Card>
 
