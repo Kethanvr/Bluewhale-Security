@@ -65,9 +65,14 @@ export async function getTaskIssues(taskId: string): Promise<Issue[]> {
 }
 
 export async function getRecentTasks(limit = 10): Promise<Task[]> {
-  const res = await fetch(`${API_BASE}/tasks/?limit=${limit}`);
-  if (!res.ok) throw new Error("Failed to fetch recent tasks");
-  return res.json();
+  try {
+    const res = await fetch(`${API_BASE}/tasks/?limit=${limit}`);
+    if (!res.ok) throw new Error("Failed to fetch recent tasks");
+    return res.json();
+  } catch (error) {
+    console.warn("Could not fetch recent tasks via API, backend may be down.");
+    return [];
+  }
 }
 
 export async function scanInstantContext(code: string, language: string) {
@@ -77,5 +82,26 @@ export async function scanInstantContext(code: string, language: string) {
     body: JSON.stringify({ code, language }),
   });
   if (!res.ok) throw new Error("Failed to run instant scan");
+  return res.json();
+}
+
+export async function getConfig() {
+  try {
+    const res = await fetch(`${API_BASE}/config/me`);
+    if (!res.ok) throw new Error("Failed to fetch config");
+    return res.json();
+  } catch (error) {
+    console.warn("Could not fetch config via API, backend may be down.");
+    return null;
+  }
+}
+
+export async function updateConfig(data: any) {
+  const res = await fetch(`${API_BASE}/config/me`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error("Failed to update config");
   return res.json();
 }
