@@ -1,3 +1,10 @@
+import {
+  getBusinessRiskLabel,
+  getConfidenceScore,
+  getEvidenceStrength,
+  getSafeExploitSimulation,
+} from '@/lib/finding-intelligence';
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -149,6 +156,10 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   
   const issuesHtml = normalizedIssues.map(issue => {
     const { before, patch } = buildBeforeAndPatch(issue, sourceCode);
+    const confidenceScore = getConfidenceScore(issue);
+    const evidenceStrength = getEvidenceStrength(issue);
+    const businessRisk = getBusinessRiskLabel(issue);
+    const simulationSteps = getSafeExploitSimulation(issue);
     let extra = '';
     const fixText = issue.fix_suggestion || issue.suggestion;
     if (fixText) extra += `<p class="fix"><strong>Recommended Modification:</strong> ${escapeHtml(String(fixText))}</p>`;
@@ -171,6 +182,26 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
           <div class="diff-title">Suggested Fix Patch</div>
           <pre>${escapeHtml(patch)}</pre>
         </div>
+      </div>
+      <div class="intel-grid">
+        <div class="intel-card">
+          <div class="intel-label">Confidence Score</div>
+          <div class="intel-value">${confidenceScore}%</div>
+        </div>
+        <div class="intel-card">
+          <div class="intel-label">Evidence Strength</div>
+          <div class="intel-value">${escapeHtml(evidenceStrength)}</div>
+        </div>
+        <div class="intel-card risk">
+          <div class="intel-label">Risk-to-Business</div>
+          <div class="intel-value risk-text">${escapeHtml(businessRisk)}</div>
+        </div>
+      </div>
+      <div class="simulation">
+        <div class="simulation-title">Exploit Simulation Mode (Safe)</div>
+        <ol>
+          ${simulationSteps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}
+        </ol>
       </div>
       <p>${escapeHtml(String(issue.description || ''))}</p>
       ${extra}
@@ -414,6 +445,72 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
         grid-template-columns: 1fr;
       }
     }
+
+    .intel-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .intel-card {
+      border: 1px solid #2b3550;
+      border-radius: 8px;
+      background: #11182a;
+      padding: 10px;
+    }
+    .intel-card.risk {
+      border-color: #4a3b5f;
+      background: #1a1526;
+    }
+    .intel-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #9ab5ff;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .intel-value {
+      font-size: 17px;
+      font-weight: 800;
+      color: #e8f1ff;
+    }
+    .intel-value.risk-text {
+      font-size: 13px;
+      line-height: 1.4;
+      color: #f0e6ff;
+    }
+
+    .simulation {
+      margin-bottom: 14px;
+      border: 1px solid #7a3f57;
+      border-radius: 8px;
+      background: #170f14;
+      padding: 10px 12px;
+    }
+    .simulation-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #ff9cb0;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .simulation ol {
+      margin: 0;
+      padding-left: 16px;
+      color: #ffd6df;
+      font-size: 12px;
+    }
+    .simulation li {
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 900px) {
+      .intel-grid {
+        grid-template-columns: 1fr;
+      }
+    }
     
     .fix { color: #22c55e !important; }
     .vibe { color: #a855f7 !important; border: 1px solid rgba(168,85,247,0.3); padding: 6px 12px; border-radius: 4px; display: inline-block; margin-bottom:16px;}
@@ -646,6 +743,53 @@ export async function downloadPDFReport(projectName: string, score: number, issu
     return y + panelHeight + 8;
   };
 
+  const drawFindingIntelligence = (issue: any, y: number) => {
+    const confidence = getConfidenceScore(issue);
+    const evidence = getEvidenceStrength(issue);
+    const risk = getBusinessRiskLabel(issue);
+    const simulation = getSafeExploitSimulation(issue);
+
+    const panelHeight = 96;
+    if (y + panelHeight > 760) {
+      doc.addPage();
+      y = 56;
+    }
+
+    doc.setFillColor(241, 246, 255);
+    doc.setDrawColor(198, 215, 239);
+    doc.roundedRect(margin, y - 6, contentWidth, panelHeight, 6, 6, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(71, 93, 122);
+    doc.text('FINDING INTELLIGENCE', margin + 10, y + 7);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(38, 57, 84);
+    doc.text(`Confidence Score: ${confidence}%`, margin + 10, y + 24);
+    doc.text(`Evidence Strength: ${evidence}`, margin + 10, y + 40);
+    doc.text(`Risk-to-Business: ${risk}`, margin + 10, y + 56);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(132, 59, 81);
+    doc.text('SAFE EXPLOIT SIMULATION', margin + 10, y + 74);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(104, 44, 62);
+    doc.setFontSize(8.5);
+    let stepY = y + 88;
+    for (let i = 0; i < simulation.length; i += 1) {
+      const line = `${i + 1}. ${simulation[i]}`;
+      const wrapped = doc.splitTextToSize(line, contentWidth - 20);
+      doc.text(wrapped, margin + 10, stepY);
+      stepY += wrapped.length * 10;
+    }
+
+    return Math.max(y + panelHeight + 8, stepY + 2);
+  };
+
   // Cover page
   doc.setFillColor(244, 248, 255);
   doc.rect(0, 0, pageWidth, pageHeight, 'F');
@@ -677,17 +821,30 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   doc.setTextColor(79, 101, 128);
   doc.text('Branded Vulnerability Report', margin, 198);
 
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11.5);
+  doc.setTextColor(66, 87, 114);
+  const introLines = doc.splitTextToSize(
+    'BlueWhale Security helps engineering teams detect, prioritize, and remediate security vulnerabilities with AI-assisted evidence, risk context, and fix guidance.',
+    contentWidth
+  );
+  doc.text(introLines, margin, 220);
+
   doc.setFillColor(255, 255, 255);
-  doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'F');
+  doc.roundedRect(margin, 248, contentWidth, 152, 10, 10, 'F');
   doc.setDrawColor(207, 223, 242);
-  doc.roundedRect(margin, 230, contentWidth, 152, 10, 10, 'S');
+  doc.roundedRect(margin, 248, contentWidth, 152, 10, 10, 'S');
 
   doc.setTextColor(41, 62, 89);
   doc.setFontSize(12);
-  doc.text(`Project: ${projectName}`, margin + 16, 264);
-  doc.text(`Generated (IST): ${generatedAt}`, margin + 16, 292);
-  doc.text(`Duration: ${duration}`, margin + 16, 320);
-  doc.text(`Safety Security Score: ${score}`, margin + 16, 348);
+  doc.text(`Project: ${projectName}`, margin + 16, 282);
+  doc.text(`Generated (IST): ${generatedAt}`, margin + 16, 310);
+  doc.text(`Duration: ${duration}`, margin + 16, 338);
+  doc.text(`Safety Security Score: ${score}`, margin + 16, 366);
+
+  doc.setFontSize(10.5);
+  doc.setTextColor(84, 109, 139);
+  doc.text('Slogan: Find vulnerabilities before they find you.', margin + 16, 390);
 
   doc.setTextColor(90, 114, 142);
   doc.setFontSize(10);
@@ -764,6 +921,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
     );
     y = drawCodeCanvas(issue, y + 2);
     y = drawDiffPanels(issue, y);
+    y = drawFindingIntelligence(issue, y);
     y = writeWrapped(`Description: ${String(issue.description || 'N/A')}`, y, 10);
 
     const fixText = issue.fix_suggestion || issue.suggestion;
@@ -781,6 +939,43 @@ export async function downloadPDFReport(projectName: string, score: number, issu
 
     y += 14;
   }
+
+  doc.addPage();
+  doc.setFillColor(248, 251, 255);
+  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+  doc.setFillColor(231, 242, 255);
+  doc.rect(0, 0, pageWidth, 118, 'F');
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', margin, 30, 186, 54);
+  }
+
+  doc.setDrawColor(0, 124, 176);
+  doc.setLineWidth(2);
+  doc.line(margin, 106, pageWidth - margin, 106);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(24);
+  doc.setTextColor(11, 92, 137);
+  doc.text('Thank You', margin, 182);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  doc.setTextColor(66, 87, 114);
+  const closing = doc.splitTextToSize(
+    'BlueWhale Security turns AI code findings into actionable remediation with confidence scoring, evidence quality, business impact mapping, and safe simulation guidance.',
+    contentWidth
+  );
+  doc.text(closing, margin, 212);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(84, 109, 139);
+  doc.text('Slogan: Proudly building safer code.', margin, 274);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(94, 118, 145);
+  doc.text('BlueWhale Security • confidence engine for secure development', margin, pageHeight - 42);
 
   addPageNumbers(doc);
 
