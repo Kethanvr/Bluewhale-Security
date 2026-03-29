@@ -19,7 +19,7 @@ export default function HistoryPage() {
       setTasks(data);
       setLoading(false);
     }).catch(err => {
-      console.error(err);
+      console.warn("Could not fetch tasks");;
       setLoading(false);
     });
   }, []);
