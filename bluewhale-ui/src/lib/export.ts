@@ -33,7 +33,87 @@ function dedupeIssues(issues: any[]) {
     });
 }
 
-export function downloadHTMLReport(projectName: string, score: number, issues: any[], duration: string) {
+type CodeLine = {
+  number: number;
+  content: string;
+  focus: boolean;
+};
+
+function getIssueCodeCanvasLines(issue: any, sourceCode?: string): CodeLine[] {
+  const lineNumber = Number(issue?.line_number || 0);
+  const hasSourceCode = typeof sourceCode === 'string' && sourceCode.trim().length > 0;
+
+  if (hasSourceCode && lineNumber > 0) {
+    const lines = sourceCode.split('\n');
+    const safeLine = Math.max(1, Math.min(lineNumber, lines.length));
+    const start = Math.max(1, safeLine - 5);
+    const end = Math.min(lines.length, safeLine + 5);
+    const view: CodeLine[] = [];
+
+    for (let current = start; current <= end; current += 1) {
+      view.push({
+        number: current,
+        content: lines[current - 1] ?? '',
+        focus: current === safeLine,
+      });
+    }
+    return view;
+  }
+
+  const snippet = String(issue?.code_snippet || '').trim();
+  if (!snippet) {
+    return [];
+  }
+
+  const snippetLines = snippet.split('\n');
+  const inferredCenter = Math.max(1, Math.ceil(snippetLines.length / 2));
+  const startLine = lineNumber > 0 ? Math.max(1, lineNumber - inferredCenter + 1) : 1;
+
+  return snippetLines.map((content, index) => {
+    const line = startLine + index;
+    return {
+      number: line,
+      content,
+      focus: lineNumber > 0 ? line === lineNumber : index + 1 === inferredCenter,
+    };
+  });
+}
+
+function renderHtmlCodeCanvas(issue: any, sourceCode?: string): string {
+  const lines = getIssueCodeCanvasLines(issue, sourceCode);
+  const lineNumber = Number(issue?.line_number || 0);
+
+  if (lines.length === 0) {
+    return `
+      <div class="code-canvas-empty">
+        Source reference is unavailable for this finding.
+      </div>
+    `;
+  }
+
+  const rows = lines
+    .map(
+      (line) => `
+      <div class="code-row ${line.focus ? 'focus' : ''}">
+        <span class="code-line-no">${line.number}</span>
+        <span class="code-line-content">${escapeHtml(line.content || ' ')}</span>
+      </div>
+    `
+    )
+    .join('');
+
+  return `
+    <div class="code-canvas-wrap">
+      <div class="code-canvas-header">
+        <span>Code Canvas</span>
+        ${lineNumber > 0 ? `<span class="line-chip">Line ${lineNumber}</span>` : ''}
+      </div>
+      <div class="code-canvas">${rows}</div>
+    </div>
+  `;
+}
+
+export function downloadHTMLReport(projectName: string, score: number, issues: any[], duration: string, sourceCode?: string) {
   const date = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
   const normalizedIssues = dedupeIssues(issues || []);
   const severityCounts = {
@@ -45,7 +125,8 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   
   const issuesHtml = normalizedIssues.map(issue => {
     let extra = '';
-    if (issue.fix_suggestion) extra += `<p class="fix"><strong>Fix:</strong> ${escapeHtml(String(issue.fix_suggestion))}</p>`;
+    const fixText = issue.fix_suggestion || issue.suggestion;
+    if (fixText) extra += `<p class="fix"><strong>Recommended Modification:</strong> ${escapeHtml(String(fixText))}</p>`;
     if (issue.vibe_pattern) extra += `<p class="vibe">🤖 Classic Vibe Coding Pattern</p>`;
     if (issue.impact) extra += `<div class="impact"><strong>Impact:</strong> <br/>${escapeHtml(String(issue.impact))}</div>`;
     if (issue.remediation) extra += `<div class="remediation"><strong>Remediation:</strong> <br/>${escapeHtml(String(issue.remediation))}</div>`;
@@ -55,6 +136,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
       <div class="badge ${escapeHtml(String(issue.severity || 'UNKNOWN'))}">${escapeHtml(String(issue.severity || 'UNKNOWN'))}</div>
       <h3>${escapeHtml(String(issue.title || issue.category || 'Issue'))}</h3>
       <div class="mono">${escapeHtml(String(issue.file_path || 'snippet'))}${issue.line_number ? ':' + escapeHtml(String(issue.line_number)) : ''}</div>
+      ${renderHtmlCodeCanvas(issue, sourceCode)}
       <p>${escapeHtml(String(issue.description || ''))}</p>
       ${extra}
     </div>
@@ -174,6 +256,78 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
     .card h3 { margin: 0 0 8px 0; font-size: 18px; color: #fff; }
     .mono { font-family: monospace; color: var(--muted); font-size: 13px; margin-bottom: 16px; }
     .card p { margin: 0 0 16px 0; font-size: 14px; color: #cbd5e1; }
+
+    .code-canvas-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      background: #090b13;
+    }
+    .code-canvas-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .line-chip {
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 2px 8px;
+      letter-spacing: 0;
+      text-transform: none;
+      font-size: 11px;
+    }
+    .code-canvas {
+      max-height: 280px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .code-row {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      border-bottom: 1px solid #131320;
+    }
+    .code-row.focus {
+      background: rgba(0, 212, 255, 0.1);
+      box-shadow: inset 2px 0 0 #00d4ff;
+    }
+    .code-line-no {
+      padding: 8px 10px;
+      text-align: right;
+      color: #64748b;
+      user-select: none;
+      border-right: 1px solid #131320;
+    }
+    .code-row.focus .code-line-no {
+      color: #00d4ff;
+    }
+    .code-line-content {
+      padding: 8px 10px;
+      color: #c8d4e8;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .code-row.focus .code-line-content {
+      color: #e6f7ff;
+    }
+    .code-canvas-empty {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
     
     .fix { color: #22c55e !important; }
     .vibe { color: #a855f7 !important; border: 1px solid rgba(168,85,247,0.3); padding: 6px 12px; border-radius: 4px; display: inline-block; margin-bottom:16px;}
@@ -279,7 +433,7 @@ function addPageNumbers(doc: any) {
   }
 }
 
-export async function downloadPDFReport(projectName: string, score: number, issues: any[], duration: string) {
+export async function downloadPDFReport(projectName: string, score: number, issues: any[], duration: string, sourceCode?: string) {
   const { jsPDF } = await import('jspdf');
   const normalizedIssues = dedupeIssues(issues || []);
 
@@ -302,6 +456,56 @@ export async function downloadPDFReport(projectName: string, score: number, issu
     const lines = doc.splitTextToSize(text, contentWidth);
     doc.text(lines, margin, y);
     return y + lines.length * (fontSize + 3);
+  };
+
+  const drawCodeCanvas = (issue: any, y: number) => {
+    const lines = getIssueCodeCanvasLines(issue, sourceCode).slice(0, 12);
+    if (lines.length === 0) {
+      return y;
+    }
+
+    const rowHeight = 12;
+    const headerHeight = 18;
+    const blockHeight = headerHeight + lines.length * rowHeight + 10;
+
+    if (y + blockHeight > 760) {
+      doc.addPage();
+      y = 56;
+    }
+
+    doc.setFillColor(14, 18, 28);
+    doc.roundedRect(margin, y - 11, contentWidth, blockHeight, 6, 6, 'F');
+    doc.setDrawColor(42, 56, 78);
+    doc.roundedRect(margin, y - 11, contentWidth, blockHeight, 6, 6, 'S');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(128, 149, 176);
+    doc.setFontSize(9);
+    doc.text('CODE CANVAS', margin + 10, y + 2);
+    if (Number(issue.line_number || 0) > 0) {
+      doc.setTextColor(0, 212, 255);
+      doc.text(`Line ${issue.line_number}`, pageWidth - margin - 54, y + 2);
+    }
+
+    let rowY = y + 16;
+    for (const line of lines) {
+      if (line.focus) {
+        doc.setFillColor(20, 44, 68);
+        doc.rect(margin + 6, rowY - 8, contentWidth - 12, rowHeight, 'F');
+      }
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(line.focus ? 0 : 132, line.focus ? 212 : 146, line.focus ? 255 : 164);
+      doc.text(String(line.number).padStart(4, ' '), margin + 10, rowY);
+
+      const clipped = String(line.content || '').replace(/\t/g, '  ').slice(0, 94);
+      doc.setTextColor(line.focus ? 227 : 196, line.focus ? 247 : 208, line.focus ? 255 : 229);
+      doc.text(clipped || ' ', margin + 44, rowY);
+      rowY += rowHeight;
+    }
+
+    return y + blockHeight + 10;
   };
 
   // Cover page
@@ -410,10 +614,14 @@ export async function downloadPDFReport(projectName: string, score: number, issu
       y,
       10
     );
-    y = writeWrapped(`Description: ${String(issue.description || 'N/A')}`, y + 2, 10);
+    y = drawCodeCanvas(issue, y + 2);
+    y = writeWrapped(`Description: ${String(issue.description || 'N/A')}`, y, 10);
 
-    if (issue.fix_suggestion) {
-      y = writeWrapped(`Fix: ${String(issue.fix_suggestion)}`, y + 2, 10);
+    const fixText = issue.fix_suggestion || issue.suggestion;
+    if (fixText) {
+      doc.setTextColor(20, 120, 75);
+      y = writeWrapped(`Recommended Modification: ${String(fixText)}`, y + 2, 10);
+      doc.setTextColor(70, 70, 70);
     }
     if (issue.impact) {
       y = writeWrapped(`Impact: ${String(issue.impact)}`, y + 2, 10);
