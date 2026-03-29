@@ -23,7 +23,7 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
           setIssues(issuesData);
         }
       } catch (err) {
-        console.error(err);
+        console.warn(err);
       }
     };
     fetchData();
