@@ -24,7 +24,9 @@ export default function Home() {
   // Config State
   const [provider, setProvider] = useState('gemini');
   const [geminiKey, setGeminiKey] = useState('');
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
   const [ollamaUrl, setOllamaUrl] = useState('http://localhost:11434');
+  const [ollamaModel, setOllamaModel] = useState('ollama/qwen2.5-coder:7b');
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState('');
   const [configSuccess, setConfigSuccess] = useState(false);
@@ -36,6 +38,8 @@ export default function Home() {
         setProvider(data.llmConfig.llmProvider || 'gemini');
         if (data.llmConfig.geminiApiKey) setGeminiKey(data.llmConfig.geminiApiKey);
         if (data.llmConfig.ollamaBaseUrl) setOllamaUrl(data.llmConfig.ollamaBaseUrl);
+        if (data.llmConfig.llmProvider === 'gemini' && data.llmConfig.llmModel) setGeminiModel(data.llmConfig.llmModel);
+        if (data.llmConfig.llmProvider === 'ollama' && data.llmConfig.llmModel) setOllamaModel(data.llmConfig.llmModel);
       }
     }).catch(console.warn);
   }, []);
@@ -51,9 +55,11 @@ export default function Home() {
       if (provider === 'gemini') {
         payload.llmConfig.geminiApiKey = geminiKey;
         payload.llmConfig.llmApiKey = geminiKey;
+        payload.llmConfig.llmModel = geminiModel;
       } else if (provider === 'ollama') {
         payload.llmConfig.ollamaBaseUrl = ollamaUrl;
         payload.llmConfig.llmBaseUrl = ollamaUrl;
+        payload.llmConfig.llmModel = ollamaModel;
       }
       
       await updateConfig(payload);
@@ -220,16 +226,27 @@ export default function Home() {
               </div>
 
               {provider === 'gemini' && (
-                <div className="space-y-2">
-                  <label className="text-sm text-[#8892a4]">Gemini API Key</label>
-                  <Input 
-                    type="password"
-                    placeholder="AIza..." 
-                    value={geminiKey} 
-                    onChange={(e) => setGeminiKey(e.target.value)} 
-                    className="bg-[#0a0a0f] border-[#1e1e2e] text-white"
-                  />
-                  <p className="text-xs text-[#8892a4]">Get your key from Google AI Studio.</p>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-sm text-[#8892a4]">Gemini API Key</label>
+                    <Input 
+                      type="password"
+                      placeholder="AIza..." 
+                      value={geminiKey} 
+                      onChange={(e) => setGeminiKey(e.target.value)} 
+                      className="bg-[#0a0a0f] border-[#1e1e2e] text-white"
+                    />
+                    <p className="text-xs text-[#8892a4]">Get your key from Google AI Studio.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm text-[#8892a4]">Model Name</label>
+                    <Input 
+                      placeholder="gemini-2.5-flash" 
+                      value={geminiModel} 
+                      onChange={(e) => setGeminiModel(e.target.value)} 
+                      className="bg-[#0a0a0f] border-[#1e1e2e] text-white"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -237,13 +254,20 @@ export default function Home() {
                 <div className="space-y-2">
                   <div className="p-3 bg-[#1e1e2e]/50 border border-[#1e1e2e] rounded-md text-sm text-[#8892a4] mb-3">
                     <p className="font-medium text-white mb-1">Make sure Ollama is running:</p>
-                    <code className="bg-black px-2 py-1 rounded text-[#00d4ff]">ollama run llama3</code>
+                    <code className="bg-black px-2 py-1 rounded text-[#00d4ff]">ollama run qwen2.5-coder:7b</code>
                   </div>
                   <label className="text-sm text-[#8892a4]">Ollama Base URL</label>
                   <Input 
                     placeholder="http://localhost:11434" 
                     value={ollamaUrl} 
                     onChange={(e) => setOllamaUrl(e.target.value)} 
+                    className="bg-[#0a0a0f] border-[#1e1e2e] text-white mb-2"
+                  />
+                  <label className="text-sm text-[#8892a4]">Model Name</label>
+                  <Input 
+                    placeholder="ollama/qwen2.5-coder:7b" 
+                    value={ollamaModel} 
+                    onChange={(e) => setOllamaModel(e.target.value)} 
                     className="bg-[#0a0a0f] border-[#1e1e2e] text-white"
                   />
                 </div>
