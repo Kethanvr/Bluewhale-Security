@@ -88,6 +88,8 @@ export default function HistoryPage() {
         quality_score: row.instant?.quality_score ?? 0,
         analysis_time: row.instant?.analysis_time ?? 0,
         issues: Array.isArray(parsed?.issues) ? parsed.issues : [],
+        source_code: '',
+        language: row.instant?.language || 'unknown',
       };
       sessionStorage.setItem('instant_scan', JSON.stringify(payload));
       router.push('/results/instant');
@@ -98,8 +100,7 @@ export default function HistoryPage() {
 
   const formatISTDateTime = (value: string) => {
     try {
-      return new Date(value).toLocaleString('en-IN', {
-        timeZone: 'Asia/Kolkata',
+      return new Date(value).toLocaleString([], {
         dateStyle: 'medium',
         timeStyle: 'medium',
       });
