@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Syne, DM_Sans, DM_Mono } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/layout/Sidebar";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const syne = Syne({
   variable: "--font-syne",
@@ -32,13 +33,21 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${syne.variable} ${dmMono.variable} h-full antialiased dark`}
+      suppressHydrationWarning
+      className={`${dmSans.variable} ${syne.variable} ${dmMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex font-sans bg-slate-950 text-slate-50">
-        <Sidebar />
-        <main className="flex-1 overflow-auto bg-[#0a0a0f] text-slate-200">
-          {children}
-        </main>
+      <body className="min-h-full flex font-sans bg-background text-foreground">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <Sidebar />
+          <main className="flex-1 overflow-auto bg-background text-foreground">
+            {children}
+          </main>
+        </ThemeProvider>
       </body>
     </html>
   );
