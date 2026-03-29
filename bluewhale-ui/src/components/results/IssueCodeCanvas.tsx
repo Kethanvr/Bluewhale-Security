@@ -22,6 +22,22 @@ type LineView = {
   isFocus: boolean;
 };
 
+function buildSuggestedPatch(beforeLines: LineView[], fixText?: string | null): string {
+  const focusLine = beforeLines.find((line) => line.isFocus) || beforeLines[0];
+  if (!focusLine) {
+    return fixText ? `+ ${fixText}` : '+ Apply the suggested secure implementation here';
+  }
+
+  const header = `@@ -${focusLine.no},1 +${focusLine.no},2 @@`;
+  const before = `- ${focusLine.content || '// vulnerable line'}`;
+  const afterComment = fixText
+    ? `+ // fix: ${fixText}`
+    : '+ // fix: replace with a validated, secure implementation';
+  const afterPlaceholder = '+ // secure implementation goes here';
+
+  return [header, before, afterComment, afterPlaceholder].join('\n');
+}
+
 function buildWindowFromSource(sourceCode: string, lineNumber: number, radius = 5): LineView[] {
   const lines = sourceCode.split('\n');
   const safeLine = Math.max(1, Math.min(lineNumber, lines.length));
@@ -69,6 +85,12 @@ export function IssueCodeCanvas({ issue, sourceCode }: IssueCodeCanvasProps) {
   }
 
   const fixText = issue.fix_suggestion || issue.suggestion || issue.remediation;
+  const previewBefore = view.slice(Math.max(0, view.findIndex((line) => line.isFocus) - 1), Math.max(0, view.findIndex((line) => line.isFocus) - 1) + 3);
+  const fallbackBefore = view.slice(0, Math.min(3, view.length));
+  const beforeBlock = (previewBefore.length > 0 ? previewBefore : fallbackBefore)
+    .map((line) => `${String(line.no).padStart(4, ' ')} | ${line.content || ' '}`)
+    .join('\n');
+  const patchBlock = buildSuggestedPatch(previewBefore.length > 0 ? previewBefore : fallbackBefore, fixText);
 
   return (
     <div className="rounded-xl border border-[#1e1e2e] bg-[#0a0a0f] overflow-hidden">
@@ -103,6 +125,22 @@ export function IssueCodeCanvas({ issue, sourceCode }: IssueCodeCanvasProps) {
         <div className="px-4 py-3 border-t border-[#1e1e2e] bg-[#0b1412]">
           <p className="text-[11px] uppercase tracking-[0.15em] text-[#00ff88] font-semibold mb-1">Recommended Modification</p>
           <p className="text-sm text-[#d2ffe8]">{fixText}</p>
+        </div>
+      )}
+
+      {view.length > 0 && (
+        <div className="px-4 py-4 border-t border-[#1e1e2e] bg-[#0b1018]">
+          <p className="text-[11px] uppercase tracking-[0.15em] text-[#8fb3d9] font-semibold mb-3">Before / Suggested Fix Patch</p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="rounded-md border border-[#2b3548] bg-[#0a0f17] overflow-hidden">
+              <div className="px-3 py-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-[#9aa7bc] border-b border-[#2b3548]">Before</div>
+              <pre className="px-3 py-3 text-[11px] leading-5 text-[#d4dbe8] overflow-auto whitespace-pre-wrap break-words">{beforeBlock || '// source line unavailable'}</pre>
+            </div>
+            <div className="rounded-md border border-[#1f5a46] bg-[#07150f] overflow-hidden">
+              <div className="px-3 py-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-[#78d2ae] border-b border-[#1f5a46]">Suggested Fix Patch</div>
+              <pre className="px-3 py-3 text-[11px] leading-5 text-[#c9f2df] overflow-auto whitespace-pre-wrap break-words">{patchBlock}</pre>
+            </div>
+          </div>
         </div>
       )}
 
