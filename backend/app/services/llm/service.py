@@ -389,6 +389,7 @@ Please analyze the following code:
         
         try:
             adapter = LLMFactory.create_adapter(self.config)
+            response = None
             
             # Use user configured temperature(Used if not set config default value in )
             request = LLMRequest(
@@ -406,6 +407,10 @@ Please analyze the following code:
             try:
                 import sys
                 async for chunk in adapter.stream_complete(request):
+                    chunk_type = chunk.get("type")
+                    if chunk_type == "error":
+                        stream_error = chunk.get("user_message") or chunk.get("error") or "Unknown stream error"
+                        raise RuntimeError(str(stream_error))
                     chunk_text = chunk.get("content", "")
                     if chunk_text:
                         sys.stdout.write(chunk_text)
@@ -428,7 +433,9 @@ Please analyze the following code:
             if not content or not content.strip():
                 error_msg = f"LLMReturn empty response - Provider: {self.config.provider.value}, Model: {self.config.model}"
                 logger.error(error_msg)
-                logger.error(f"Response details - Finish Reason: {response.finish_reason}, Usage: {response.usage}")
+                finish_reason = getattr(response, "finish_reason", None)
+                usage = getattr(response, "usage", None)
+                logger.error(f"Response details - Finish Reason: {finish_reason}, Usage: {usage}")
                 raise Exception(error_msg)
             
             # Try to extract from the responseJSON
