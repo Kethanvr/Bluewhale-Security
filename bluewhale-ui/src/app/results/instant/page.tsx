@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardTitle, CardHeader, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { downloadHTMLReport } from '@/lib/export';
+import { downloadHTMLReport, downloadPDFReport } from '@/lib/export';
 import { Download } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ShieldAlert, ShieldCheck, Shield, Bug, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Issue } from '@/lib/api';
 import { useRouter } from 'next/navigation';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 
 export default function InstantResults() {
   const router = useRouter();
@@ -51,6 +51,27 @@ export default function InstantResults() {
     { name: 'Low', value: lowCount, color: '#3b82f6' },       // blue-500
   ].filter(d => d.value > 0);
 
+  const severityImpactData = [
+    { severity: 'Critical', count: criticalCount, impact: criticalCount * 10, color: '#ef4444' },
+    { severity: 'High', count: highCount, impact: highCount * 6, color: '#f97316' },
+    { severity: 'Medium', count: mediumCount, impact: mediumCount * 3, color: '#eab308' },
+    { severity: 'Low', count: lowCount, impact: lowCount * 1, color: '#3b82f6' },
+  ];
+
+  const fileHotspotsData = Object.entries(
+    issues.reduce((acc: Record<string, number>, issue: any) => {
+      const key = issue.file_path || 'snippet';
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {})
+  )
+    .map(([file, count]) => ({
+      file: file.length > 28 ? `...${file.slice(-25)}` : file,
+      count: Number(count),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
   return (
     <div className="max-w-6xl mx-auto p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4">
@@ -70,8 +91,19 @@ export default function InstantResults() {
           <p className="text-muted-foreground text-sm ml-14 mt-1">Project: Snippet Analysis</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" onClick={() => downloadHTMLReport('Snippet Analysis', score, issues, ((data.analysis_time || 0).toFixed(2)) + 's')} className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200">
-            <Download className="w-4 h-4 mr-2" /> Export HTML Report
+          <Button
+            variant="outline"
+            onClick={() => void downloadPDFReport('Snippet Analysis', score, issues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
+          >
+            <Download className="w-4 h-4 mr-2" /> Export PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => downloadHTMLReport('Snippet Analysis', score, issues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
+          >
+            <Download className="w-4 h-4 mr-2" /> Export HTML
           </Button>
           <Button onClick={() => router.push('/')} variant="outline" className="border-border bg-card hover:bg-muted text-foreground font-semibold">
             Run Another Scan
@@ -92,7 +124,7 @@ export default function InstantResults() {
             </svg>
             <div className="absolute top-[80px] flex flex-col items-center justify-center">
               <span className={`text-6xl font-black font-syne ${metricsColor}`}>{score}</span>
-              <span className="text-muted-foreground text-xs mt-2 font-semibold uppercase tracking-widest">Vibe Security Score</span>
+              <span className="text-muted-foreground text-xs mt-2 font-semibold uppercase tracking-widest">Safety Security Score</span>
             </div>
           </div>
         </Card>
@@ -124,26 +156,26 @@ export default function InstantResults() {
             {chartData.length > 0 && (
               <div className="w-full md:w-56 flex flex-col items-center justify-center">
                 <div className="w-48 h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={chartData}
-                        innerRadius={45}
-                        outerRadius={70}
-                        paddingAngle={3}
-                        dataKey="value"
-                        stroke="none"
-                      >
-                        {chartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip 
-                        contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} 
-                        itemStyle={{ color: 'var(--foreground)' }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <PieChart width={192} height={192}>
+                    <Pie
+                      data={chartData}
+                      innerRadius={45}
+                      outerRadius={70}
+                      paddingAngle={3}
+                      dataKey="value"
+                      stroke="none"
+                      cx={96}
+                      cy={96}
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip
+                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }}
+                      itemStyle={{ color: 'var(--foreground)' }}
+                    />
+                  </PieChart>
                 </div>
                 <div className="mt-2 text-xs font-semibold flex flex-wrap justify-center gap-2 px-2">
                   <span className="flex items-center gap-1">🔴 Critical: {criticalCount}</span>
@@ -153,6 +185,48 @@ export default function InstantResults() {
                 </div>
               </div>
             )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="bg-card border-border shadow-sm p-6">
+          <CardTitle className="text-sm text-muted-foreground uppercase tracking-widest font-semibold mb-4">
+            Severity Impact Index
+          </CardTitle>
+          <div className="overflow-x-auto">
+            <BarChart width={520} height={260} data={severityImpactData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.25)" />
+              <XAxis dataKey="severity" stroke="rgb(136,146,164)" />
+              <YAxis stroke="rgb(136,146,164)" />
+              <RechartsTooltip
+                contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }}
+                itemStyle={{ color: 'var(--foreground)' }}
+              />
+              <Bar dataKey="impact" radius={[6, 6, 0, 0]}>
+                {severityImpactData.map((entry) => (
+                  <Cell key={entry.severity} fill={entry.color} />
+                ))}
+              </Bar>
+            </BarChart>
+          </div>
+        </Card>
+
+        <Card className="bg-card border-border shadow-sm p-6">
+          <CardTitle className="text-sm text-muted-foreground uppercase tracking-widest font-semibold mb-4">
+            Top Affected Files
+          </CardTitle>
+          <div className="overflow-x-auto">
+            <BarChart width={520} height={260} data={fileHotspotsData} layout="vertical" margin={{ left: 16, right: 16 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(136,146,164,0.25)" />
+              <XAxis type="number" stroke="rgb(136,146,164)" />
+              <YAxis type="category" dataKey="file" width={190} stroke="rgb(136,146,164)" />
+              <RechartsTooltip
+                contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }}
+                itemStyle={{ color: 'var(--foreground)' }}
+              />
+              <Bar dataKey="count" fill="#00d4ff" radius={[0, 6, 6, 0]} />
+            </BarChart>
           </div>
         </Card>
       </div>
