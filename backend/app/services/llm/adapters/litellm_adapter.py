@@ -150,6 +150,10 @@ class LiteLLMAdapter(BaseLLMAdapter):
 
     def _get_api_base(self) -> Optional[str]:
         """get API Basics URL"""
+        # If user switches from ollama to gemini, the old llmBaseUrl might falsely remain saved in the DB
+        if self.config.provider == LLMProvider.GEMINI and self.config.base_url and '11434' in self.config.base_url:
+            return None
+
         # Prioritize user configuration base_url
         if self.config.base_url:
             return self.config.base_url
