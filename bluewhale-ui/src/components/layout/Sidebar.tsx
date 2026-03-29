@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Home, History, Shield, GitBranch } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function Sidebar() {
   return (
@@ -10,7 +9,6 @@ export default function Sidebar() {
           <span className="text-3xl">🐋</span>
           <h1 className="text-2xl font-bold font-syne text-primary">BlueWhale</h1>
         </div>
-        <ThemeToggle />
       </div>
       
       <div className="flex-1 space-y-2">
