@@ -36,13 +36,35 @@ export default function InstantResults() {
   const metricsColor = score >= 71 ? 'text-[#00ff88]' : score >= 41 ? 'text-[#ffaa00]' : 'text-[#ff2222]';
 
   const issues = Array.isArray(data.issues) ? data.issues : (data as any).findings || [];
-  
-  const criticalCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'CRITICAL').length;
-  const highCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'HIGH').length;
-  const mediumCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'MEDIUM').length;
-  const lowCount = issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === 'LOW').length;
+  const normalizedIssues = issues.map((issue: any) => ({
+    ...issue,
+    severity: String(issue.severity || '').toUpperCase(),
+  }));
 
-  const filteredIssues = filterLevel === 'ALL' ? issues : issues.filter((i: any) => (i.severity || '').toString().toUpperCase() === filterLevel);
+  const seenIssueKeys = new Set<string>();
+  const dedupedIssues = normalizedIssues.filter((issue: any) => {
+    const key = [
+      issue.severity,
+      issue.title || issue.category || '',
+      issue.file_path || '',
+      issue.line_number ?? '',
+      issue.description || '',
+    ].join('|');
+    if (seenIssueKeys.has(key)) {
+      return false;
+    }
+    seenIssueKeys.add(key);
+    return true;
+  });
+  
+  const criticalCount = dedupedIssues.filter((i: any) => i.severity === 'CRITICAL').length;
+  const highCount = dedupedIssues.filter((i: any) => i.severity === 'HIGH').length;
+  const mediumCount = dedupedIssues.filter((i: any) => i.severity === 'MEDIUM').length;
+  const lowCount = dedupedIssues.filter((i: any) => i.severity === 'LOW').length;
+
+  const filteredIssues = filterLevel === 'ALL'
+    ? dedupedIssues
+    : dedupedIssues.filter((i: any) => i.severity === filterLevel);
 
   const chartData = [
     { name: 'Critical', value: criticalCount, color: '#ef4444' }, // red-500
@@ -85,7 +107,7 @@ export default function InstantResults() {
             </h1>
           </div>
           <p className="text-muted-foreground mt-2 ml-14">
-            <span className="text-foreground tracking-wide font-medium mr-2">{issues.length} vulnerabilities found</span>
+            <span className="text-foreground tracking-wide font-medium mr-2">{dedupedIssues.length} vulnerabilities found</span>
             | Scan completed successfully in <b>{(data.analysis_time || 0).toFixed(2)}s</b>
           </p>
           <p className="text-muted-foreground text-sm ml-14 mt-1">Project: Snippet Analysis</p>
@@ -93,14 +115,14 @@ export default function InstantResults() {
         <div className="flex gap-3">
           <Button
             variant="outline"
-            onClick={() => void downloadPDFReport('Snippet Analysis', score, issues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            onClick={() => void downloadPDFReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`)}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export PDF
           </Button>
           <Button
             variant="outline"
-            onClick={() => downloadHTMLReport('Snippet Analysis', score, issues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            onClick={() => downloadHTMLReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`)}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export HTML
@@ -238,7 +260,7 @@ export default function InstantResults() {
 
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
           {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(lvl => {
-             const count = lvl === 'ALL' ? issues.length : lvl === 'CRITICAL' ? criticalCount : lvl === 'HIGH' ? highCount : lvl === 'MEDIUM' ? mediumCount : lowCount;
+             const count = lvl === 'ALL' ? dedupedIssues.length : lvl === 'CRITICAL' ? criticalCount : lvl === 'HIGH' ? highCount : lvl === 'MEDIUM' ? mediumCount : lowCount;
              const active = filterLevel === lvl;
              return (
                <button key={lvl} onClick={() => setFilterLevel(lvl)} className={`px-4 py-1.5 rounded-full text-sm font-semibold capitalize border transition-colors ${active ? 'bg-primary text-primary-foreground border-primary' : 'bg-transparent border-border text-muted-foreground hover:border-primary/50'}`}>
