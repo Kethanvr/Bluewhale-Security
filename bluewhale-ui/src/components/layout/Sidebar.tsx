@@ -22,7 +22,7 @@ export default function Sidebar() {
   }, [taglines.length]);
 
   return (
-    <aside className="w-64 border-r border-border bg-background flex flex-col p-4 h-full min-h-screen">
+    <aside className="w-64 border-r border-border bg-background flex flex-col p-4 h-screen sticky top-0 overflow-hidden shrink-0">
       <div className="flex items-center space-x-2 mb-8 px-2 justify-between">
         <div className="flex items-center space-x-2">
           <span className="text-3xl">🐋</span>
