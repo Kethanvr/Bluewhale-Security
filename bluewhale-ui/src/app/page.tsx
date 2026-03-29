@@ -234,12 +234,8 @@ export default function Home() {
               Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
               {provider !== savedProvider && <span className="text-[#ffaa00] ml-2">(Unsaved changes in configuration tab)</span>}
             </p>
-            <p className="text-xs text-muted-foreground text-center mb-4">
-              Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
-              {provider !== savedProvider && <span className="text-[#ffaa00] ml-2">(Unsaved changes in configuration tab)</span>}
-            </p>
             <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
-                      {loading ? 'Initializing...' : <><Play className="w-4 h-4 mr-2" /> Start Analysis</>}
+                      {loading ? 'Initializing...' : <><Play className="w-4 h-4 mr-2" /> Start Security Scan</>}
                     </Button>
                   </form>
                 </CardContent>
@@ -263,7 +259,7 @@ export default function Home() {
                   </div>
                   {error && <p className="text-red-600 text-sm">{error}</p>}
                   <Button disabled={loading || !code} onClick={handleCodeScan} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
-                    {loading ? 'Analyzing...' : <><Play className="w-4 h-4 mr-2" /> Analyze Snippet</>}
+                    {loading ? 'Analyzing...' : <><Play className="w-4 h-4 mr-2" /> Start Security Scan</>}
                   </Button>
                 </CardContent>
               </Card>
@@ -285,7 +281,7 @@ export default function Home() {
                       <p className="text-xs text-muted-foreground">Any text-based code file works.</p>
                     </div>
                     <label htmlFor="file-upload" className="cursor-pointer inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">
-                      Select File
+                      Start Security Scan
                     </label>
                     <input id="file-upload" type="file" className="hidden" onChange={handleFileUpload} />
                   </div>
@@ -405,19 +401,42 @@ export default function Home() {
                 <p className="text-sm text-muted-foreground">No recent scans found.</p>
               ) : (
                 <div className="space-y-3">
-                  {recentTasks.map(task => (
-                    <div key={task.id} className="flex justify-between items-center p-2 hover:bg-muted rounded-md cursor-pointer transition-colors border border-transparent hover:border-border" onClick={() => router.push(`/scan/${task.id}`)}>
-                      <div className="truncate">
-                        <p className="text-sm font-medium truncate w-32">{task.id}</p>
-                        <p className="text-xs text-muted-foreground capitalize">{task.status}</p>
+                  {recentTasks.map(task => {
+                    let taskName = task.id.split('-')[0];
+                    if (task.project) {
+                      if (task.project.repository_url) {
+                        try {
+                          const url = new URL(task.project.repository_url);
+                          const parts = url.pathname.split('/').filter(Boolean);
+                          if (parts.length >= 2) taskName = parts[0] + '/' + parts[1];
+                          else taskName = url.hostname;
+                        } catch (e) {
+                          taskName = task.project.name || taskName;
+                        }
+                      } else if (task.project.name) {
+                        taskName = task.project.name;
+                      }
+                    }
+
+                    return (
+                    <div key={task.id} className="flex justify-between items-center p-2 hover:bg-muted rounded-md cursor-pointer transition-colors border border-transparent hover:border-border group" onClick={() => router.push(`/scan/${task.id}`)}>
+                      <div className="truncate flex-1 pr-2">
+                        <p className="text-sm font-medium truncate" title={task.id}>{taskName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs text-muted-foreground capitalize">{task.status}</p>
+                          {task.status === 'failed' && task.error_message && (
+                            <p className="text-xs text-red-500 truncate" title={task.error_message}>- {task.error_message}</p>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span className={`text-xs px-2 py-1 rounded-full ${task.status === 'completed' ? 'bg-green-100 text-green-700' : task.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-primary/10 text-primary'}`}>
                           {task.quality_score ? `${task.quality_score}/100` : task.status}
                         </span>
                       </div>
                     </div>
-                  ))}
+                  )})}
+
                 </div>
               )}
             </CardContent>
