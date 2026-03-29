@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardTitle, CardHeader, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { downloadHTMLReport } from '@/lib/export';
+import { Download } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ShieldAlert, ShieldCheck, Shield, Bug, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -67,9 +69,14 @@ export default function InstantResults() {
           </p>
           <p className="text-muted-foreground text-sm ml-14 mt-1">Project: Snippet Analysis</p>
         </div>
-        <Button onClick={() => router.push('/')} variant="outline" className="border-border bg-card hover:bg-muted text-foreground font-semibold">
-          Run Another Scan
-        </Button>
+        <div className="flex gap-3">
+          <Button variant="outline" onClick={() => downloadHTMLReport('Snippet Analysis', score, issues, ((data.analysis_time || 0).toFixed(2)) + 's')} className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200">
+            <Download className="w-4 h-4 mr-2" /> Export HTML Report
+          </Button>
+          <Button onClick={() => router.push('/')} variant="outline" className="border-border bg-card hover:bg-muted text-foreground font-semibold">
+            Run Another Scan
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
