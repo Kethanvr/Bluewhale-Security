@@ -6,7 +6,7 @@ Support bilingual output in Chinese and English
 import json
 import re
 import logging
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Set, Tuple
 from .types import LLMConfig, LLMProvider, LLMMessage, LLMRequest, DEFAULT_MODELS
 from .factory import LLMFactory, NATIVE_ONLY_PROVIDERS
 from app.core.config import settings
@@ -209,7 +209,7 @@ class LLMService:
         schema = """{
     "issues": [
         {
-            "type": "security|bug|performance|style|maintainability",
+            "type": "security",
             "severity": "critical|high|medium|low",
             "title": "string",
             "description": "string",
@@ -260,13 +260,9 @@ You are a professional code audit assistant. Your job is to analyze the code and
 
 Please analyze the code comprehensively and thoroughly from the following dimensions to identify any issues:
 - Security Vulnerability (SQLinjection,XSS, command injection, path traversal,SSRF,XXE, deserialization, hardcoded keys, etc.)
-- potential Bug and logical errors
-- Performance issues and optimization suggestions
-- Coding standards and coding style
-- Maintainability and readability
-- Best practices and design patterns
+- Security-related best practices and hardening gaps (authorization, validation, sensitive data exposure, unsafe crypto/configuration)
 
-[Important] Please find as many problems as possible in the code and do not miss any security holes or potential risks!
+[Important] Only report security vulnerabilities or security hardening gaps. Do not report pure style, formatting, general maintainability, or performance suggestions unless they directly create a security risk.
 
 The output format must strictly comply with the following JSON Schema:
 
@@ -314,14 +310,10 @@ Content requirements:
 3. code_snippet field MUST use \\n for newlines
 
 Please comprehensively and thoroughly analyze the code, finding ALL issues from the following dimensions:
-- Security vulnerabilities (SQL injection, XSS, command injection, path traversal, SSRF, XXE, deserialization, hardcoded secrets, etc.)
-- Potential bugs and logical errors
-- Performance issues and optimization suggestions
-- Coding standards and code style
-- Maintainability and readability
-- Best practices and design patterns
+- Security vulnerabilities (SQL injection, XSS, command injection, path traversal, SSRF, XXE, deserialization, hardcoded secrets, insecure auth/session, broken access control, etc.)
+- Security hardening gaps and security-relevant best practices
 
-IMPORTANTFind as many issues as possible! Do NOT miss any security vulnerabilities or potential risks!
+IMPORTANT: Report ONLY security vulnerabilities or security hardening issues. Ignore pure style/performance/maintainability suggestions unless they directly introduce exploitable risk.
 
 The output format MUST strictly conform to the following JSON Schema:
 
@@ -437,6 +429,7 @@ Please analyze the following code:
             
             # Try to extract from the responseJSON
             result = self._parse_json(content)
+            result = self._post_process_security_findings(result)
             
             # Record the number of resolved questions
             issues_count = len(result.get("issues", []))
@@ -875,6 +868,101 @@ Please analyze the following code:
             }
         }
 
+    def _post_process_security_findings(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """Normalize and filter findings to security-only issues, then rebuild summary."""
+        if not isinstance(result, dict):
+            return self._get_default_response()
+
+        raw_issues = result.get("issues", [])
+        if not isinstance(raw_issues, list):
+            raw_issues = []
+
+        severity_aliases = {
+            "CRIT": "CRITICAL",
+            "CRITICAL": "CRITICAL",
+            "HIGH": "HIGH",
+            "MEDIUM": "MEDIUM",
+            "MODERATE": "MEDIUM",
+            "LOW": "LOW",
+            "INFO": "LOW",
+            "INFORMATIONAL": "LOW",
+        }
+
+        security_keywords = [
+            "security", "vulnerability", "vuln", "xss", "csrf", "xxe", "rce", "sqli", "sql injection",
+            "command injection", "path traversal", "directory traversal", "deserialization", "ssrf",
+            "insecure", "auth", "authentication", "authorization", "hardcoded", "secret", "token",
+            "encryption", "crypto", "jwt", "session", "permissions", "cve", "owasp",
+        ]
+
+        def _to_text(value: Any) -> str:
+            return str(value).strip().lower() if value is not None else ""
+
+        def _is_security_issue(issue: Dict[str, Any]) -> bool:
+            issue_type = _to_text(issue.get("type"))
+            category = _to_text(issue.get("category"))
+            if "security" in issue_type or "security" in category:
+                return True
+
+            haystack = " ".join(
+                _to_text(issue.get(field))
+                for field in ["title", "description", "impact", "suggestion", "rule_code", "issue_type"]
+            )
+            return any(keyword in haystack for keyword in security_keywords)
+
+        def _normalize_severity(value: Any) -> str:
+            if value is None:
+                return "MEDIUM"
+            normalized = str(value).strip().upper()
+            return severity_aliases.get(normalized, "MEDIUM")
+
+        dedupe_keys: Set[Tuple[str, str, str, str, str]] = set()
+        issues: List[Dict[str, Any]] = []
+
+        for item in raw_issues:
+            if not isinstance(item, dict):
+                continue
+            if not _is_security_issue(item):
+                continue
+
+            issue = dict(item)
+            issue["type"] = "security"
+            issue["severity"] = _normalize_severity(issue.get("severity"))
+
+            dedupe_key = (
+                _to_text(issue.get("file")),
+                str(issue.get("line") or ""),
+                _to_text(issue.get("title")),
+                _to_text(issue.get("description")),
+                issue["severity"],
+            )
+
+            if dedupe_key in dedupe_keys:
+                continue
+            dedupe_keys.add(dedupe_key)
+            issues.append(issue)
+
+        critical_count = sum(1 for issue in issues if issue.get("severity") == "CRITICAL")
+        high_count = sum(1 for issue in issues if issue.get("severity") == "HIGH")
+        medium_count = sum(1 for issue in issues if issue.get("severity") == "MEDIUM")
+        low_count = sum(1 for issue in issues if issue.get("severity") == "LOW")
+
+        summary = result.get("summary", {})
+        if not isinstance(summary, dict):
+            summary = {}
+
+        summary.update({
+            "total_issues": len(issues),
+            "critical_issues": critical_count,
+            "high_issues": high_count,
+            "medium_issues": medium_count,
+            "low_issues": low_count,
+        })
+
+        result["issues"] = issues
+        result["summary"] = summary
+        return result
+
     async def analyze_code_with_custom_prompt(
         self, 
         code: str, 
@@ -1043,6 +1131,7 @@ Please analyze the following code:
                 raise Exception("LLMReturn empty response")
             
             result = self._parse_json(content)
+            result = self._post_process_security_findings(result)
             return result
             
         except Exception as e:
