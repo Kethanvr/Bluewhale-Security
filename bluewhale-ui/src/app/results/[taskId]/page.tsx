@@ -6,6 +6,7 @@ import { getTask, getTaskIssues, Task, Issue } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { IssueCodeCanvas } from '@/components/results/IssueCodeCanvas';
 import { ShieldAlert, ShieldCheck, Download, Clock, Files, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
@@ -254,7 +255,7 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-4 pt-2 border-t border-[#1e1e2e]">
                   <div className="space-y-4 text-sm text-slate-300">
-                    <p>{issue.description}</p>
+                    <IssueCodeCanvas issue={issue as any} />
                     
                     {issue.fix_suggestion && (
                       <p className="mt-2 text-sm text-[#00ff88]">→ Fix: {issue.fix_suggestion}</p>
