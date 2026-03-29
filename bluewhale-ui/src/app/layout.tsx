@@ -23,6 +23,11 @@ const dmMono = DM_Mono({
 export const metadata: Metadata = {
   title: "BlueWhale Security",
   description: "Find vulnerabilities before they find you",
+  icons: {
+    icon: '/bluewhale-favicon.svg',
+    shortcut: '/bluewhale-favicon.svg',
+    apple: '/bluewhale-favicon.svg',
+  },
 };
 
 export default function RootLayout({
