@@ -81,34 +81,42 @@ class LLMService:
             provider_str = user_llm_config.get('llmProvider') or getattr(settings, 'LLM_PROVIDER', 'openai')
             provider = self._parse_provider(provider_str)
             
-            #  If the user explicitly provided a provider in the frontend, do not fall back to .env for keys/models
-            is_explicit_user_provider = bool(user_llm_config.get('llmProvider'))
+            # Only fallback to .env settings if the requested provider matches the .env provider
+            env_provider_str = getattr(settings, 'LLM_PROVIDER', 'openai')
+            is_same_provider_as_env = (provider_str == env_provider_str)
             
             #  API Key Priority: User Configuration > General configuration of environment variables > Environment variable platform-specific configuration
-            api_key = user_llm_config.get('llmApiKey')
-            if not api_key: api_key = self._get_provider_api_key_from_user_config(provider, user_llm_config)
-            if not api_key and not is_explicit_user_provider: api_key = getattr(settings, 'LLM_API_KEY', '')
-            if not api_key and not is_explicit_user_provider: api_key = self._get_provider_api_key(provider)
-            
+            api_key = user_llm_config.get('llmApiKey') or self._get_provider_api_key_from_user_config(provider, user_llm_config)
+            if not api_key and is_same_provider_as_env:
+                api_key = getattr(settings, 'LLM_API_KEY', '')
+            if not api_key:
+                api_key = getattr(settings, f"{provider.value.upper()}_API_KEY", '')
+            if not api_key:
+                api_key = self._get_provider_api_key(provider)
             
             #  Base URL Priority: User Configuration > environment variables
             base_url = user_llm_config.get('llmBaseUrl')
-            if not base_url and not is_explicit_user_provider: base_url = getattr(settings, 'LLM_BASE_URL', None)
-            if not base_url: base_url = self._get_provider_base_url(provider)
+            if not base_url and is_same_provider_as_env:
+                base_url = getattr(settings, 'LLM_BASE_URL', None)
+            if not base_url:
+                base_url = self._get_provider_base_url(provider)
             
             #  Model Priority: User Configuration > environment variables > Default model
             model = user_llm_config.get('llmModel')
-            if not model and not is_explicit_user_provider: model = getattr(settings, 'LLM_MODEL', '')
-            if not model: model = DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
+            if not model and is_same_provider_as_env:
+                model = getattr(settings, 'LLM_MODEL', '')
+            if not model:
+                model = DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
             
             #  Timeout Priority: User Configuration (milliseconds) > Environment variable (seconds)
             timeout_ms = user_llm_config.get('llmTimeout')
             if timeout_ms:
                 # User configuration is milliseconds, convert to seconds
                 timeout = int(timeout_ms / 1000) if timeout_ms > 1000 else int(timeout_ms)
+                if timeout < 300: timeout = 300 # enforce higher timeout for local
             else:
                 # The environment variable is seconds
-                timeout = int(getattr(settings, 'LLM_TIMEOUT', 150))
+                timeout = int(getattr(settings, 'LLM_TIMEOUT', 300))
             
             #  Temperature Priority: User Configuration > environment variables
             temperature = user_llm_config.get('llmTemperature') if user_llm_config.get('llmTemperature') is not None else float(getattr(settings, 'LLM_TEMPERATURE', 0.1))
@@ -396,8 +404,25 @@ Please analyze the following code:
                 max_tokens=self.config.max_tokens,
             )
             
-            response = await adapter.complete(request)
-            content = response.content
+            # Use streaming to print to stdout so user can see it generating
+            logger.info("================ LLM GENERATION STREAM (REALTIME) ================")
+            content_chunks = []
+            try:
+                import sys
+                async for chunk in adapter.stream_complete(request):
+                    chunk_text = chunk.get("content", "")
+                    if chunk_text:
+                        sys.stdout.write(chunk_text)
+                        sys.stdout.flush()
+                        content_chunks.append(chunk_text)
+                print("\n")
+                logger.info("==================== STREAM GENERATION COMPLETE ====================")
+                content = "".join(content_chunks)
+            except Exception as e:
+                logger.warning(f"Streaming failed or not fully supported, falling back to complete: {e}")
+                print("\n")
+                response = await adapter.complete(request)
+                content = response.content
             
             # record LLM Raw response (for debugging)
             logger.info(f" LLM Original response length: {len(content) if content else 0} character")
