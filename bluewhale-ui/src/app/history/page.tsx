@@ -2,27 +2,99 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getRecentTasks, Task } from '@/lib/api';
+import { getRecentTasks, getInstantHistory, InstantAnalysis, Task } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { History, Shield, ArrowRight } from 'lucide-react';
+import { History, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
+type HistoryRow = {
+  id: string;
+  type: 'repository' | 'instant';
+  date: string;
+  source: string;
+  status: string;
+  score: number | null;
+  issues: number;
+  task?: Task;
+  instant?: InstantAnalysis;
+};
+
 export default function HistoryPage() {
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [rows, setRows] = useState<HistoryRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'repository' | 'instant'>('ALL');
 
   useEffect(() => {
-    getRecentTasks(50).then(data => {
-      setTasks(data);
-      setLoading(false);
-    }).catch(err => {
-      console.warn("Could not fetch tasks", err);
-      setLoading(false);
-    });
+    const fetchHistory = async () => {
+      try {
+        const [tasks, instantEntries] = await Promise.all([
+          getRecentTasks(50),
+          getInstantHistory(50),
+        ]);
+
+        const taskRows: HistoryRow[] = tasks.map(task => ({
+          id: task.id,
+          type: 'repository',
+          date: task.started_at || task.completed_at || '',
+          source: task.project?.name || task.project?.repository_url || 'Repository Scan',
+          status: task.status,
+          score: typeof task.quality_score === 'number' ? task.quality_score : null,
+          issues: typeof (task as any).issues_count === 'number' ? (task as any).issues_count : 0,
+          task,
+        }));
+
+        const instantRows: HistoryRow[] = instantEntries.map(entry => ({
+          id: entry.id,
+          type: 'instant',
+          date: entry.created_at,
+          source: `Instant (${entry.language || 'code'})`,
+          status: 'completed',
+          score: typeof entry.quality_score === 'number' ? entry.quality_score : null,
+          issues: typeof entry.issues_count === 'number' ? entry.issues_count : 0,
+          instant: entry,
+        }));
+
+        const merged = [...taskRows, ...instantRows].sort((a, b) => {
+          const at = a.date ? new Date(a.date).getTime() : 0;
+          const bt = b.date ? new Date(b.date).getTime() : 0;
+          return bt - at;
+        });
+
+        setRows(merged);
+      } catch (err) {
+        console.warn('Could not fetch history', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchHistory();
   }, []);
+
+  const visibleRows = typeFilter === 'ALL' ? rows : rows.filter(r => r.type === typeFilter);
+
+  const openHistoryItem = (row: HistoryRow) => {
+    if (row.type === 'repository') {
+      router.push(`/results/${row.id}`);
+      return;
+    }
+
+    try {
+      const parsed = row.instant?.analysis_result ? JSON.parse(row.instant.analysis_result) : {};
+      const payload = {
+        quality_score: row.instant?.quality_score ?? 0,
+        analysis_time: row.instant?.analysis_time ?? 0,
+        issues: Array.isArray(parsed?.issues) ? parsed.issues : [],
+      };
+      sessionStorage.setItem('instant_scan', JSON.stringify(payload));
+      router.push('/results/instant');
+    } catch (err) {
+      console.warn('Could not open instant history item', err);
+    }
+  };
 
   return (
     <div className="max-w-6xl mx-auto p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -34,45 +106,75 @@ export default function HistoryPage() {
       </div>
 
       <Card className="bg-[#12121a] border-[#1e1e2e]">
+        <CardHeader>
+          <CardTitle className="text-slate-100 text-lg">Recent Scans</CardTitle>
+          <div className="flex gap-2 mt-3">
+            {[
+              { key: 'ALL', label: `All (${rows.length})` },
+              { key: 'repository', label: `Repository (${rows.filter(r => r.type === 'repository').length})` },
+              { key: 'instant', label: `Instant (${rows.filter(r => r.type === 'instant').length})` },
+            ].map(item => {
+              const active = typeFilter === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTypeFilter(item.key as 'ALL' | 'repository' | 'instant')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${active ? 'bg-[#00d4ff] text-black border-[#00d4ff]' : 'bg-transparent border-[#1e1e2e] text-[#8892a4] hover:border-[#00d4ff]/40'}`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </CardHeader>
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center p-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#00d4ff]"></div>
             </div>
-          ) : tasks.length === 0 ? (
-            <div className="p-12 text-center text-[#8892a4]">No previous scans found.</div>
+          ) : visibleRows.length === 0 ? (
+            <div className="p-12 text-center text-[#8892a4]">No previous scans found for this filter.</div>
           ) : (
             <Table>
               <TableHeader className="bg-[#0a0a0f]">
                 <TableRow className="border-[#1e1e2e] hover:bg-transparent">
                   <TableHead className="text-[#8892a4]">Date</TableHead>
-                  <TableHead className="text-[#8892a4]">Task ID</TableHead>
+                  <TableHead className="text-[#8892a4]">Type</TableHead>
+                  <TableHead className="text-[#8892a4]">Source</TableHead>
                   <TableHead className="text-[#8892a4]">Status</TableHead>
+                  <TableHead className="text-[#8892a4] text-right">Issues</TableHead>
                   <TableHead className="text-[#8892a4] text-right">Score</TableHead>
                   <TableHead className="text-[#8892a4]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {tasks.map(task => {
+                {visibleRows.map(row => {
                   let statusColor = 'border-[#00d4ff]/30 text-[#00d4ff]';
-                  if (task.status === 'completed') statusColor = 'border-[#00ff88]/30 text-[#00ff88]';
-                  if (task.status === 'failed') statusColor = 'border-[#ff2222]/30 text-[#ff2222]';
+                  if (row.status === 'completed') statusColor = 'border-[#00ff88]/30 text-[#00ff88]';
+                  if (row.status === 'failed') statusColor = 'border-[#ff2222]/30 text-[#ff2222]';
 
                   return (
-                    <TableRow key={task.id} className="border-[#1e1e2e] hover:bg-[#1e1e2e]/50 cursor-pointer" onClick={() => router.push('/results/' + task.id)}>
+                    <TableRow key={`${row.type}-${row.id}`} className="border-[#1e1e2e] hover:bg-[#1e1e2e]/50 cursor-pointer" onClick={() => openHistoryItem(row)}>
                       <TableCell className="text-slate-300">
-                        {task.started_at ? new Date(task.started_at).toLocaleString() : task.completed_at ? new Date(task.completed_at).toLocaleString() : 'Unknown'}
+                        {row.date ? new Date(row.date).toLocaleString() : 'Unknown'}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-[#8892a4]">{task.id}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={"capitalize " + statusColor}>
-                          {task.status}
+                        <Badge variant="outline" className={row.type === 'instant' ? 'border-[#ffaa00]/30 text-[#ffaa00]' : 'border-[#00d4ff]/30 text-[#00d4ff]'}>
+                          {row.type === 'instant' ? 'Instant' : 'Repository'}
                         </Badge>
                       </TableCell>
+                      <TableCell className="font-mono text-xs text-[#8892a4] max-w-[300px] truncate" title={row.source}>{row.source}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`capitalize ${statusColor}`}>
+                          {row.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right text-slate-300">{row.issues}</TableCell>
                       <TableCell className="text-right font-syne font-bold text-lg">
-                        {task.quality_score !== undefined && task.quality_score !== null ? (
-                          <span className={task.quality_score >= 80 ? 'text-[#00ff88]' : task.quality_score >= 50 ? 'text-[#ffaa00]' : 'text-[#ff2222]'}>
-                            {task.quality_score}
+                        {row.score !== undefined && row.score !== null ? (
+                          <span className={row.score >= 80 ? 'text-[#00ff88]' : row.score >= 50 ? 'text-[#ffaa00]' : 'text-[#ff2222]'}>
+                            {row.score}
                           </span>
                         ) : '-'}
                       </TableCell>
