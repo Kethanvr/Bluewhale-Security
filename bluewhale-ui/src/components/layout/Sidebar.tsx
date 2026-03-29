@@ -1,10 +1,26 @@
 "use client";
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Home, History, Shield } from 'lucide-react';
 import SettingsDialog from './SettingsDialog';
 
 export default function Sidebar() {
+  const [taglineIndex, setTaglineIndex] = useState(0);
+  const taglines = [
+    'Enterprise-grade security',
+    'Proudly building safer code',
+    'Your confidence engine',
+    'BlueWhale watches your back',
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTaglineIndex((prev) => (prev + 1) % taglines.length);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, [taglines.length]);
+
   return (
     <aside className="w-64 border-r border-border bg-background flex flex-col p-4 h-full min-h-screen">
       <div className="flex items-center space-x-2 mb-8 px-2 justify-between">
@@ -30,7 +46,7 @@ export default function Sidebar() {
 
       <div className="mt-auto border-t border-border pt-4 px-2 text-xs text-muted-foreground space-y-3">
         <SettingsDialog />
-        <p className="flex items-center gap-1 mb-2 whitespace-normal break-words leading-tight"><Shield size={12} className="shrink-0"/> <span>Enterprise-grade security</span></p>
+        <p className="flex items-center gap-1 mb-2 whitespace-normal break-words leading-tight"><Shield size={12} className="shrink-0"/> <span className="transition-all duration-500">{taglines[taglineIndex]}</span></p>
         <p>v1.0.0</p>
       </div>
     </aside>
