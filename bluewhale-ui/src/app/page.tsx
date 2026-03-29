@@ -69,10 +69,16 @@ export default function Home() {
         payload.llmConfig.geminiApiKey = geminiKey;
         payload.llmConfig.llmApiKey = geminiKey;
         payload.llmConfig.llmModel = geminiModel;
+        // explicitly clear base url to prevent litellm proxying gemini calls
+        payload.llmConfig.llmBaseUrl = "";
+        payload.llmConfig.ollamaBaseUrl = "";
       } else if (provider === 'ollama') {
         payload.llmConfig.ollamaBaseUrl = ollamaUrl;
         payload.llmConfig.llmBaseUrl = ollamaUrl;
         payload.llmConfig.llmModel = ollamaModel;
+        // explicitly clear gemini key when using ollama
+        payload.llmConfig.geminiApiKey = "";
+        payload.llmConfig.llmApiKey = "";
       }
       
       await updateConfig(payload);
