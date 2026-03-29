@@ -1,4 +1,10 @@
 import { Badge } from '@/components/ui/badge';
+import {
+  getBusinessRiskLabel,
+  getConfidenceScore,
+  getEvidenceStrength,
+  getSafeExploitSimulation,
+} from '@/lib/finding-intelligence';
 
 type CanvasIssue = {
   title?: string;
@@ -85,6 +91,10 @@ export function IssueCodeCanvas({ issue, sourceCode }: IssueCodeCanvasProps) {
   }
 
   const fixText = issue.fix_suggestion || issue.suggestion || issue.remediation;
+  const confidenceScore = getConfidenceScore(issue);
+  const evidenceStrength = getEvidenceStrength(issue);
+  const businessRisk = getBusinessRiskLabel(issue);
+  const simulationSteps = getSafeExploitSimulation(issue);
   const previewBefore = view.slice(Math.max(0, view.findIndex((line) => line.isFocus) - 1), Math.max(0, view.findIndex((line) => line.isFocus) - 1) + 3);
   const fallbackBefore = view.slice(0, Math.min(3, view.length));
   const beforeBlock = (previewBefore.length > 0 ? previewBefore : fallbackBefore)
@@ -128,6 +138,24 @@ export function IssueCodeCanvas({ issue, sourceCode }: IssueCodeCanvasProps) {
         </div>
       )}
 
+      <div className="px-4 py-4 border-t border-[#1e1e2e] bg-[#101421]">
+        <p className="text-[11px] uppercase tracking-[0.15em] text-[#9ab5ff] font-semibold mb-3">Finding Intelligence</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="rounded-md border border-[#2b3550] bg-[#11182a] px-3 py-2">
+            <p className="text-[10px] uppercase tracking-[0.12em] text-[#8aa1cc]">Confidence Score</p>
+            <p className="text-lg font-bold text-[#ddebff]">{confidenceScore}%</p>
+          </div>
+          <div className="rounded-md border border-[#3b485f] bg-[#121a26] px-3 py-2">
+            <p className="text-[10px] uppercase tracking-[0.12em] text-[#9bb1c7]">Evidence Strength</p>
+            <p className="text-lg font-bold text-[#e5edf6]">{evidenceStrength}</p>
+          </div>
+          <div className="rounded-md border border-[#4a3b5f] bg-[#1a1526] px-3 py-2">
+            <p className="text-[10px] uppercase tracking-[0.12em] text-[#bea7da]">Risk-to-Business</p>
+            <p className="text-sm font-bold text-[#f0e6ff] mt-1">{businessRisk}</p>
+          </div>
+        </div>
+      </div>
+
       {view.length > 0 && (
         <div className="px-4 py-4 border-t border-[#1e1e2e] bg-[#0b1018]">
           <p className="text-[11px] uppercase tracking-[0.15em] text-[#8fb3d9] font-semibold mb-3">Before / Suggested Fix Patch</p>
@@ -150,6 +178,15 @@ export function IssueCodeCanvas({ issue, sourceCode }: IssueCodeCanvasProps) {
           <p className="text-sm text-[#c8d4e8]">{issue.description}</p>
         </div>
       )}
+
+      <div className="px-4 py-3 border-t border-[#1e1e2e] bg-[#140f12]">
+        <p className="text-[11px] uppercase tracking-[0.15em] text-[#ff9cb0] font-semibold mb-2">Exploit Simulation Mode (Safe)</p>
+        <ol className="space-y-1 text-sm text-[#ffd6df] list-decimal ml-4">
+          {simulationSteps.map((step, idx) => (
+            <li key={`${idx}-${step}`}>{step}</li>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }
