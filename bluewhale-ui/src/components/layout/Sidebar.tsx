@@ -23,7 +23,7 @@ export default function Sidebar() {
       </div>
 
       <div className="mt-auto border-t border-border pt-4 px-2 text-xs text-muted-foreground">
-        <p className="flex items-center gap-1 mb-2"><Shield size={12}/> Enterprise-grade security</p>
+        <p className="flex items-center gap-1 mb-2 whitespace-normal break-words leading-tight"><Shield size={12} className="shrink-0"/> <span>Enterprise-grade security</span></p>
         <p>v1.0.0</p>
       </div>
     </aside>
