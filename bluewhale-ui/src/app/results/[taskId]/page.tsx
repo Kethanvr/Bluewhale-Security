@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { downloadHTMLReport } from "@/lib/export";
+import { downloadHTMLReport, downloadPDFReport } from '@/lib/export';
 import { getTask, getTaskIssues, Task, Issue } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ShieldAlert, ShieldCheck, Download, Clock, Files, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
 
 export default function ResultsDashboard({ params }: { params: Promise<{ taskId: string }> }) {
   const [task, setTask] = useState<Task | null>(null);
@@ -89,9 +89,22 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
           </p>
           <p className="text-[#8892a4] text-sm ml-12 mt-1">Project: {projectName}</p>
         </div>
-        <Button variant="outline" onClick={() => downloadHTMLReport(projectName, score, issues, durationStr + "s")} className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200">
-          <Download className="w-4 h-4 mr-2" /> Export HTML Report
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => void downloadPDFReport(projectName, score, issues, durationStr + 's')}
+            className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
+          >
+            <Download className="w-4 h-4 mr-2" /> Export PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => downloadHTMLReport(projectName, score, issues, durationStr + 's')}
+            className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
+          >
+            <Download className="w-4 h-4 mr-2" /> Export HTML
+          </Button>
+        </div>
       </div>
 
       {/* Hero Metrics Row */}
@@ -107,7 +120,7 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
             </svg>
             <div className="absolute top-[80px] flex flex-col items-center justify-center">
               <span className={`text-6xl font-black font-syne ${metricsColor}`}>{score}</span>
-              <span className="text-[#8892a4] text-xs mt-2 font-semibold uppercase tracking-widest">Vibe Security Score</span>
+              <span className="text-[#8892a4] text-xs mt-2 font-semibold uppercase tracking-widest">Safety Security Score</span>
             </div>
           </div>
         </Card>
@@ -137,26 +150,26 @@ export default function ResultsDashboard({ params }: { params: Promise<{ taskId:
             {chartData.length > 0 && (
               <div className="w-full md:w-56 flex flex-col items-center justify-center">
                 <div className="w-48 h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={chartData}
-                        innerRadius={45}
-                        outerRadius={70}
-                        paddingAngle={3}
-                        dataKey="value"
-                        stroke="none"
-                      >
-                        {chartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip 
-                        contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }} 
-                        itemStyle={{ color: 'var(--foreground)' }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <PieChart width={192} height={192}>
+                    <Pie
+                      data={chartData}
+                      innerRadius={45}
+                      outerRadius={70}
+                      paddingAngle={3}
+                      dataKey="value"
+                      stroke="none"
+                      cx={96}
+                      cy={96}
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip
+                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)', borderRadius: '8px' }}
+                      itemStyle={{ color: 'var(--foreground)' }}
+                    />
+                  </PieChart>
                 </div>
                 <div className="mt-2 text-xs font-semibold flex flex-wrap justify-center gap-2 px-2">
                   <span className="flex items-center gap-1">🔴 Critical: {criticalCount}</span>
