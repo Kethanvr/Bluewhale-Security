@@ -45,7 +45,7 @@ export default function ScanProgress({ params }: { params: Promise<{ taskId: str
       <Card className="w-full max-w-2xl bg-[#12121a] border-[#1e1e2e]">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-[#00d4ff]"/> 
+            <Shield className="w-5 h-5 text-[#00d4ff] animate-pulse"/> 
             Scan Progress
           </CardTitle>
         </CardHeader>
@@ -53,10 +53,10 @@ export default function ScanProgress({ params }: { params: Promise<{ taskId: str
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span className="font-semibold text-slate-300">Analysis Engine</span>
-              <span className="text-[#00d4ff]">{task?.scanned_files || 0} / {task?.total_files || '?'} files</span>
+              <span className="text-[#00d4ff]">{task?.scanned_files || 0} / {task?.total_files || '?'}</span>
             </div>
-            <Progress value={progressPercent} className="h-3 bg-[#1e1e2e]" />
-            <p className="text-xs text-[#8892a4]">{task?.status === 'running' ? 'Analyzing code...' : task?.status || 'Initializing...'}</p>
+            <Progress value={progressPercent} className="h-2 bg-[#1e1e2e]" />
+            <p className="text-xs text-[#8892a4]">{task?.status === 'running' ? `Analyzing file ${task?.scanned_files || 0} of ${task?.total_files || '?'}...` : task?.status || 'Initializing...'}</p>
           </div>
 
           <div className="flex justify-center pt-4">
