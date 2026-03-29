@@ -7,14 +7,34 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { createProject, startScan, getRecentTasks, scanInstantContext, Task, getConfig, getInstantHistory } from '@/lib/api';
+import { createProject, startScan, getRecentTasks, scanInstantContext, Task, getConfig, getInstantHistory, InstantAnalysis } from '@/lib/api';
 import { GitBranch, Upload, Code2, Play, Activity, FileText } from 'lucide-react';
 
 const DEFAULT_DAILY_TOKEN_BUDGET = 1_000_000;
 
 function getISTDateKey() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+type RecentScanItem = {
+  id: string;
+  type: 'repository' | 'instant';
+  status: string;
+  score: number | null;
+  source: string;
+  errorMessage?: string;
+  date: string;
+  task?: Task;
+  instant?: InstantAnalysis;
+};
+
+function formatISTDateTime(value?: string) {
+  if (!value) return 'Unknown';
+  return new Date(value).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 export default function Home() {
@@ -26,7 +46,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [error, setError] = useState('');
-  const [recentTasks, setRecentTasks] = useState<Task[]>([]);
+  const [recentScans, setRecentScans] = useState<RecentScanItem[]>([]);
   const [savedProvider, setSavedProvider] = useState('gemini');
   const [estimatedTokenUsed, setEstimatedTokenUsed] = useState(0);
   const [tokenBudget, setTokenBudget] = useState(DEFAULT_DAILY_TOKEN_BUDGET);
@@ -45,7 +65,32 @@ export default function Home() {
   useEffect(() => {
     Promise.all([getRecentTasks(5), getConfig(), getInstantHistory(100)])
       .then(([tasks, config, instantHistory]) => {
-        setRecentTasks(tasks);
+        const taskItems: RecentScanItem[] = tasks.map((task) => ({
+          id: task.id,
+          type: 'repository',
+          status: task.status,
+          score: typeof task.quality_score === 'number' ? task.quality_score : null,
+          source: task.project?.name || task.project?.repository_url || task.id,
+          errorMessage: task.error_message,
+          date: task.started_at || task.completed_at || '',
+          task,
+        }));
+
+        const instantItems: RecentScanItem[] = instantHistory.slice(0, 20).map((item) => ({
+          id: item.id,
+          type: 'instant',
+          status: 'completed',
+          score: typeof item.quality_score === 'number' ? item.quality_score : null,
+          source: `Instant (${item.language || 'code'})`,
+          date: item.created_at,
+          instant: item,
+        }));
+
+        const merged = [...taskItems, ...instantItems]
+          .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime())
+          .slice(0, 8);
+
+        setRecentScans(merged);
         if (config?.llmConfig?.llmProvider) {
           setSavedProvider(config.llmConfig.llmProvider);
         }
@@ -76,6 +121,26 @@ export default function Home() {
     const next = current + estimated;
     localStorage.setItem(bucketKey, String(next));
     setEstimatedTokenUsed((prev) => Math.max(prev, next));
+  };
+
+  const openRecentScan = (scan: RecentScanItem) => {
+    if (scan.type === 'repository') {
+      router.push(`/results/${scan.id}`);
+      return;
+    }
+
+    try {
+      const parsed = scan.instant?.analysis_result ? JSON.parse(scan.instant.analysis_result) : {};
+      const payload = {
+        quality_score: scan.instant?.quality_score ?? 0,
+        analysis_time: scan.instant?.analysis_time ?? 0,
+        issues: Array.isArray(parsed?.issues) ? parsed.issues : [],
+      };
+      sessionStorage.setItem('instant_scan', JSON.stringify(payload));
+      router.push('/results/instant');
+    } catch (e) {
+      console.warn('Could not open instant scan', e);
+    }
   };
 
   const handleRepoScan = async (e: React.FormEvent) => {
@@ -307,45 +372,42 @@ export default function Home() {
               <CardTitle className="text-lg">Recent Scans</CardTitle>
             </CardHeader>
             <CardContent>
-              {recentTasks.length === 0 ? (
+              {recentScans.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No recent scans found.</p>
               ) : (
                 <div className="space-y-3">
-                  {recentTasks.map(task => {
-                    let taskName = task.id.split('-')[0];
-                    if (task.project) {
-                      if (task.project.repository_url) {
-                        try {
-                          const url = new URL(task.project.repository_url);
-                          const parts = url.pathname.split('/').filter(Boolean);
-                          if (parts.length >= 2) taskName = parts[0] + '/' + parts[1];
-                          else taskName = url.hostname;
-                        } catch (e) {
-                          taskName = task.project.name || taskName;
-                        }
-                      } else if (task.project.name) {
-                        taskName = task.project.name;
-                      }
-                    }
+                  {recentScans.map((scan) => {
+                    const scoreText = scan.score !== null ? `${Math.round(scan.score)}/100` : scan.status;
+                    const scoreClass = scan.status === 'completed'
+                      ? 'bg-green-100 text-green-700'
+                      : scan.status === 'failed'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-primary/10 text-primary';
 
                     return (
-                    <div key={task.id} className="flex justify-between items-center p-2 hover:bg-muted rounded-md cursor-pointer transition-colors border border-transparent hover:border-border group" onClick={() => router.push(`/scan/${task.id}`)}>
+                    <div key={`${scan.type}-${scan.id}`} className="flex justify-between items-center p-2 hover:bg-muted rounded-md cursor-pointer transition-colors border border-transparent hover:border-border group" onClick={() => openRecentScan(scan)}>
                       <div className="truncate flex-1 pr-2">
-                        <p className="text-sm font-medium truncate" title={task.id}>{taskName}</p>
                         <div className="flex items-center gap-2">
-                          <p className="text-xs text-muted-foreground capitalize">{task.status}</p>
-                          {task.status === 'failed' && task.error_message && (
-                            <p className="text-xs text-red-500 truncate" title={task.error_message}>- {task.error_message}</p>
+                          <p className="text-sm font-medium truncate" title={scan.id}>{scan.source}</p>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded border ${scan.type === 'instant' ? 'border-[#ffaa00]/30 text-[#ffaa00]' : 'border-[#00d4ff]/30 text-[#00d4ff]'}`}>
+                            {scan.type === 'instant' ? 'INSTANT' : 'REPOSITORY'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs text-muted-foreground capitalize">{scan.status}</p>
+                          <p className="text-xs text-muted-foreground">{formatISTDateTime(scan.date)}</p>
+                          {scan.status === 'failed' && scan.errorMessage && (
+                            <p className="text-xs text-red-500 truncate" title={scan.errorMessage}>- {scan.errorMessage}</p>
                           )}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className={`text-xs px-2 py-1 rounded-full ${task.status === 'completed' ? 'bg-green-100 text-green-700' : task.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-primary/10 text-primary'}`}>
-                          {task.quality_score ? `${task.quality_score}/100` : task.status}
+                        <span className={`text-xs px-2 py-1 rounded-full ${scoreClass}`}>
+                          {scoreText}
                         </span>
                       </div>
                     </div>
-                  )})}
+                  );})}
 
                 </div>
               )}
