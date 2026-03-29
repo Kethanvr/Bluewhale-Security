@@ -7,7 +7,10 @@ export default function Sidebar() {
       <div className="flex items-center space-x-2 mb-8 px-2 justify-between">
         <div className="flex items-center space-x-2">
           <span className="text-3xl">🐋</span>
-          <h1 className="text-2xl font-bold font-syne text-primary">BlueWhale</h1>
+          <div className="flex flex-col">
+          <h1 className="text-2xl font-bold font-syne text-primary leading-none">BlueWhale</h1>
+          <span className="text-[10px] font-bold text-primary/70 tracking-[0.2em] uppercase mt-1">Security</span>
+        </div>
         </div>
       </div>
       
