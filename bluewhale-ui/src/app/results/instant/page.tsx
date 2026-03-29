@@ -8,6 +8,7 @@ import { Download } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ShieldAlert, ShieldCheck, Shield, Bug, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { IssueCodeCanvas } from '@/components/results/IssueCodeCanvas';
 import { Issue } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
@@ -33,6 +34,7 @@ export default function InstantResults() {
   );
 
   const score = data.quality_score || 0;
+  const sourceCode = typeof (data as any).source_code === 'string' ? (data as any).source_code : '';
   const metricsColor = score >= 71 ? 'text-[#00ff88]' : score >= 41 ? 'text-[#ffaa00]' : 'text-[#ff2222]';
 
   const issues = Array.isArray(data.issues) ? data.issues : (data as any).findings || [];
@@ -115,14 +117,14 @@ export default function InstantResults() {
         <div className="flex gap-3">
           <Button
             variant="outline"
-            onClick={() => void downloadPDFReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            onClick={() => void downloadPDFReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`, sourceCode)}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export PDF
           </Button>
           <Button
             variant="outline"
-            onClick={() => downloadHTMLReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`)}
+            onClick={() => downloadHTMLReport('Snippet Analysis', score, dedupedIssues, `${(data.analysis_time || 0).toFixed(2)}s`, sourceCode)}
             className="border-[#1e1e2e] bg-[#12121a] hover:bg-[#1e1e2e] text-slate-200"
           >
             <Download className="w-4 h-4 mr-2" /> Export HTML
@@ -302,7 +304,7 @@ export default function InstantResults() {
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-4 pt-2 border-t border-border/50">
                   <div className="space-y-4 text-sm text-muted-foreground">
-                    <p>{issue.description}</p>
+                    <IssueCodeCanvas issue={issue as any} sourceCode={sourceCode} />
 
                     {issue.fix_suggestion && (
                       <p className="mt-2 text-sm text-green-500 font-medium">→ Fix: {issue.fix_suggestion}</p>
