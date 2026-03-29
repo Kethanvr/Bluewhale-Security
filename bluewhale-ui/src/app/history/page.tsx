@@ -96,6 +96,18 @@ export default function HistoryPage() {
     }
   };
 
+  const formatISTDateTime = (value: string) => {
+    try {
+      return new Date(value).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+      });
+    } catch {
+      return 'Unknown';
+    }
+  };
+
   return (
     <div className="max-w-6xl mx-auto p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="space-y-2 mb-10">
@@ -157,7 +169,7 @@ export default function HistoryPage() {
                   return (
                     <TableRow key={`${row.type}-${row.id}`} className="border-[#1e1e2e] hover:bg-[#1e1e2e]/50 cursor-pointer" onClick={() => openHistoryItem(row)}>
                       <TableCell className="text-slate-300">
-                        {row.date ? new Date(row.date).toLocaleString() : 'Unknown'}
+                        {row.date ? formatISTDateTime(row.date) : 'Unknown'}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={row.type === 'instant' ? 'border-[#ffaa00]/30 text-[#ffaa00]' : 'border-[#00d4ff]/30 text-[#00d4ff]'}>
