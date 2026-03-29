@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getRecentTasks, Task } from '@/lib/api';
+import { getInstantHistory, InstantAnalysis } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { History, Shield, ArrowRight } from 'lucide-react';
@@ -11,11 +11,11 @@ import { Badge } from '@/components/ui/badge';
 
 export default function HistoryPage() {
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<InstantAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getRecentTasks(50).then(data => {
+    getInstantHistory(50).then(data => {
       setTasks(data);
       setLoading(false);
     }).catch(err => {
@@ -54,18 +54,18 @@ export default function HistoryPage() {
               </TableHeader>
               <TableBody>
                 {tasks.map(task => (
-                  <TableRow key={task.id} className="border-[#1e1e2e] hover:bg-[#1e1e2e]/50 cursor-pointer" onClick={() => router.push(`/results/${task.id}`)}>
+                  <TableRow key={task.id} className="border-[#1e1e2e] hover:bg-[#1e1e2e]/50 cursor-pointer" onClick={() => { sessionStorage.setItem('scanData', task.analysis_result); router.push(`/results/instant`); }}>
                     <TableCell className="text-slate-300">
-                      {task.started_at ? new Date(task.started_at).toLocaleString() : 'Unknown'}
+                      {task.created_at ? new Date(task.created_at).toLocaleString() : 'Unknown'}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-[#8892a4]">{task.id}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`
-                        ${task.status === 'completed' ? 'border-[#00ff88]/30 text-[#00ff88]' : ''}
-                        ${task.status === 'failed' ? 'border-[#ff2222]/30 text-[#ff2222]' : ''}
-                        ${task.status === 'pending' || task.status === 'running' ? 'border-[#00d4ff]/30 text-[#00d4ff]' : ''}
+                        ${true ? 'border-[#00ff88]/30 text-[#00ff88]' : ''}
+                        ${false ? 'border-[#ff2222]/30 text-[#ff2222]' : ''}
+                        ${false ? 'border-[#00d4ff]/30 text-[#00d4ff]' : ''}
                       `}>
-                        {task.status}
+                        Completed
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-syne font-bold text-lg">
