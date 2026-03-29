@@ -113,7 +113,7 @@ export interface InstantAnalysis {
   issues_count: number;
   quality_score: number;
   analysis_time: number;
-  analysis_result: string;
+  analysis_result?: string;
   created_at: string;
 }
 
