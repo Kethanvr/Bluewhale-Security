@@ -27,11 +27,17 @@ export interface Issue {
   file_path: string;
   line_number: number;
   severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  issue_type?: string;
+  type?: string;
   category: string;
   title: string;
   description: string;
   fix_suggestion?: string;
+  suggestion?: string;
   remediation?: string;
+  impact?: string;
+  code_snippet?: string;
+  ai_explanation?: string;
 }
 
 export async function createProject(data: Partial<Project>) {
