@@ -46,6 +46,8 @@ const OLLAMA_MODELS = parseEnvModelList(process.env.NEXT_PUBLIC_OLLAMA_MODELS, [
   'ollama/deepseek-coder:6.7b',
 ]);
 
+const DISABLE_LOCAL_LLM = process.env.NODE_ENV === 'production' || process.env.NEXT_PUBLIC_DISABLE_LOCAL_LLM === 'true';
+
 export default function SettingsDialog() {
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState('gemini');
@@ -70,20 +72,25 @@ export default function SettingsDialog() {
         if (data?.llmConfig) {
           const selectedProvider = data.llmConfig.llmProvider || 'gemini';
           const selectedModel = data.llmConfig.llmModel || '';
+          const safeProvider = DISABLE_LOCAL_LLM && selectedProvider === 'ollama' ? 'gemini' : selectedProvider;
 
-          setProvider(selectedProvider);
+          setProvider(safeProvider);
           setGeminiKey(data.llmConfig.geminiApiKey || '');
           setGeminiModel(
-            selectedProvider === 'gemini'
+            safeProvider === 'gemini'
               ? (selectedModel && !selectedModel.startsWith('ollama/') ? selectedModel : GEMINI_MODELS[0])
               : GEMINI_MODELS[0]
           );
           setOllamaUrl(data.llmConfig.ollamaBaseUrl || 'http://localhost:11434');
           setOllamaModel(
-            selectedProvider === 'ollama'
+            safeProvider === 'ollama'
               ? (selectedModel && selectedModel.startsWith('ollama/') ? selectedModel : OLLAMA_MODELS[0])
               : OLLAMA_MODELS[0]
           );
+
+          if (DISABLE_LOCAL_LLM && selectedProvider === 'ollama') {
+            setSaveError('Local Ollama is disabled in production. Provider switched to Gemini.');
+          }
         }
       })
       .catch((err) => {
@@ -102,6 +109,12 @@ export default function SettingsDialog() {
     setSaveSuccess(false);
 
     try {
+      if (DISABLE_LOCAL_LLM && provider === 'ollama') {
+        setSaveError('Local Ollama is disabled in production. Please select Gemini.');
+        setSaving(false);
+        return;
+      }
+
       const payload: any = {
         llmConfig: {
           llmProvider: provider,
@@ -176,13 +189,20 @@ export default function SettingsDialog() {
             <Button
               type="button"
               variant={provider === 'ollama' ? 'default' : 'outline'}
+              disabled={DISABLE_LOCAL_LLM}
               onClick={() => setProvider('ollama')}
               className={provider === 'ollama' ? 'bg-[#00d4ff] text-black hover:bg-[#00bde6]' : 'border-[#1e1e2e] bg-[#0a0a0f] text-[#8892a4]'}
               size="sm"
             >
-              Local Ollama
+              {DISABLE_LOCAL_LLM ? 'Local Ollama (Disabled in Prod)' : 'Local Ollama'}
             </Button>
           </div>
+
+          {DISABLE_LOCAL_LLM && (
+            <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2">
+              Production policy: Local LLM providers are disabled for security and deployment consistency.
+            </p>
+          )}
 
           {provider === 'gemini' && (
             <div className="space-y-3">
