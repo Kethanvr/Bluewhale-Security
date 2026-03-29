@@ -8,13 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { createProject, startScan, getRecentTasks, scanInstantContext, Task, getConfig, getInstantHistory, InstantAnalysis } from '@/lib/api';
-import { GitBranch, Upload, Code2, Play, Activity, FileText } from 'lucide-react';
+import { GitBranch, Upload, Code2, Play, FileText, ShieldCheck, TriangleAlert } from 'lucide-react';
 
-const DEFAULT_DAILY_TOKEN_BUDGET = 1_000_000;
-
-function getISTDateKey() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-}
+const DISABLE_LOCAL_LLM = process.env.NODE_ENV === 'production' || process.env.NEXT_PUBLIC_DISABLE_LOCAL_LLM === 'true';
 
 type RecentScanItem = {
   id: string;
@@ -30,8 +26,7 @@ type RecentScanItem = {
 
 function formatISTDateTime(value?: string) {
   if (!value) return 'Unknown';
-  return new Date(value).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
+  return new Date(value).toLocaleString([], {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -40,7 +35,6 @@ function formatISTDateTime(value?: string) {
 export default function Home() {
   const router = useRouter();
   const [url, setUrl] = useState('');
-  const [branch, setBranch] = useState('main');
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState('javascript');
   const [loading, setLoading] = useState(false);
@@ -48,8 +42,7 @@ export default function Home() {
   const [error, setError] = useState('');
   const [recentScans, setRecentScans] = useState<RecentScanItem[]>([]);
   const [savedProvider, setSavedProvider] = useState('gemini');
-  const [estimatedTokenUsed, setEstimatedTokenUsed] = useState(0);
-  const [tokenBudget, setTokenBudget] = useState(DEFAULT_DAILY_TOKEN_BUDGET);
+  const [providerBlocked, setProviderBlocked] = useState(false);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -95,33 +88,11 @@ export default function Home() {
           setSavedProvider(config.llmConfig.llmProvider);
         }
 
-        const historyEstimate = instantHistory.reduce((acc, item) => {
-          const outputChars = (item.analysis_result || '').length;
-          return acc + Math.round(outputChars / 4);
-        }, 0);
-
-        const dayKey = getISTDateKey();
-        const localBucketKey = `bw_token_used_${dayKey}`;
-        const localEstimate = Number(localStorage.getItem(localBucketKey) || '0');
-        setEstimatedTokenUsed(Math.max(historyEstimate, localEstimate));
-
-        const storedBudget = Number(localStorage.getItem('bw_token_free_tier_budget') || DEFAULT_DAILY_TOKEN_BUDGET);
-        if (!Number.isNaN(storedBudget) && storedBudget > 0) {
-          setTokenBudget(storedBudget);
-        }
+        const currentProvider = config?.llmConfig?.llmProvider || 'gemini';
+        setProviderBlocked(DISABLE_LOCAL_LLM && currentProvider === 'ollama');
       })
       .catch(console.warn);
   }, []);
-
-  const addEstimatedTokenUsage = (inputChars: number, outputChars: number) => {
-    const estimated = Math.max(1, Math.round((inputChars + outputChars) / 4));
-    const dayKey = getISTDateKey();
-    const bucketKey = `bw_token_used_${dayKey}`;
-    const current = Number(localStorage.getItem(bucketKey) || '0');
-    const next = current + estimated;
-    localStorage.setItem(bucketKey, String(next));
-    setEstimatedTokenUsed((prev) => Math.max(prev, next));
-  };
 
   const openRecentScan = (scan: RecentScanItem) => {
     if (scan.type === 'repository') {
@@ -148,6 +119,10 @@ export default function Home() {
   const handleRepoScan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url) return;
+    if (providerBlocked) {
+      setError('Local Ollama is disabled in production. Please switch to Gemini from Settings.');
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -157,7 +132,7 @@ export default function Home() {
         source_type: 'repository',
         repository_url: url,
         repository_type: 'github',
-        default_branch: branch,
+        default_branch: 'main',
       });
 
       const task = await startScan(project.id!);
@@ -176,6 +151,10 @@ export default function Home() {
     reader.onload = async (event) => {
       const text = event.target?.result as string;
       // Re-use logic for instant scan
+      if (providerBlocked) {
+        setError('Local Ollama is disabled in production. Please switch to Gemini from Settings.');
+        return;
+      }
       setLoading(true);
       setError('');
       try {
@@ -185,7 +164,6 @@ export default function Home() {
           source_code: text,
           language: file.name.split('.').pop() || 'unknown',
         };
-        addEstimatedTokenUsage(text.length, JSON.stringify(result).length);
         sessionStorage.setItem('instant_scan', JSON.stringify(payload));
         router.push('/results/instant');
       } catch (err: any) {
@@ -199,6 +177,10 @@ export default function Home() {
 
   const handleCodeScan = async () => {
     if (!code) return;
+    if (providerBlocked) {
+      setError('Local Ollama is disabled in production. Please switch to Gemini from Settings.');
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -209,7 +191,6 @@ export default function Home() {
         source_code: code,
         language,
       };
-      addEstimatedTokenUsage(code.length, JSON.stringify(result).length);
       // For instant scan, we might redirect to a generic result page or store in state
       // We will pass the data via state or query to a new route, but for now fallback logic:
       sessionStorage.setItem('instant_scan', JSON.stringify(payload));
@@ -225,6 +206,12 @@ export default function Home() {
       <div className="space-y-2 mt-4 mb-10">
         <h1 className="text-4xl font-extrabold font-syne text-primary">Find vulnerabilities before they find you</h1>
         <p className="text-muted-foreground text-lg">Instant AI-powered security analysis for your codebase.</p>
+        {providerBlocked && (
+          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+            <TriangleAlert className="w-4 h-4" />
+            Local Ollama is disabled in production environment. Switch to Gemini in Settings to continue scanning.
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -282,19 +269,12 @@ export default function Home() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm text-muted-foreground">Branch</label>
-                      <Input 
-                        placeholder="main" 
-                        value={branch} 
-                        onChange={(e) => setBranch(e.target.value)} 
-                        className="bg-background border-border text-foreground"
-                      />
+                      {error && <p className="text-red-600 text-sm">{error}</p>}
                     </div>
-                    {error && <p className="text-red-600 text-sm">{error}</p>}
                     <p className="text-xs text-muted-foreground text-center mb-4">
               Using active LLM provider: <span className="text-[#00d4ff] uppercase font-bold">{savedProvider}</span>
             </p>
-            <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+            <Button type="submit" disabled={loading || providerBlocked} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                       {loading ? 'Initializing...' : <><Play className="w-4 h-4 mr-2" /> Start Security Scan</>}
                     </Button>
                   </form>
@@ -318,7 +298,7 @@ export default function Home() {
                     />
                   </div>
                   {error && <p className="text-red-600 text-sm">{error}</p>}
-                  <Button disabled={loading || !code} onClick={handleCodeScan} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+                  <Button disabled={loading || !code || providerBlocked} onClick={handleCodeScan} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                     {loading ? 'Analyzing...' : <><Play className="w-4 h-4 mr-2" /> Start Security Scan</>}
                   </Button>
                 </CardContent>
@@ -358,23 +338,36 @@ export default function Home() {
         <div className="space-y-6">
           <Card className="bg-card text-card-foreground border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2"><Activity className="w-5 h-5"/> API Token Usage</CardTitle>
-              <CardDescription>Estimated daily usage in IST timezone.</CardDescription>
+              <CardTitle className="text-lg flex items-center gap-2"><ShieldCheck className="w-5 h-5"/> Security Posture Snapshot</CardTitle>
+              <CardDescription>Live summary from your real recent scans.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] p-3">
-                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Used</p>
-                  <p className="text-2xl font-bold text-[#00d4ff]">{estimatedTokenUsed.toLocaleString('en-IN')}</p>
+                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Total Scans</p>
+                  <p className="text-2xl font-bold text-[#00d4ff]">{recentScans.length}</p>
                 </div>
                 <div className="rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] p-3">
-                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Left</p>
-                  <p className="text-2xl font-bold text-[#00ff88]">{Math.max(0, tokenBudget - estimatedTokenUsed).toLocaleString('en-IN')}</p>
+                  <p className="text-xs uppercase tracking-wider text-[#8892a4]">Completed</p>
+                  <p className="text-2xl font-bold text-[#00ff88]">{recentScans.filter((scan) => scan.status === 'completed').length}</p>
                 </div>
+              </div>
+              <div className="rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] p-3">
+                <p className="text-xs uppercase tracking-wider text-[#8892a4]">Average Safety Score</p>
+                <p className="text-2xl font-bold text-[#ffaa00]">
+                  {(() => {
+                    const scored = recentScans.filter((scan) => typeof scan.score === 'number') as Array<RecentScanItem & { score: number }>;
+                    if (scored.length === 0) return '-';
+                    const avg = scored.reduce((sum, scan) => sum + scan.score, 0) / scored.length;
+                    return avg.toFixed(1);
+                  })()}
+                </p>
               </div>
               <p className="text-xs text-[#8892a4]">
                 Active provider: <span className="uppercase text-[#00d4ff] font-semibold">{savedProvider}</span><br/>
-                Open <span className="text-slate-100">Settings</span> from sidebar to change provider and daily budget.
+                {providerBlocked
+                  ? 'Switch provider from Settings: local models are blocked in production.'
+                  : 'Open Settings from sidebar to change provider and model.'}
               </p>
             </CardContent>
           </Card>
