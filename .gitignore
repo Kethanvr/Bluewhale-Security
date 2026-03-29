@@ -5,7 +5,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-bluewhale-ui
+
 # Build outputs
 dist/
 build/
