@@ -29,7 +29,7 @@ class LLMConfig:
     api_key: str
     model: str
     base_url: Optional[str] = None
-    timeout: int = 150
+    timeout: int = 300
     temperature: float = 0.2
     max_tokens: int = 4096
     top_p: float = 1.0
