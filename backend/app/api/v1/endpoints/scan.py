@@ -20,6 +20,7 @@ from app.models.project import Project
 from app.models.analysis import InstantAnalysis
 from app.models.user_config import UserConfig
 from app.services.llm.service import LLMService
+from app.services.llm.types import LLMError
 from app.services.scanner import task_control, is_text_file, should_exclude, get_language_from_path, get_analysis_config
 from app.services.zip_storage import load_project_zip, save_project_zip, has_project_zip
 from app.core.config import settings
@@ -460,6 +461,11 @@ async def instant_analysis(
         # Analysis failed and error message returned
         error_msg = str(e)
         print(f" Instant analysis failed: {error_msg}")
+        if isinstance(e, LLMError) and e.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit reached for Gemini free tier. Please wait and retry, or use a paid quota-enabled key."
+            )
         raise HTTPException(
             status_code=500, 
             detail=f"Code analysis failed: {error_msg}"
