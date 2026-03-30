@@ -3,6 +3,7 @@ Warehouse scanning service - supportGitHub, GitLab and Gitea warehouse scan
 """
 
 import asyncio
+import re
 import httpx
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
@@ -14,6 +15,42 @@ from app.models.audit import AuditTask, AuditIssue
 from app.models.project import Project
 from app.services.llm.service import LLMService
 from app.core.config import settings
+
+
+def is_rate_limited_error(error: Exception) -> bool:
+    """Detect provider rate limiting / quota errors from typed and untyped exceptions."""
+    status_code = getattr(error, 'status_code', None)
+    if status_code == 429:
+        return True
+
+    raw = str(error).lower()
+    return any(token in raw for token in [
+        'rate limit',
+        'resource_exhausted',
+        'quota exceeded',
+        '429',
+    ])
+
+
+def extract_retry_after_seconds(error: Exception) -> Optional[float]:
+    """Extract retry delay from provider messages when available."""
+    candidates = [str(error), str(getattr(error, 'api_response', '') or '')]
+    patterns = [
+        r'retry in\s+([0-9]+(?:\.[0-9]+)?)s',
+        r'"retryDelay"\s*:\s*"([0-9]+)s"',
+    ]
+
+    for text in candidates:
+        if not text:
+            continue
+        for pattern in patterns:
+            match = re.search(pattern, text, flags=re.IGNORECASE)
+            if match:
+                try:
+                    return float(match.group(1))
+                except Exception:
+                    continue
+    return None
 
 
 def get_analysis_config(user_config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -440,6 +477,7 @@ async def scan_repo_task(task_id: str, db_session_factory, user_config: dict = N
             analysis_config = get_analysis_config(user_config)
             max_analyze_files = analysis_config['max_analyze_files']
             llm_gap_ms = analysis_config['llm_gap_ms']
+            llm_rate_limit_retries = int((user_config or {}).get('otherConfig', {}).get('llmRateLimitRetries') or 3)
 
             # Limit the number of files
             # If specific files are specified, only those files are analyzed
@@ -527,16 +565,35 @@ async def scan_repo_task(task_id: str, db_session_factory, user_config: dict = N
                     scan_config = (user_config or {}).get('scan_config', {})
                     rule_set_id = scan_config.get('rule_set_id')
                     prompt_template_id = scan_config.get('prompt_template_id')
-                    
-                    if rule_set_id or prompt_template_id:
-                        analysis = await llm_service.analyze_code_with_rules(
-                            content, language,
-                            rule_set_id=rule_set_id,
-                            prompt_template_id=prompt_template_id,
-                            db_session=db
-                        )
-                    else:
-                        analysis = await llm_service.analyze_code(content, language)
+
+                    analysis = None
+                    for attempt in range(llm_rate_limit_retries + 1):
+                        try:
+                            if rule_set_id or prompt_template_id:
+                                analysis = await llm_service.analyze_code_with_rules(
+                                    content, language,
+                                    rule_set_id=rule_set_id,
+                                    prompt_template_id=prompt_template_id,
+                                    db_session=db
+                                )
+                            else:
+                                analysis = await llm_service.analyze_code(content, language)
+                            break
+                        except Exception as llm_error:
+                            if is_rate_limited_error(llm_error) and attempt < llm_rate_limit_retries:
+                                retry_after = extract_retry_after_seconds(llm_error)
+                                base_delay = max(llm_gap_ms / 1000.0, 2.0 * (2 ** attempt))
+                                wait_seconds = max(base_delay, retry_after or 0)
+                                print(
+                                    f" LLM rate-limited for {file_info['path']} (attempt {attempt + 1}/{llm_rate_limit_retries + 1}). "
+                                    f"Retrying in {wait_seconds:.1f}s..."
+                                )
+                                await asyncio.sleep(wait_seconds)
+                                continue
+                            raise
+
+                    if analysis is None:
+                        raise Exception("LLM analysis returned no result after retries")
                     print(f" LLM Analysis complete: {file_info['path']}")
                     
                     # Check again for cancellation (LLMAfter analysis)
