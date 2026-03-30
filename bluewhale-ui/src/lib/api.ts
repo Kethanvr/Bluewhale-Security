@@ -88,7 +88,23 @@ export async function scanInstantContext(code: string, language: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, language }),
   });
-  if (!res.ok) throw new Error("Failed to run instant scan");
+  if (!res.ok) {
+    let detail = "Failed to run instant scan";
+    try {
+      const payload = await res.json();
+      if (payload?.detail) {
+        detail = String(payload.detail);
+      }
+    } catch {
+      // Ignore non-JSON error body
+    }
+
+    if (res.status === 429 || /rate limit|quota/i.test(detail)) {
+      throw new Error("Rate limit reached. Please wait 30-60 seconds and retry, or switch to a paid Gemini key.");
+    }
+
+    throw new Error(detail);
+  }
   return res.json();
 }
 
