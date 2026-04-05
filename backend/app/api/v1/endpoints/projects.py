@@ -1,6 +1,8 @@
 from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, UploadFile, File
 from fastapi.responses import FileResponse
+import httpx
+from app.utils.repo_utils import parse_repository_url
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -507,6 +509,63 @@ async def scan_project(
     if not project:
         raise HTTPException(status_code=404, detail="Project does not exist")
 
+    # Get user configuration early for repository validation
+    from app.core.encryption import decrypt_sensitive_data
+
+    SENSITIVE_LLM_FIELDS = [
+        'llmApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey',
+        'qwenApiKey', 'deepseekApiKey', 'zhipuApiKey', 'moonshotApiKey',
+        'baiduApiKey', 'minimaxApiKey', 'doubaoApiKey'
+    ]
+    SENSITIVE_OTHER_FIELDS = ['githubToken', 'gitlabToken']
+
+    def decrypt_config(config_dict: dict, sensitive_fields: list) -> dict:
+        decrypted = config_dict.copy()
+        for field in sensitive_fields:
+            if field in decrypted and decrypted[field]:
+                decrypted[field] = decrypt_sensitive_data(decrypted[field])
+        return decrypted
+
+    result = await db.execute(
+        select(UserConfig).where(UserConfig.user_id == current_user.id)
+    )
+    config = result.scalar_one_or_none()
+    user_config = {}
+    if config:
+        llm_config = json.loads(config.llm_config) if config.llm_config else {}
+        other_config = json.loads(config.other_config) if config.other_config else {}
+        llm_config = decrypt_config(llm_config, SENSITIVE_LLM_FIELDS)
+        other_config = decrypt_config(other_config, SENSITIVE_OTHER_FIELDS)
+        user_config = {
+            'llmConfig': llm_config,
+            'otherConfig': other_config,
+        }
+
+    # Validate Github repository exists and is accessible
+    if project.repository_type == "github" and project.repository_url:
+        try:
+            repo_info = parse_repository_url(project.repository_url, "github")
+            api_url = f"{repo_info['base_url']}/repos/{repo_info['owner']}/{repo_info['repo']}"
+            
+            from app.core.config import settings
+            github_token = user_config.get('otherConfig', {}).get('githubToken') or settings.GITHUB_TOKEN
+            headers = {"Accept": "application/vnd.github.v3+json"}
+            if github_token:
+                headers["Authorization"] = f"token {github_token}"
+                
+            async with httpx.AsyncClient() as client:
+                response = await client.get(api_url, headers=headers, timeout=10.0)
+            if response.status_code == 404:
+                raise HTTPException(status_code=404, detail="GitHub repository not found or is private. Please check the URL or configure a GitHub Token in settings.")
+            elif response.status_code == 401 or response.status_code == 403:
+                raise HTTPException(status_code=403, detail="Access denied to GitHub repository. Please verify your configured GitHub Token.")
+        except HTTPException:
+            raise
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to validate repository: {str(e)}")
+
     # Get branch and exclude patterns
     branch_name = scan_request.branch_name if scan_request else None
     exclude_patterns = scan_request.exclude_patterns if scan_request else None
@@ -524,41 +583,6 @@ async def scan_project(
     db.add(task)
     await db.commit()
     await db.refresh(task)
-
-    # Get user configuration (including decryption sensitive fields)
-    from app.core.encryption import decrypt_sensitive_data
-
-    # List of sensitive fields that need to be decrypted
-    SENSITIVE_LLM_FIELDS = [
-        'llmApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey',
-        'qwenApiKey', 'deepseekApiKey', 'zhipuApiKey', 'moonshotApiKey',
-        'baiduApiKey', 'minimaxApiKey', 'doubaoApiKey'
-    ]
-    SENSITIVE_OTHER_FIELDS = ['githubToken', 'gitlabToken']
-
-    def decrypt_config(config_dict: dict, sensitive_fields: list) -> dict:
-        """Decrypt sensitive fields in configuration"""
-        decrypted = config_dict.copy()
-        for field in sensitive_fields:
-            if field in decrypted and decrypted[field]:
-                decrypted[field] = decrypt_sensitive_data(decrypted[field])
-        return decrypted
-
-    result = await db.execute(
-        select(UserConfig).where(UserConfig.user_id == current_user.id)
-    )
-    config = result.scalar_one_or_none()
-    user_config = {}
-    if config:
-        llm_config = json.loads(config.llm_config) if config.llm_config else {}
-        other_config = json.loads(config.other_config) if config.other_config else {}
-        # Decrypt sensitive fields
-        llm_config = decrypt_config(llm_config, SENSITIVE_LLM_FIELDS)
-        other_config = decrypt_config(other_config, SENSITIVE_OTHER_FIELDS)
-        user_config = {
-            'llmConfig': llm_config,
-            'otherConfig': other_config,
-        }
 
     # Inject scan configuration into user_config in so that scan_repo_task Use
     if scan_request and scan_request.file_paths:
