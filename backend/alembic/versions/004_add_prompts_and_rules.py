@@ -32,7 +32,7 @@ def upgrade() -> None:
         sa.Column('is_active', sa.Boolean(), nullable=True, default=True),
         sa.Column('sort_order', sa.Integer(), nullable=True, default=0),
         sa.Column('created_by', sa.String(), nullable=True),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
         sa.PrimaryKeyConstraint('id')
@@ -52,7 +52,7 @@ def upgrade() -> None:
         sa.Column('is_active', sa.Boolean(), nullable=True, default=True),
         sa.Column('sort_order', sa.Integer(), nullable=True, default=0),
         sa.Column('created_by', sa.String(), nullable=True),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
         sa.PrimaryKeyConstraint('id')
@@ -73,7 +73,7 @@ def upgrade() -> None:
         sa.Column('reference_url', sa.String(500), nullable=True),
         sa.Column('enabled', sa.Boolean(), nullable=True, default=True),
         sa.Column('sort_order', sa.Integer(), nullable=True, default=0),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(['rule_set_id'], ['audit_rule_sets.id'], ),
         sa.PrimaryKeyConstraint('id')
