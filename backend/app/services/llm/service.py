@@ -79,7 +79,8 @@ class LLMService:
             
             #  Provider Priority: User Configuration > environment variables
             provider_str = user_llm_config.get('llmProvider') or getattr(settings, 'LLM_PROVIDER', 'openai')
-            provider = self._parse_provider(provider_str)
+            requested_provider = str(provider_str).strip().lower()
+            provider = self._parse_provider(requested_provider)
 
             environment = str(getattr(settings, 'ENVIRONMENT', 'development')).lower()
             if environment in {'prod', 'production'} and provider == LLMProvider.OLLAMA:
@@ -87,7 +88,8 @@ class LLMService:
             
             # Only fallback to .env settings if the requested provider matches the .env provider
             env_provider_str = getattr(settings, 'LLM_PROVIDER', 'openai')
-            is_same_provider_as_env = (provider_str == env_provider_str)
+            env_provider = str(env_provider_str).strip().lower()
+            is_same_provider_as_env = (requested_provider == env_provider)
             
             #  API Key Priority: User Configuration > General configuration of environment variables > Environment variable platform-specific configuration
             api_key = user_llm_config.get('llmApiKey') or self._get_provider_api_key_from_user_config(provider, user_llm_config)

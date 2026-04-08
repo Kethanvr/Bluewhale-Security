@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import List, Union, Optional
 from pydantic import AnyHttpUrl, validator
 from pydantic_settings import BaseSettings
@@ -30,11 +31,34 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "deepaudit"
     DATABASE_URL: str | None = None
 
+    @staticmethod
+    def _normalize_sqlite_url(db_url: str) -> str:
+        """Resolve relative sqlite URLs against the backend directory."""
+        sqlite_prefixes = ("sqlite:///", "sqlite+aiosqlite:///")
+        if not db_url.startswith(sqlite_prefixes):
+            return db_url
+
+        # Keep in-memory and absolute sqlite urls unchanged.
+        if db_url in {"sqlite:///:memory:", "sqlite+aiosqlite:///:memory:"}:
+            return db_url
+
+        for prefix in sqlite_prefixes:
+            if db_url.startswith(prefix):
+                sqlite_path = db_url[len(prefix):]
+                if sqlite_path.startswith("/"):
+                    return db_url
+
+                backend_dir = Path(__file__).resolve().parents[2]
+                absolute_path = (backend_dir / sqlite_path).resolve().as_posix()
+                return f"{prefix}{absolute_path}"
+
+        return db_url
+
     @validator("DATABASE_URL", pre=True)
     def assemble_db_connection(cls, v: str | None, values: dict[str, any]) -> str:
         if isinstance(v, str):
-            return v
-        return "sqlite+aiosqlite:///./bluewhale.db"
+            return cls._normalize_sqlite_url(v)
+        return cls._normalize_sqlite_url("sqlite+aiosqlite:///./bluewhale.db")
 
     # LLMConfiguration
     LLM_PROVIDER: str = "openai"  # gemini, openai, claude, qwen, deepseek, zhipu, moonshot, baidu, minimax, doubao, ollama
@@ -129,7 +153,7 @@ class Settings(BaseSettings):
 
     class Config:
         case_sensitive = True
-        env_file = ".env"
+        env_file = str(Path(__file__).resolve().parents[2] / ".env")
         extra = "ignore"  # Ignore additional environment variables (such as VITE_* front-end variables)
 
 
