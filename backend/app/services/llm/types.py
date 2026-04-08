@@ -101,7 +101,7 @@ DEFAULT_MODELS: Dict[LLMProvider, str] = {
     LLMProvider.BAIDU: "ernie-4.5",
     LLMProvider.MINIMAX: "minimax-m2",
     LLMProvider.DOUBAO: "doubao-1.6-pro",
-    LLMProvider.OLLAMA: "llama3.3-70b",
+    LLMProvider.OLLAMA: "gemma3n:latest",
 }
 
 

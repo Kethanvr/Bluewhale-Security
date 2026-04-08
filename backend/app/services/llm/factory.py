@@ -203,6 +203,7 @@ class LLMFactory:
                 "doubao-vision-language",
             ],
             LLMProvider.OLLAMA: [
+                "gemma3n:latest",
                 "llama3.3-70b",
                 "qwen3-8b",
                 "gemma3-27b",

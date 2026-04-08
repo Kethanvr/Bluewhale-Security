@@ -40,11 +40,17 @@ const GEMINI_MODELS = parseEnvModelList(process.env.NEXT_PUBLIC_GEMINI_MODELS, [
   'gemini-2.0-flash',
 ]);
 
-const OLLAMA_MODELS = parseEnvModelList(process.env.NEXT_PUBLIC_OLLAMA_MODELS, [
+const OLLAMA_DEFAULT_MODEL = (process.env.NEXT_PUBLIC_OLLAMA_DEFAULT_MODEL || 'ollama/gemma3n:latest').trim();
+
+const OLLAMA_MODELS = [
+  OLLAMA_DEFAULT_MODEL,
+  ...parseEnvModelList(process.env.NEXT_PUBLIC_OLLAMA_MODELS, [
+  'ollama/gemma3n:latest',
   'ollama/qwen2.5-coder:7b',
   'ollama/llama3.1:8b',
   'ollama/deepseek-coder:6.7b',
-]);
+  ]).filter((model) => model !== OLLAMA_DEFAULT_MODEL),
+];
 
 const DISABLE_LOCAL_LLM = process.env.NODE_ENV === 'production' || process.env.NEXT_PUBLIC_DISABLE_LOCAL_LLM === 'true';
 
@@ -55,7 +61,7 @@ export default function SettingsDialog() {
   const [showKey, setShowKey] = useState(false);
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
   const [ollamaUrl, setOllamaUrl] = useState('http://localhost:11434');
-  const [ollamaModel, setOllamaModel] = useState('ollama/qwen2.5-coder:7b');
+  const [ollamaModel, setOllamaModel] = useState(OLLAMA_MODELS[0]);
   const [tokenBudget, setTokenBudget] = useState(String(DEFAULT_DAILY_TOKEN_BUDGET));
 
   const [saving, setSaving] = useState(false);
