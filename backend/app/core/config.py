@@ -1,5 +1,6 @@
+import os
 from pathlib import Path
-from typing import List, Union, Optional
+from typing import Any, List, Union, Optional
 from pydantic import AnyHttpUrl, validator
 from pydantic_settings import BaseSettings
 
@@ -55,7 +56,7 @@ class Settings(BaseSettings):
         return db_url
 
     @validator("DATABASE_URL", pre=True)
-    def assemble_db_connection(cls, v: str | None, values: dict[str, any]) -> str:
+    def assemble_db_connection(cls, v: str | None, values: dict[str, Any]) -> str:
         if isinstance(v, str):
             return cls._normalize_sqlite_url(v)
         return cls._normalize_sqlite_url("sqlite+aiosqlite:///./bluewhale.db")
@@ -87,7 +88,50 @@ class Settings(BaseSettings):
     BAIDU_API_KEY: Optional[str] = None  # Try a smaller scope of operations: api_key:secret_key
     MINIMAX_API_KEY: Optional[str] = None
     DOUBAO_API_KEY: Optional[str] = None
+
+    # Backward-compatible aliases for local Ollama setup
+    LOCAL_LLM_API_KEY: Optional[str] = None
+    LOCAL_LLM: Optional[str] = None
+    LOCAL_LLM_BASE_URL: Optional[str] = None
+
     OLLAMA_BASE_URL: Optional[str] = "http://localhost:11434/v1"
+
+    @validator("LLM_API_KEY", pre=True, always=True)
+    def assemble_llm_api_key(cls, v: Optional[str], values: dict[str, Any]) -> Optional[str]:
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+
+        provider = str(values.get("LLM_PROVIDER", "")).strip().lower()
+        if provider == "ollama":
+            local_api_key = values.get("LOCAL_LLM_API_KEY") or os.getenv("LOCAL_LLM_API_KEY")
+            if isinstance(local_api_key, str) and local_api_key.strip():
+                return local_api_key.strip()
+
+        return v
+
+    @validator("LLM_MODEL", pre=True, always=True)
+    def assemble_llm_model(cls, v: Optional[str], values: dict[str, Any]) -> Optional[str]:
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+
+        provider = str(values.get("LLM_PROVIDER", "")).strip().lower()
+        if provider == "ollama":
+            local_model = values.get("LOCAL_LLM") or os.getenv("LOCAL_LLM")
+            if isinstance(local_model, str) and local_model.strip():
+                return local_model.strip()
+
+        return v
+
+    @validator("OLLAMA_BASE_URL", pre=True, always=True)
+    def assemble_ollama_base_url(cls, v: Optional[str], values: dict[str, Any]) -> str:
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+
+        local_base_url = values.get("LOCAL_LLM_BASE_URL") or os.getenv("LOCAL_LLM_BASE_URL")
+        if isinstance(local_base_url, str) and local_base_url.strip():
+            return local_base_url.strip()
+
+        return "http://localhost:11434/v1"
     
     # GitHubConfiguration
     GITHUB_TOKEN: Optional[str] = None
