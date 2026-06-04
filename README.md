@@ -220,7 +220,7 @@ Most security tools were built for a world where code moved at human speed. Vibe
 
 **Team BlueWhale**
 
-Kethan VR — Full-Stack AI & DevOps Engineer · ISE @ CMRIT Bangalore · [kethanvr.me](https://kethanvr.me)
+Kethan VR — Full-Stack AI & DevOps Engineer · ISE @ CMRIT Bangalore · [kethanvr.me](https://kethanvr.tech)
 
 ---
 
