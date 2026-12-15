@@ -1,6 +1,6 @@
 # 🐋 Darkflow
 
-> Inspecting a codebase can feel overwhelming — Darkflow maps it and filters your entire codebase and filters out every vulnerability.
+> Inspecting a codebase can feel overwhelming — Darkflow maps your codebase and filters out every vulnerability.
 
 **The AI-powered security scanner built for the vibe coding generation.**
 
