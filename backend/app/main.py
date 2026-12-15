@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     Application life cycle management
     Initialize the database on startup (create default accounts, etc.)
     """
-    logger.info("BlueWhale Backend service starting...")
+    logger.info("Darkflow Backend service starting...")
 
     # Initialize database (create default account)
     # Note: Need to run first alembic upgrade head Create table structure
@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
         logger.info("  - Agent Core service check passed")
 
     logger.info("=" * 50)
-    logger.info("BlueWhale Backend service started")
+    logger.info("Darkflow Backend service started")
     logger.info(f"API document: http://localhost:8000/docs")
     logger.info("=" * 50)
     logger.info("Demo account: demo@example.com / demo123")
@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    logger.info("BlueWhale Backend service is down")
+    logger.info("Darkflow Backend service is down")
 
 
 app = FastAPI(
@@ -112,7 +112,7 @@ async def health_check():
 @app.get("/")
 async def root():
     return {
-        "message": "Welcome to BlueWhale API",
+        "message": "Welcome to Darkflow API",
         "docs": "/docs",
         "demo_account": {
             "email": "demo@example.com",

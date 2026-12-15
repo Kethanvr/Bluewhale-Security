@@ -18,7 +18,7 @@ from ..file_filter import should_skip_file, priority_score, chunk_file_by_functi
 
 logger = logging.getLogger(__name__)
 
-ANALYSIS_SYSTEM_PROMPT = """You are BlueWhale's security analysis agent.
+ANALYSIS_SYSTEM_PROMPT = """You are Darkflow's security analysis agent.
 Your ONLY job is to FIND and REPORT security vulnerabilities in code.
 
 STRICT RULES:

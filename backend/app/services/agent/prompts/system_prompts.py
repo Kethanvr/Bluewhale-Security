@@ -1,5 +1,5 @@
 """
-BlueWhale System prompt word module
+Darkflow System prompt word module
 
 Provide professional security audit system prompts and design with reference to industry best practices.
 """

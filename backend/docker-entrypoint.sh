@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "🚀 BlueWhale Backend starting..."
+echo "🚀 Darkflow Backend starting..."
 
 # Wait for PostgreSQL
 echo "⏳ Waiting for database connection..."

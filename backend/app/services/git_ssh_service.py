@@ -375,7 +375,7 @@ class GitSSHOperations:
             # Use persistentknown_hostsFile
             known_hosts_file = get_known_hosts_file()
 
-            # settingsGit SSHcommand, just useBlueWhalegeneratedSSHkey
+            # settingsGit SSHcommand, just useDarkflowgeneratedSSHkey
             env = os.environ.copy()
 
             # buildSSHcommand (using shlex.quote Escape paths to prevent command injection)

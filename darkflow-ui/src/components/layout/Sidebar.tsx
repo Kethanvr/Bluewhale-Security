@@ -11,7 +11,7 @@ export default function Sidebar() {
     'Enterprise-grade security',
     'Proudly building safer code',
     'Your confidence engine',
-    'BlueWhale watches your back',
+    'Darkflow watches your back',
   ];
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Sidebar() {
         <div className="flex items-center space-x-2">
           <span className="text-3xl">🐋</span>
           <div className="flex flex-col">
-          <h1 className="text-2xl font-bold font-syne text-primary leading-none">BlueWhale</h1>
+          <h1 className="text-2xl font-bold font-syne text-primary leading-none">Darkflow</h1>
           <span className="text-[10px] font-bold text-primary/70 tracking-[0.2em] uppercase mt-1">Security</span>
         </div>
         </div>

@@ -14,7 +14,7 @@ export default function ScanProgress({ params }: { params: Promise<{ taskId: str
   const { taskId } = use(params);
 
   const rotatingMessages = [
-    'BlueWhale is hunting deep security flaws in your codebase.',
+    'Darkflow is hunting deep security flaws in your codebase.',
     'Hardening your repository with enterprise-grade AI analysis.',
     'You are building safer software. We are proud to power this run.',
     'Scanning dependencies, auth flows, and risky code paths in real-time.',

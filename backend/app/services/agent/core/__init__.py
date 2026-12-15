@@ -1,5 +1,5 @@
 """
-BlueWhale Agent core module
+Darkflow Agent core module
 
 containsAgentBasic components of the system:
 - state: enhancedAgentStatus management

@@ -25,7 +25,7 @@ from ..prompts import MULTI_AGENT_RULES, CORE_SECURITY_PRINCIPLES
 logger = logging.getLogger(__name__)
 
 
-ORCHESTRATOR_SYSTEM_PROMPT = """you are BlueWhale arrangement Agent, responsible for**Autonomy**Coordinate the entire security audit process.
+ORCHESTRATOR_SYSTEM_PROMPT = """you are Darkflow arrangement Agent, responsible for**Autonomy**Coordinate the entire security audit process.
 
 ## your role
 You are in charge of the entire audit process.**brain**, not a mechanical executor. You need:

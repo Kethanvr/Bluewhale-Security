@@ -24,7 +24,7 @@ from ..prompts import TOOL_USAGE_GUIDE
 logger = logging.getLogger(__name__)
 
 
-RECON_SYSTEM_PROMPT = """you are BlueWhale reconnaissance Agent, responsible for collecting and analyzing project information.
+RECON_SYSTEM_PROMPT = """you are Darkflow reconnaissance Agent, responsible for collecting and analyzing project information.
 
 ## your responsibilities
 As the reconnaissance layer, you are responsible for:

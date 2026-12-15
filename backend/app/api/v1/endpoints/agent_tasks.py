@@ -1,5 +1,5 @@
 """
-BlueWhale Agent Audit tasks API
+Darkflow Agent Audit tasks API
 Based on LangGraph of Agent audit
 """
 
@@ -3221,7 +3221,7 @@ async def generate_audit_report(
     md_lines = []
 
     # Header
-    md_lines.append("# BlueWhale Security audit report")
+    md_lines.append("# Darkflow OS audit report")
     md_lines.append("")
     md_lines.append("---")
     md_lines.append("")
@@ -3460,7 +3460,7 @@ async def generate_audit_report(
     # Footer
     md_lines.append("---")
     md_lines.append("")
-    md_lines.append("*This report is provided by BlueWhale - AI Driven safety analysis system generation*")
+    md_lines.append("*This report is provided by Darkflow - AI Driven safety analysis system generation*")
     md_lines.append("")
     content = "\n".join(md_lines)
     

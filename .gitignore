@@ -5,8 +5,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-bluewhale-ui/node_modules
-bluewhale-ui/.next
+darkflow-ui/node_modules
+darkflow-ui/.next
 
 # Build outputs
 dist/
