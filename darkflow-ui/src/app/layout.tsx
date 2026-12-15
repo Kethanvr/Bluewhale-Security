@@ -21,12 +21,12 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BlueWhale Security",
+  title: "Darkflow OS",
   description: "Find vulnerabilities before they find you",
   icons: {
-    icon: '/bluewhale-favicon.svg',
-    shortcut: '/bluewhale-favicon.svg',
-    apple: '/bluewhale-favicon.svg',
+    icon: '/darkflow-favicon.svg',
+    shortcut: '/darkflow-favicon.svg',
+    apple: '/darkflow-favicon.svg',
   },
 };
 

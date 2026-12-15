@@ -213,7 +213,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>BlueWhale Security Report - ${projectName}</title>
+  <title>Darkflow OS Report - ${projectName}</title>
   <style>
     :root {
       --bg: #0a0a0f;
@@ -532,7 +532,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   <div class="container">
     <header class="hero">
       <div>
-        <div class="brand">🐋 <div>BlueWhale<span class="brand-sub">Security</span></div></div>
+        <div class="brand">🐋 <div>Darkflow<span class="brand-sub">OS</span></div></div>
         <div class="meta">
           <strong>Project:</strong> ${projectName} <br/>
           <strong>Date (IST):</strong> ${date} <br/>
@@ -572,7 +572,7 @@ export function downloadHTMLReport(projectName: string, score: number, issues: a
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `BlueWhale_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.html`;
+  a.download = `DarkflowOS_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.html`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -593,7 +593,7 @@ async function buildLogoImageDataUrl(): Promise<string> {
 
   ctx.fillStyle = '#00d4ff';
   ctx.font = '700 26px sans-serif';
-  ctx.fillText('BlueWhale', 88, 52);
+  ctx.fillText('Darkflow', 88, 52);
   ctx.font = '700 12px sans-serif';
   ctx.fillText('SECURITY', 92, 74);
 
@@ -825,7 +825,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   doc.setFontSize(11.5);
   doc.setTextColor(66, 87, 114);
   const introLines = doc.splitTextToSize(
-    'BlueWhale Security helps engineering teams detect, prioritize, and remediate security vulnerabilities with AI-assisted evidence, risk context, and fix guidance.',
+    'Darkflow OS helps engineering teams detect, prioritize, and remediate security vulnerabilities with AI-assisted evidence, risk context, and fix guidance.',
     contentWidth
   );
   doc.text(introLines, margin, 220);
@@ -848,7 +848,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
 
   doc.setTextColor(90, 114, 142);
   doc.setFontSize(10);
-  doc.text('BlueWhale Security', margin, pageHeight - 34);
+  doc.text('Darkflow OS', margin, pageHeight - 34);
 
   doc.addPage();
 
@@ -962,7 +962,7 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   doc.setFontSize(12);
   doc.setTextColor(66, 87, 114);
   const closing = doc.splitTextToSize(
-    'BlueWhale Security turns AI code findings into actionable remediation with confidence scoring, evidence quality, business impact mapping, and safe simulation guidance.',
+    'Darkflow OS turns AI code findings into actionable remediation with confidence scoring, evidence quality, business impact mapping, and safe simulation guidance.',
     contentWidth
   );
   doc.text(closing, margin, 212);
@@ -975,9 +975,9 @@ export async function downloadPDFReport(projectName: string, score: number, issu
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(94, 118, 145);
-  doc.text('BlueWhale Security • confidence engine for secure development', margin, pageHeight - 42);
+  doc.text('Darkflow OS • confidence engine for secure development', margin, pageHeight - 42);
 
   addPageNumbers(doc);
 
-  doc.save(`BlueWhale_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`);
+  doc.save(`DarkflowOS_Report_${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`);
 }

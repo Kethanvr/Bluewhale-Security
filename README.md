@@ -1,16 +1,16 @@
-# 🐋 BlueWhale
+# 🐋 Darkflow
 
-> Like a blue whale swallowing everything in its path — BlueWhale devours your entire codebase and filters out every vulnerability.
+> Inspecting a codebase can feel overwhelming — Darkflow maps it and filters your entire codebase and filters out every vulnerability.
 
 **The AI-powered security scanner built for the vibe coding generation.**
 
-Vibe coding with Cursor, Copilot, and Claude is the new normal. But AI-generated code ships with 2.74× more security vulnerabilities than human-written code — hardcoded secrets, missing auth, SQL injection via f-strings, exposed configs. Nobody catches this at the source. BlueWhale does.
+Vibe coding with Cursor, Copilot, and Claude is the new normal. But AI-generated code ships with 2.74× more security vulnerabilities than human-written code — hardcoded secrets, missing auth, SQL injection via f-strings, exposed configs. Nobody catches this at the source. Darkflow does.
 
 ---
 
 ## What It Does
 
-BlueWhale scans any codebase — via GitHub URL, local zip upload, or direct paste — runs it through a multi-agent AI pipeline, and returns a **Vibe Security Score** with plain-English vulnerability explanations and one-click fix suggestions.
+Darkflow scans any codebase — via GitHub URL, local zip upload, or direct paste — runs it through a multi-agent AI pipeline, and returns a **Vibe Security Score** with plain-English vulnerability explanations and one-click fix suggestions.
 
 No CVE jargon. No security researcher complexity. Built for developers who vibe code and need to ship safely.
 
@@ -46,7 +46,7 @@ No CVE jargon. No security researcher complexity. Built for developers who vibe 
 ## Project Structure
 
 ```
-bluewhale/
+darkflow/
 ├── backend/                          # FastAPI + agent pipeline
 │   ├── app/
 │   │   ├── agents/                   # Recon + Analysis agents
@@ -58,7 +58,7 @@ bluewhale/
 │   │       └── llm/                  # LLM provider wrappers
 │   ├── requirements.txt
 │   └── env.example
-├── bluewhale-ui/                     # Next.js frontend
+├── darkflow-ui/                     # Next.js frontend
 │   ├── src/
 │   │   ├── app/                      # App router pages
 │   │   ├── components/               # UI components
@@ -109,8 +109,8 @@ Output (Dashboard + PDF)
 **1. Clone and configure backend**
 
 ```bash
-git clone https://github.com/kethanvr/bluewhale.git
-cd bluewhale/backend
+git clone https://github.com/Kethanvr/Bluewhale-Security.git
+cd darkflow/backend
 cp env.example .env
 # Edit .env — add your GEMINI_API_KEY
 ```
@@ -130,7 +130,7 @@ Swagger docs: `http://localhost:8000/docs`
 **3. Run frontend**
 
 ```bash
-cd bluewhale-ui
+cd darkflow-ui
 pnpm install
 pnpm dev
 ```
@@ -146,7 +146,7 @@ LLM_API_KEY=your_gemini_api_key
 LLM_MODEL=gemini-1.5-pro
 
 # Database (SQLite for local)
-DATABASE_URL=sqlite+aiosqlite:///./bluewhale.db
+DATABASE_URL=sqlite+aiosqlite:///./darkflow.db
 
 # Features (MVP defaults)
 AGENT_ENABLED=true
@@ -180,7 +180,7 @@ Your code never leaves your machine in this mode.
 
 ## Vulnerability Coverage
 
-BlueWhale's Analysis Agent is specifically tuned for AI-generated code patterns:
+Darkflow's Analysis Agent is specifically tuned for AI-generated code patterns:
 
 | Category | Examples |
 |---|---|
@@ -210,15 +210,15 @@ BlueWhale's Analysis Agent is specifically tuned for AI-generated code patterns:
 
 ---
 
-## Why BlueWhale
+## Why Darkflow
 
-Most security tools were built for a world where code moved at human speed. Vibe coding changes that. AI can generate, modify, and refactor entire codebases in minutes — security teams aren't equipped for this velocity. BlueWhale is the first security tool built specifically for the vibe coding generation: fast to run, plain English output, and tuned for the exact vulnerability patterns AI coding tools introduce.
+Most security tools were built for a world where code moved at human speed. Vibe coding changes that. AI can generate, modify, and refactor entire codebases in minutes — security teams aren't equipped for this velocity. Darkflow is the first security tool built specifically for the vibe coding generation: fast to run, plain English output, and tuned for the exact vulnerability patterns AI coding tools introduce.
 
 ---
 
 ## Built By
 
-**Team BlueWhale**
+**Team Darkflow**
 
 Kethan VR — Full-Stack AI & DevOps Engineer · ISE @ CMRIT Bangalore · [kethanvr.me](https://kethanvr.tech)
 
@@ -230,4 +230,4 @@ MIT — fork it, ship it, make it yours.
 
 ---
 
-*BlueWhale — swallow the codebase, filter the bugs.* 🐋
+* Darkflow — swallow the codebase, filter the bugs.* 🐋

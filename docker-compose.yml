@@ -5,7 +5,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
-      - ./bluewhale.db:/app/bluewhale.db
+      - ./darkflow.db:/app/darkflow.db
     env_file:
       - ./backend/.env
     environment:

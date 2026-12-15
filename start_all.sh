@@ -1,8 +1,8 @@
 #!/bin/bash
-# start_all.sh - Starts both the BlueWhale frontend and backend
+# start_all.sh - Starts both the Darkflow frontend and backend
 
 echo "======================================"
-echo "🐋 Starting BlueWhale Security..."
+echo "🐋 Starting Darkflow OS..."
 echo "======================================"
 
 # Setup traps to kill spawned processes when this script exits
@@ -20,7 +20,7 @@ cd ..
 
 # Start frontend
 echo "🌐 Starting frontend (Next.js/Bun)..."
-cd bluewhale-ui || exit 1
+cd darkflow-ui || exit 1
 bun run dev &
 cd ..
 

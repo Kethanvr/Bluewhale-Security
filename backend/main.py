@@ -1,5 +1,5 @@
 def main():
-    print("Hello from Bluewhale-backend!")
+    print("Hello from darkflow-backend!")
 
 
 if __name__ == "__main__":

@@ -45,7 +45,7 @@ class AgentState(BaseModel):
     
     # ============ Basic information ============
     agent_id: str = Field(default_factory=_generate_agent_id)
-    agent_name: str = "BlueWhale Agent"
+    agent_name: str = "Darkflow Agent"
     agent_type: str = "generic"  # recon, analysis, verification, specialist
     parent_id: Optional[str] = None  # fatherAgent ID(for dynamicAgenttree)
     

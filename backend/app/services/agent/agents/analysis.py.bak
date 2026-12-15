@@ -24,7 +24,7 @@ from ..prompts import CORE_SECURITY_PRINCIPLES, VULNERABILITY_PRIORITIES
 logger = logging.getLogger(__name__)
 
 
-ANALYSIS_SYSTEM_PROMPT = """You are BlueWhale's security analysis agent, specialized in finding 
+ANALYSIS_SYSTEM_PROMPT = """You are Darkflow's security analysis agent, specialized in finding
 vulnerabilities in AI-generated (vibe-coded) code.
 
 Focus on patterns commonly introduced by Cursor, Copilot, and Claude:

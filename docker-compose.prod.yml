@@ -9,14 +9,14 @@ services:
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
-      - POSTGRES_DB=${POSTGRES_DB:-bluewhale}
+      - POSTGRES_DB=${POSTGRES_DB:-darkflow}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
-      - bluewhale-network
+      - darkflow-network
 
   redis:
     image: redis:7-alpine
@@ -29,7 +29,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - bluewhale-network
+      - darkflow-network
 
   backend:
     build: 
@@ -42,7 +42,7 @@ services:
     expose:
       - "8000"
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-bluewhale}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-darkflow}
       - REDIS_URL=redis://redis:6379/0
       - AGENT_ENABLED=true
       - SANDBOX_ENABLED=true
@@ -57,11 +57,11 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - bluewhale-network
+      - darkflow-network
 
   frontend:
     build:
-      context: ./bluewhale-ui
+      context: ./darkflow-ui
       dockerfile: Dockerfile
       args:
         - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-/api/v1}
@@ -71,16 +71,16 @@ services:
     depends_on:
       - backend
     networks:
-      - bluewhale-network
+      - darkflow-network
 
   nginx:
     image: nginx:alpine
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bluewhale.rule=Host(`bluewhale.kethanvr.tech`)"
-      - "traefik.http.routers.bluewhale.entrypoints=web"
-      - "traefik.http.services.bluewhale.loadbalancer.server.port=80"
+      - "traefik.http.routers.darkflow.rule=Host(`darkflow.kethanvr.tech`)"
+      - "traefik.http.routers.darkflow.entrypoints=web"
+      - "traefik.http.services.darkflow.loadbalancer.server.port=80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       # SSL Certs mapping for production
@@ -90,12 +90,12 @@ services:
       - backend
     networks:
       - traefik-public
-      - bluewhale-network
+      - darkflow-network
 
 networks:
   traefik-public:
     external: true
-  bluewhale-network:
+  darkflow-network:
     driver: bridge
 
 volumes:

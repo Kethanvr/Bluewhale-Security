@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "BlueWhale"
+    PROJECT_NAME: str = "Darkflow"
     API_V1_STR: str = "/api/v1"
     
     # SECURITY
@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     def assemble_db_connection(cls, v: str | None, values: dict[str, Any]) -> str:
         if isinstance(v, str):
             return cls._normalize_sqlite_url(v)
-        return cls._normalize_sqlite_url("sqlite+aiosqlite:///./bluewhale.db")
+        return cls._normalize_sqlite_url("sqlite+aiosqlite:///./darkflow.db")
 
     # LLMConfiguration
     LLM_PROVIDER: str = "openai"  # gemini, openai, claude, qwen, deepseek, zhipu, moonshot, baidu, minimax, doubao, ollama
